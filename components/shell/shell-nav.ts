@@ -122,6 +122,7 @@ export function settingsNavFromPath(pathname: string): string {
     first === "invites" ||
     first === "statuses" ||
     first === "types" ||
+    first === "workflows" ||
     first === "tokens" ||
     first === "git" ||
     first === "webhooks" ||

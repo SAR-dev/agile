@@ -1,0 +1,1 @@
+ALTER TABLE "integration_deliveries" ADD COLUMN "repo_full_name" text;

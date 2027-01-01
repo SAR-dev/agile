@@ -22,6 +22,8 @@ import { listSavedFilters } from "@/lib/tickets/saved-filters";
 import { parseBoardViewParams } from "@/lib/tickets/saved-view-params";
 import type { TicketSummary } from "@/lib/tickets/types";
 import { daysUntil } from "@/lib/time";
+import { boardColumns } from "@/lib/workspaces/board-columns";
+import { projectStatusIds } from "@/lib/workspaces/project-statuses";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { listTypes } from "@/lib/workspaces/ticket-types";
@@ -149,16 +151,18 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (view.scope === "backlog") filters.sprintId = null;
   if (view.scope === "active") filters.sprintState = "active";
 
-  const [ticketRows, sprint, workspaceStatuses, totalTickets, savedViews, members, ticketTypes, transitions] = await Promise.all([
-    listTickets(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
-    getActiveSprint(ctx, workspace.id, project.key),
-    listStatuses(ctx, workspace.id),
-    countTickets(ctx, workspace.id, project.key, filters),
-    listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
-    workspaceService.listMembers(ctx, ws).catch(() => []),
-    listTypes(ctx, workspace.id),
-    listTransitionRules(ctx, workspace.id, project.id),
-  ]);
+  const [ticketRows, sprint, workspaceStatuses, totalTickets, savedViews, members, ticketTypes, transitions, workflowStatusIds] =
+    await Promise.all([
+      listTickets(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
+      getActiveSprint(ctx, workspace.id, project.key),
+      listStatuses(ctx, workspace.id),
+      countTickets(ctx, workspace.id, project.key, filters),
+      listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
+      workspaceService.listMembers(ctx, ws).catch(() => []),
+      listTypes(ctx, workspace.id),
+      listTransitionRules(ctx, workspace.id, project.id),
+      projectStatusIds(workspace.id, project.id),
+    ]);
   const openSprints = sprintRows.filter((row) => row.state !== "completed");
   const [t, nav, ti, tc, locale] = await Promise.all([
     getTranslations("boardPage"),
@@ -260,7 +264,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
           projectId={project.id}
           projectKey={project.key}
           tickets={tickets}
-          statuses={workspaceStatuses}
+          statuses={boardColumns(workspaceStatuses, workflowStatusIds, tickets)}
           transitions={transitions}
           people={people}
           labels={labels}

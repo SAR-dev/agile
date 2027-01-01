@@ -4,7 +4,7 @@ import { rootCertificates } from "node:tls";
 import { UpstreamError, ValidationError } from "@/lib/errors";
 import { validateWebhookUrl } from "@/lib/webhooks/url-guard";
 
-export type GitHttpMethod = "GET" | "POST";
+export type GitHttpMethod = "GET" | "POST" | "DELETE";
 
 export type GitHttpRequest = {
   method: GitHttpMethod;

@@ -38,13 +38,25 @@ Each ticket follows a workflow: the one chosen for its project and ticket type, 
 
 A workflow move can have conditions. **Who can move** (assignee, reporter, project lead, workspace owner; any one is enough): other people are not offered the move. **Must be true** (required fields, all subtasks done): the refusal says what is missing. **After the move**: assign someone or add a comment. The same checks apply to the status picker, board, bulk edit, REST API, automations and Git-driven moves. An automated move is judged against the person the rule runs as, and a refusal shows in the rule's run history. Moving to Done past open blockers is still refused.
 
-The transitions set on a ticket type apply as that type's workflow in every project, including new ones. A type with no transitions uses the project's or the default workflow. There is no settings screen yet for creating other workflows.
+Workspace owners create and edit workflows under **Settings → Workflows**, and choose each project's workflow in its project settings, for all ticket types or per type. Rules that were set on a ticket type before this screen existed are workflows named after the type, assigned to that type in every project, including new ones.
+
+The board shows a column for every status the project's workflows use, plus any status that still holds a shown ticket. A new ticket with no status asked for starts in the workspace's usual to-do status, or, when the project's workflow lacks it, in the workflow's first to-do status.
 
 When a required value is missing, the ticket page, side panel and board open a dialog and save the values together with the move. Bulk edit and the REST API report the reason instead.
 
 An automation rule cannot be saved with a status that is unknown or archived. A saved rule that names one is marked in the rule list.
 
 **Also called:** workflow, transition not allowed, required field.
+
+<!-- source: lib/tickets/transition-guard.ts, lib/workspaces/workflow-resolve.ts, lib/workspaces/project-statuses.ts -->
+
+### What happens to tickets when a workflow no longer has their status?
+
+When an owner changes a project's workflow, or removes a status from a workflow in use, and tickets are in a status that would be left out, the change is not saved until the owner chooses a new status for each such status. The tickets (including deleted ones that can still be restored) move in the same step and their history records it. This is a reconfiguration: transition conditions, the open-blocker check, automations and notifications do not run. The default workflow always keeps every status, and a workflow assigned to a project cannot be deleted.
+
+**Also called:** move tickets to another status, status mapping, cannot delete workflow.
+
+<!-- source: lib/workspaces/workflow-mapping.ts, lib/workspaces/workflows.ts -->
 
 <!-- source: lib/tickets/update.ts -->
 
@@ -317,7 +329,7 @@ Only people who are invited and accept, or who set up the workspace as its first
 
 ### What can a workspace owner do that a member cannot?
 
-Owners alone can change workspace settings: rename the workspace, manage members and invitations, change roles, and edit statuses, ticket types and transitions. They alone can create projects, manage webhooks and integrations, change storage and AI settings, use project templates, and create or revoke API tokens. Members can read these settings screens but cannot save changes. Creating a project is owner-only, but project leads can administer projects that already exist.
+Owners alone can change workspace settings: rename the workspace, manage members and invitations, change roles, and edit statuses, ticket types and workflows. They alone can create projects, manage webhooks and integrations, change storage and AI settings, use project templates, and create or revoke API tokens. Members can read these settings screens but cannot save changes. Creating a project is owner-only, but project leads can administer projects that already exist.
 
 **Also called:** owner only, read only settings, workspace settings.
 

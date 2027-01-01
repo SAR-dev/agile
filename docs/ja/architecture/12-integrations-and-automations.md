@@ -1,6 +1,6 @@
 ---
 source: architecture/12-integrations-and-automations.md
-source_hash: 32bf4588ad630d83036fd6bdd7b776678a5eacbc884de747ab58dde932e3c2b8
+source_hash: a8caece7d8bfa6b664632b42ff3ada704d3a88a80c41a8cb72d572f73a2736eb
 ---
 
 # 12 — 連携、ウェブフック、自動化
@@ -112,3 +112,5 @@ apiRoute → requireApi(request)
 ## 次へ
 
 [13 — 個人データ、フィードバック、システム管理](13-personal-feedback-admin.md) はプライベートデータと運用者向けの平面を扱います。
+
+**リポジトリの接続と状態。** 接続済みリポジトリからの配信は `integration_deliveries.repo_full_name` を記録し、リポジトリごとの状態表示に使います。接続フローのステータス指定はプロジェクトの自動化ルールとして保存します（`lib/integrations/status-rules.ts`）。リポジトリや接続の削除では、このワークスペースの `?source=<endpoint id>` を持つ Webhook だけを削除します。

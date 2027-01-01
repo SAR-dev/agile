@@ -5,7 +5,7 @@ import { clientIp } from "@/lib/auth/http";
 import { checkIpRateLimit, checkRateLimit } from "@/lib/auth/rate-limit";
 import { RateLimitError } from "@/lib/errors";
 import { queueLinkComments } from "@/lib/integrations/comment-queue";
-import { recordDelivery } from "@/lib/integrations/delivery-log";
+import { mappedRepoName, recordDelivery } from "@/lib/integrations/delivery-log";
 import { dispatchDevLinkTriggers } from "@/lib/integrations/dispatch";
 import { decryptedEndpointSecret, enabledEndpointsForProvider, touchIntegrationEndpoint } from "@/lib/integrations/endpoints";
 import { dispatchGenericWebhook, parseGenericPayload } from "@/lib/integrations/generic";
@@ -136,9 +136,10 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
   const endpoint = matches[0] as Endpoint;
   const eventName = request.headers.get(`x-${provider === "generic" ? "agile" : provider}-event`);
-  const log = (outcome: DeliveryOutcome, note?: string) => recordDelivery({ endpointId: endpoint.id, event: eventName, outcome, note });
-
   const payload = parsePayload(request.headers.get("content-type"), rawBody);
+  const repoFullName = provider === "generic" ? null : await mappedRepoName(endpoint.workspaceId, payload);
+  const log = (outcome: DeliveryOutcome, note?: string) =>
+    recordDelivery({ endpointId: endpoint.id, event: eventName, outcome, note, repoFullName });
   if (payload === undefined) {
     await log("invalid_payload");
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
