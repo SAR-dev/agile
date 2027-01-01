@@ -13,7 +13,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 5 | Parent breadcrumb: no edit button; parent key and own key same clickable design | Pencil picker in `ParentTrail`; own key is plain text | ✅ Done: removed Pencil, both keys identical clickable links |
 | 6 | Docked ticket details: trim fields + SQL; action cluster beside Ask AI | Full `getTicketViewData` shared with details page; watcher count and field inputs shown; actions and Ask AI both `ml-auto` | Dedicated light loader for docked view; read-only detail rows; group actions next to Ask AI |
 | 7 | Top-center search input never minimizes | `data-compact` shrinks it to `30px` when docked | ✅ Done: fixed `w-56`, no `compact` shrink |
-| 8 | Project settings field grouping | One long ungrouped `grid gap-1.5` stack | Group by section with headings and spacing |
+| 8 | Project settings field grouping | One long ungrouped `grid gap-1.5` stack | ✅ Done: Details, Cycle automation and Triage queue sections |
 | 9 | Rename "Notifications and webhooks" → "Webhooks" | `nav.webhooks` string | ✅ Done: en `Webhooks`, ja `Webhook`, docs updated |
 | 10 | Automations "Use" recipe flow | "Use" fills a form far below with no visual cue | ✅ Done: Recipes / Rules / History tabs, "Use" switches to visible prefilled form with banner |
 | 11 | Remove "View profile" from assignee pickers | `PersonLink` next to `AssigneePicker` in `ticket-fields.tsx` | Delete that link from every assignee field |
