@@ -21,7 +21,7 @@ export function DraftSavedIndicator({ state = "saved", savedAt, className }: Dra
       data-state={state}
       role="status"
       aria-live="polite"
-      className={cn("inline-flex items-center gap-1.5 text-xs text-muted-foreground", className)}
+      className={cn("inline-flex w-40 shrink-0 items-center gap-1.5 truncate text-xs text-muted-foreground", className)}
     >
       {state === "saving" ? <Spinner /> : <Icon className="size-4" aria-hidden="true" />}
       <span>

@@ -21,7 +21,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 13 | Workflows: modal to create new workflow; same for similar inline-create rows | Select + new-workflow input side by side; similar rows in settings | Replace with "New workflow" button + `Dialog`; apply to similar create rows |
 | 14 | 500 opening a wiki page from `/w/northstar/wiki/ENG` | Unguarded `resolvePageLinks` / `renderWikiHtml` in view route | Reproduce, guard/fix the cause, add an error boundary and integration test |
 | 15 | Wiki create modal: blank page last, card-sized; remove button from search row | Blank page is a small button inside `TemplatePicker` search row | ✅ Done: last full-size card, button removed |
-| 16 | Wiki editor nav + floating add button | "Saved just now" width jitter, no Delete, `+` button transparent | Fixed-width status slot, explicit Delete action, `bg-popover` on add button |
+| 16 | Wiki editor nav + floating add button | "Saved just now" width jitter, no Delete, `+` button transparent | ✅ Done: `w-40` status slot, Archive action in editor menu, `bg-popover`/`bg-card` on add button |
 | 17 | Remove mobile-only components/designs | `MobileNav`, `max-sm`/`max-md` rules, phone layouts across shell and components | Delete mobile-only paths and responsive branches; desktop-only CSS |
 | 18 | AI chat history polish | Small headings unclear, search hidden when empty, selected row subtle, project selector above Recents | Smaller headings, always-visible search, stronger selected bg, remove project selector |
 | 19 | `PageHeader` top/bottom padding | `px-5 pb-3` with no top padding, so divider/items are uneven | ✅ Done: `h-14 flex items-center`, no vertical padding |
@@ -138,7 +138,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 - `app/w/[ws]/wiki/[space]/[pageId]/edit/editor-toolbar.tsx:45-69`: `DraftSavedIndicator` (`components/wiki/draft-saved-indicator.tsx:14-32`) renders status text that changes width as the message changes ("Saving…", "Saved just now"), shifting Publish and the `...` menu; `...` contains only **Discard draft** (`:59-61`), no Delete page action. Published-view Archive lives in `components/wiki/page-actions-client.tsx:477-482`.
 - `components/wiki/editor/block-plus-menu.tsx:33-46`: `BubbleMenu` has no background and the `+` button uses `variant="ghost"`, so it is transparent; compare `components/wiki/editor/bubble-menu.tsx:185-190` (`bg-popover border shadow-md`).
 
-**Solution idea:** give the save-status slot a fixed width (`w-32 text-right truncate`) so no other control moves; group the top bar as `left controls | status | ... | Publish` with consistent 28px heights; add an explicit **Delete page** (or "Delete" with confirmation) action to the editor overflow menu using the existing archive/delete action (clarify whether hard delete or archive is wanted). Give the `+` bubble menu `bg-popover border border-border shadow-md rounded-md` and `variant="ghost"` (or solid `bg-card`) so it reads as a button.
+**Done:** `DraftSavedIndicator` has a fixed `w-40 shrink-0 truncate` slot (no layout shift); editor overflow menu now offers **Archive page** with confirmation via `archivePageAction` (per decision #4); `block-plus-menu.tsx` `BubbleMenu` has `bg-popover border border-border shadow-md` and the `+` button `bg-card`.
 
 
 ## 17. Remove mobile-only components and designs

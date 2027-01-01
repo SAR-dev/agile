@@ -19,6 +19,10 @@ vi.mock("@/app/actions/tickets", () => ({
   })),
 }));
 vi.mock("@/components/tickets/ticket-view", () => ({ TicketView: () => <div>Full ticket body</div> }));
+vi.mock("@/components/shell/workspace-shell", () => ({
+  useShellDock: () => ({ available: true, ticketDocked: true }),
+  ShellDock: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock("@/app/actions/project-chat", () => ({
   latestSubjectChatAction: (input: unknown) => latest(input),
   subjectContextAction: vi.fn(async () => ({
