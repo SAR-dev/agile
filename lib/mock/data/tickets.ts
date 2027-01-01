@@ -332,6 +332,18 @@ export const TICKET_DEV_LINKS: Record<string, import("@/lib/mock/types").DevLink
       lastSeenAt: "2026-12-05T13:00:00Z",
       createdAt: "2026-12-05T13:00:00Z",
     },
+    {
+      id: "dl-3",
+      provider: "generic",
+      kind: "deployment",
+      title: "staging",
+      url: "https://ci.example.com/runs/812",
+      state: "success",
+      detail: { environment: "staging", sha: "abc1234", ref: "main", at: "2026-12-06T12:00:00Z" },
+      ticketKey: "ENG-42",
+      lastSeenAt: "2026-12-06T12:00:00Z",
+      createdAt: "2026-12-06T12:00:00Z",
+    },
   ],
 };
 

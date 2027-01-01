@@ -6,6 +6,8 @@ In production the endpoint returns 404 unless `ALLOW_MOCK_API=1` is set, since i
 
 Workspace and project keys follow the same rules as the real API: `demo` resolves to `acme`, `DEMO` to `ENG`, and `DOCS` to `AUTH`. Searches are substring-only (JQL is not parsed).
 
+The `tickets` list also carries `gitStatus`, the PR/MR icon shown on board cards.
+
 ## Endpoint examples
 
 ```text

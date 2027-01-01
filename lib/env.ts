@@ -66,6 +66,18 @@ const schema = z.object({
     .string()
     .default("0")
     .transform((value) => value === "1" || value.toLowerCase() === "true"),
+  // Two-way Git sync (Phase 5): one GitHub App for the whole server. The
+  // private key stays in the environment (PEM, literal "\n" allowed); only
+  // per-installation ids live in the database.
+  GITHUB_APP_ID: optionalText(z.string().trim().min(1).max(32)),
+  GITHUB_APP_PRIVATE_KEY: optionalText(z.string().trim().min(1)),
+  // Exact self-hosted GitLab hosts the server may call on private networks.
+  // Operator-owned allowlist: workspace owners cannot change it, and it does
+  // not widen any other feature's network policy. Comma-separated.
+  GITLAB_PRIVATE_HOSTS: z.string().default(""),
+  // Optional custom CA bundle (PEM) for self-hosted GitLab TLS. Certificate
+  // verification stays on; this only adds a trust anchor.
+  GITLAB_CA_CERT: optionalText(z.string().trim().min(1)),
   APP_URL: z.string().url().default("http://localhost:4000"),
   // Instance branding (docs/docker.md, Branding). All optional: unset keeps the shipped defaults.
   APP_NAME: optionalText(
@@ -164,6 +176,24 @@ export const env: Env = parsed.data;
  * worker mirrors this in worker.js); in production it stays undefined and
  * every job request is rejected until a real secret is configured.
  */
+/** Exact GitLab hosts allowed on private networks (lowercased, port-free). */
+export function parseGitlabPrivateHosts(raw: string | undefined): string[] {
+  return [...new Set((raw ?? "").split(",").map((host) => host.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "")))]
+    .filter((host) => host.length > 0 && host.length <= 253)
+    .slice(0, 50);
+}
+
+export const gitlabPrivateHosts: string[] = parseGitlabPrivateHosts(parsed.data.GITLAB_PRIVATE_HOSTS);
+
+/** PEM text from an env value: literal "\n" sequences become real newlines. */
+export function pemFromEnv(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  return value.includes("\\n") && !value.includes("\n") ? value.replace(/\\n/g, "\n") : value;
+}
+
+export const githubAppPrivateKey: string | undefined = pemFromEnv(parsed.data.GITHUB_APP_PRIVATE_KEY);
+export const gitlabCaCert: string | undefined = pemFromEnv(parsed.data.GITLAB_CA_CERT);
+
 export const jobSecret: string | undefined =
   parsed.data.JOB_SECRET ?? parsed.data.CRON_SECRET ?? (parsed.data.NODE_ENV === "production" ? undefined : DEV_JOB_SECRET);
 

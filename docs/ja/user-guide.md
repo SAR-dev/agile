@@ -1,6 +1,6 @@
 ---
 source: user-guide.md
-source_hash: d9700792ec6c04abf28eec4289e91412a06df9422162c570ddae893f9dfe1a92
+source_hash: 6d182823544de83d2a73bbcbc9069e84a02e04f5e283bd1cc480e532737763a0
 ---
 
 # ユーザーガイド
@@ -219,7 +219,23 @@ source_hash: d9700792ec6c04abf28eec4289e91412a06df9422162c570ddae893f9dfe1a92
 1. **API トークン** (/w/demo/settings/tokens): 読み取り・書き込みスコープ付きトークンを発行（一度だけ表示、90日で失効）し、必要なくなったら即座に失効させます。
 2. **Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。
    - **受信エンドポイント**（同じページ）で Git ホストを接続します。エンドポイントの **Setup and recent deliveries** を開くと有効化すべきイベントと直近 20 件の配信結果が確認できます。シークレットが間違っていた配信は一覧に表示されません。その場合は Git ホスト側のログを確認してください。
-   - リンクされたブランチ、コミット、プルリクエストはチケットの **Development** パネルに表示されます。CI の結果は GitHub と GitLab から読み取られます。誤ったチケットにリンクされている場合は、チケットを編集できる人なら誰でもリンクを削除できます。以降のイベントで再びリンクされることはありません。
+   - リンクされたブランチ、コミット、プルリクエストはチケットの **Development** パネルに表示されます。CI の結果は GitHub と GitLab から読み取られます。ボードのカードには、最も対応が必要な PR／MR の状態が表示されます（チェック失敗、変更リクエスト、オープン、ドラフト、マージ済みの順）。誤ったチケットにリンクされている場合は、チケットを編集できる人なら誰でもリンクを削除できます。以降のイベントで再びリンクされることはありません。
+   - **双方向同期**（同じページ、オーナーのみ）: GitHub（サーバー全体用 GitHub App のインストール）または GitLab（プロジェクト／グループのトークン）を接続し、各リポジトリをプロジェクトにマッピングします。そのプロジェクトのチケットには **Git でブランチを作成** ボタンが追加され（コピー用のブランチコマンドはフォールバックとして残ります）、新しくリンクされた PR／MR にはチケットのキーとリンクだけのコメントが 1 回投稿され、**PR を取り込み** は自動化を発動せずにオープンおよび最近閉じられた PR を取り込みます。
+   - **デプロイ**も同じパネルに表示されます。GitHub では **Deployment statuses**、GitLab では **Deployment events** を有効にします。その他の CI ツールは `generic` エンドポイントに送信します（下記）。チケットは、デプロイされたコミット（プッシュされたコミット、PR／MR の先頭コミットまたはマージコミット）、デプロイされたブランチ、または送信したキーで照合します。多数のコミットを含むリリースでは、この方法で照合できたチケットのみがリンクされます。同じデプロイは 1 つの送信元だけから報告してください。そうしないと二重に表示されます。
+
+   ```bash
+   # AGILE_URL: サーバーの URL。AGILE_SECRET: generic エンドポイントのシークレット。
+   body=$(printf '{"type":"deployment","environment":"production","status":"success","sha":"%s","ref":"%s","url":"%s","ticketKeys":["PROJ-42"]}' \
+     "$COMMIT_SHA" "$BRANCH" "$RUN_URL")
+   signature=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$AGILE_SECRET" | sed 's/^.* //')
+   curl -fsS "$AGILE_URL/api/integrations/generic" \
+     -H 'content-type: application/json' \
+     -H "x-agile-signature: sha256=$signature" \
+     -H "x-agile-delivery-id: $RUN_ID-success" \
+     --data-binary "$body"
+   ```
+
+   `environment`、`status`（`pending`、`running`、`success`、`failed`、`canceled`）、完全なコミット `sha` は必須です。`ref`、`url`、`ticketKeys`、`time`（ISO 8601。遅れて届いた更新は無視されます）は任意です。状態ごとに異なる配信 ID を使ってください。同じ ID は再試行とみなされ、スキップされます。
 3. **自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。プロジェクトリードもこの画面で、担当するプロジェクトのルールを管理できます。
 4. **ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で下書き・要約・プロジェクトチャット用の任意の AI サーバーを設定します。
 

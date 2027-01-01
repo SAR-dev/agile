@@ -1,9 +1,10 @@
 import { extractBranchKeys, extractTicketKeys, MAX_KEYS_PER_OBJECT } from "@/lib/devlinks/keys";
+import type { ReviewerState, ReviewOp } from "@/lib/devlinks/review";
 import type { DevLinkKind, DevLinkState } from "@/lib/devlinks/service";
 import type { IntegrationProvider } from "./providers";
 
 /**
- * Provider payload normalization (G2): turns GitHub/GitLab/Gitea/Forgejo
+ * Provider payload normalization (G2): turns GitHub/GitLab
  * deliveries into dev-link writes + ticket keys. Pure and defensive —
  * payloads are untrusted JSON, so every read goes through typed helpers
  * and unknown shapes normalize to null (the receiver still answers 200).
@@ -17,6 +18,8 @@ export type NormalizedDevLink = {
   /** Null = detail-only update: keep the existing link state (checks-failed events carry no PR state). */
   state: DevLinkState | null;
   detail: Record<string, unknown>;
+  /** Changes to the PR/MR's reviewers, applied over what is already stored. */
+  review?: ReviewOp[];
 };
 
 export type CheckOutcome = "passed" | "failed" | "skipped";
@@ -39,8 +42,31 @@ export type NormalizedEvent = {
   devLinks: NormalizedDevLink[];
   /** Ticket keys for events without dev links (e.g. checks_failed, G6). */
   ticketKeys: string[];
+  /** External id of a branch that was deleted; its existing links are closed. */
+  deletedBranch?: string;
   /** Set for CI results. `devLinks` then only name the PRs/MRs the result belongs to. */
   check?: CheckResult;
+  /** Set for deployments; the tickets are matched when the event is stored. */
+  deployment?: Deployment;
+};
+
+export type DeploymentStatus = "in_progress" | "success" | "failed" | "canceled";
+
+export type Deployment = {
+  /** Stable across status updates of one deployment. */
+  externalId: string;
+  environment: string;
+  status: DeploymentStatus;
+  /** Lower case. GitLab may only give a prefix of the full sha. */
+  sha: string | null;
+  ref: string | null;
+  /** `<repo>:<ref>`, as branch links are identified; null when the sender names no repository. */
+  branchId: string | null;
+  url: string | null;
+  /** When the status changed, if the sender says. Older updates are ignored. */
+  at: string | null;
+  /** Keys the sender named outright. */
+  ticketKeys: string[];
 };
 
 type Rec = Record<string, unknown>;
@@ -69,8 +95,46 @@ function prState(fields: { merged: boolean; state: string | null; draft: boolean
   return "open";
 }
 
-/** GitHub-style pull_request payloads (GitHub + Gitea/Forgejo share the shape). */
-function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
+/** A requested person or team on a GitHub review request. */
+function githubReviewer(payload: Rec): string | null {
+  const login = str(rec(payload.requested_reviewer).login);
+  if (login) return login;
+  const team = str(rec(payload.requested_team).slug) ?? str(rec(payload.requested_team).name);
+  return team ? `team:${team}` : null;
+}
+
+function githubRequestOps(action: string, payload: Rec): ReviewOp[] {
+  const who = githubReviewer(payload);
+  if (!who) return [];
+  // A re-request replaces the earlier verdict. Removing a request keeps a verdict already given.
+  if (action === "review_requested") return [{ op: "set", who, state: "requested" }];
+  if (action === "review_request_removed") return [{ op: "clear", who, only: "requested" }];
+  return [];
+}
+
+/** `pull_request_review`: only verdicts and dismissals change anything; plain comments do not. */
+function githubReview(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
+  const review = rec(payload.review);
+  const who = str(rec(review.user).login);
+  const action = str(payload.action);
+  const verdict = str(review.state)?.toLowerCase();
+  if (!who) return null;
+  let op: ReviewOp;
+  if (action === "dismissed") op = { op: "clear", who };
+  else if (action === "submitted" && (verdict === "approved" || verdict === "changes_requested")) op = { op: "set", who, state: verdict };
+  else return null;
+  const event = githubPr(provider, { ...payload, action: "reviewed" });
+  if (!event) return null;
+  // The review's copy of the PR may lag behind the head, so it must not touch checks.
+  return {
+    ...event,
+    action: "reviewed",
+    devLinks: event.devLinks.map(({ detail: { headSha, ...detail }, ...link }) => ({ ...link, detail, review: [op] })),
+  };
+}
+
+/** GitHub `pull_request` payloads. */
+function githubPr(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
   const pr = rec(payload.pull_request);
   if (!pr.title) return null;
   const action = str(payload.action) ?? "synchronize";
@@ -85,7 +149,7 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
   const trail: Trail = { branches: [str(head.ref)], texts: [str(pr.title), str(pr.body)] };
   // Only the delivery that performs the merge is "merged"; later events on a
   // merged PR (labels, edits, comments) must not fire the automation again.
-  const newCommits = action === "opened" || action === "synchronize" || action === "synchronized";
+  const newCommits = action === "opened" || action === "synchronize";
   const headSha = str(head.sha);
   const mappedAction =
     action === "ready_for_review"
@@ -97,6 +161,7 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
         : action === "opened" || action === "reopened"
           ? "opened"
           : "synchronized";
+  const review = githubRequestOps(action, payload);
   return {
     provider,
     action: mappedAction,
@@ -108,13 +173,17 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
         title: str(pr.title) ?? `PR #${number ?? ""}`,
         url: str(pr.html_url),
         state,
+        ...(review.length > 0 ? { review } : {}),
         // Only new commits reset checks. The upsert also compares `headSha`,
         // which catches commits pushed while the PR was closed.
         detail: {
           number: number ?? undefined,
+          repository: str(repository.full_name) ?? undefined,
           branch: str(head.ref) ?? undefined,
           author: str(user.login) ?? undefined,
           ...(headSha ? { headSha } : {}),
+          // Until merged, GitHub's `merge_commit_sha` is a throwaway test merge.
+          ...(merged && str(pr.merge_commit_sha) ? { mergeSha: str(pr.merge_commit_sha) } : {}),
           ...(newCommits ? { checks: "pending" } : {}),
         },
       },
@@ -147,8 +216,17 @@ function branchUrl(provider: IntegrationProvider, webUrl: string | null, branch:
   if (!webUrl) return null;
   const path = branch.split("/").map(encodeURIComponent).join("/");
   if (provider === "gitlab") return `${webUrl}/-/tree/${path}`;
-  if (provider === "gitea" || provider === "forgejo") return `${webUrl}/src/branch/${path}`;
   return `${webUrl}/tree/${path}`;
+}
+
+const branchExternalId = (provider: IntegrationProvider, payload: Rec, branch: string) =>
+  `${repoIdentity(payload).name ?? provider}:${branch}`;
+
+/** Never creates links: it only names the branch whose links should be closed. */
+function branchDeletion(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
+  const branch = branchFromRef(payload);
+  if (!branch) return null;
+  return { provider, action: "branch_deleted", ticketKeys: [], devLinks: [], deletedBranch: branchExternalId(provider, payload, branch) };
 }
 
 /**
@@ -157,7 +235,7 @@ function branchUrl(provider: IntegrationProvider, webUrl: string | null, branch:
  * commit messages often omit the key), alongside any commits that name one.
  */
 function pushEvent(provider: IntegrationProvider, payload: Rec, fromCreateEvent: boolean): NormalizedEvent | null {
-  if (bool(payload.deleted) || ZERO_SHA.test(str(payload.after) ?? "")) return null;
+  if (bool(payload.deleted) || ZERO_SHA.test(str(payload.after) ?? "")) return branchDeletion(provider, payload);
   const branch = branchFromRef(payload);
   const repo = repoIdentity(payload);
   const links: NormalizedDevLink[] = [];
@@ -166,7 +244,7 @@ function pushEvent(provider: IntegrationProvider, payload: Rec, fromCreateEvent:
       ...linksForKeys(
         {
           kind: "branch",
-          externalId: `${repo.name ?? provider}:${branch}`,
+          externalId: branchExternalId(provider, payload, branch),
           title: branch,
           url: branchUrl(provider, repo.webUrl, branch),
           state: "active",
@@ -204,6 +282,51 @@ function pushEvent(provider: IntegrationProvider, payload: Rec, fromCreateEvent:
     ticketKeys: [...new Set(links.map((link) => link.ticketKey))],
     devLinks: links,
   };
+}
+
+const GITLAB_REVIEWER_STATES: Record<string, ReviewerState | "commented"> = {
+  approved: "approved",
+  requested_changes: "changes_requested",
+  unreviewed: "requested",
+  review_started: "requested",
+  unapproved: "requested",
+  reviewed: "commented",
+};
+
+/**
+ * GitLab lists every reviewer, newer versions with a `state`. People can also
+ * approve without being reviewers, so the list never replaces what is stored.
+ */
+function gitlabReviewOps(payload: Rec, action: string): ReviewOp[] {
+  const ops: ReviewOp[] = [];
+  if (payload.system === true && action === "unapproved") ops.push({ op: "reset_approvals" });
+
+  const change = rec(rec(payload.changes).reviewers);
+  const names = (value: unknown) => arr(value).flatMap((user) => str(user.username) ?? []);
+  const current = names(change.current);
+  for (const who of names(change.previous)) if (!current.includes(who)) ops.push({ op: "clear", who });
+
+  // `changes.reviewers.current` is the newer copy when both are sent.
+  const listed = new Map<string, Rec>();
+  for (const user of [...arr(payload.reviewers), ...arr(change.current)]) {
+    const who = str(user.username);
+    if (who) listed.set(who, user);
+  }
+  for (const [who, user] of listed) {
+    const mapped = GITLAB_REVIEWER_STATES[str(user.state) ?? ""];
+    if (user.re_requested === true) ops.push({ op: "set", who, state: "requested" });
+    else if (mapped === "commented") ops.push({ op: "clear", who });
+    else if (mapped) ops.push({ op: "set", who, state: mapped });
+    else ops.push({ op: "request", who });
+  }
+
+  // The acting user last: the action is newer than any listed state.
+  const actor = str(rec(payload.user).username);
+  if (actor && payload.system !== true) {
+    if (action === "approved" || action === "approval") ops.push({ op: "set", who: actor, state: "approved" });
+    if (action === "unapproved" || action === "unapproval") ops.push({ op: "clear", who: actor, only: "approved" });
+  }
+  return ops;
 }
 
 function gitlabMr(payload: Rec): NormalizedEvent | null {
@@ -244,6 +367,9 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
   const trail: Trail = { branches: [str(attrs.source_branch)], texts: [title, str(attrs.description)] };
   const webUrl = str(attrs.url) ?? (str(project.web_url) ? `${project.web_url}/-/merge_requests/${iid}` : null);
   const user = rec(payload.user);
+  const review = gitlabReviewOps(payload, rawAction);
+  // `user` is whoever acted. On review deliveries that is a reviewer, not the author.
+  const actedAsReviewer = /approv/.test(rawAction) || review.some((op) => "who" in op && op.who === str(user.username));
   return {
     provider: "gitlab",
     action,
@@ -255,11 +381,15 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
         title,
         url: webUrl,
         state,
+        ...(review.length > 0 ? { review } : {}),
         detail: {
           number: iid,
+          repository: str(project.path_with_namespace) ?? undefined,
           branch: str(attrs.source_branch) ?? undefined,
-          author: str(user.username) ?? undefined,
+          author: actedAsReviewer ? undefined : (str(user.username) ?? undefined),
           ...(headSha ? { headSha } : {}),
+          ...(merged && str(attrs.merge_commit_sha) ? { mergeSha: str(attrs.merge_commit_sha) } : {}),
+          ...(merged && str(attrs.squash_commit_sha) ? { squashSha: str(attrs.squash_commit_sha) } : {}),
           ...(newCommits ? { checks: "pending" } : {}),
         },
       },
@@ -406,32 +536,154 @@ function gitlabPipeline(payload: Rec): NormalizedEvent | null {
   );
 }
 
+const GITHUB_DEPLOYMENT: Record<string, DeploymentStatus> = {
+  pending: "in_progress",
+  queued: "in_progress",
+  waiting: "in_progress",
+  in_progress: "in_progress",
+  success: "success",
+  failure: "failed",
+  error: "failed",
+};
+
+const GITLAB_DEPLOYMENT: Record<string, DeploymentStatus> = {
+  created: "in_progress",
+  blocked: "in_progress",
+  running: "in_progress",
+  success: "success",
+  failed: "failed",
+  canceled: "canceled",
+};
+
+/** Only web links: these are rendered as hrefs. */
+function webUrlOf(...values: unknown[]): string | null {
+  for (const value of values) {
+    const url = str(value);
+    if (url && url.length <= 2000 && /^https?:\/\//i.test(url)) return url;
+  }
+  return null;
+}
+
+function timeOf(value: unknown): string | null {
+  const parsed = Date.parse(str(value) ?? "");
+  return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+}
+
+const shaOf = (value: unknown, minLength = 40): string | null => {
+  const sha = str(value)?.toLowerCase();
+  return sha && sha.length >= minLength && /^[0-9a-f]{1,64}$/.test(sha) ? sha : null;
+};
+
+function deploymentEvent(provider: IntegrationProvider, deployment: Deployment): NormalizedEvent {
+  return { provider, action: "deployment", devLinks: [], ticketKeys: deployment.ticketKeys, deployment };
+}
+
+/** GitHub `deployment_status`. `inactive` only retires an older deployment, so it is ignored. */
+function githubDeployment(payload: Rec): NormalizedEvent | null {
+  const status = rec(payload.deployment_status);
+  const deployment = rec(payload.deployment);
+  const mapped = GITHUB_DEPLOYMENT[str(status.state) ?? ""];
+  const id = num(deployment.id);
+  const environment = str(status.environment) ?? str(deployment.environment);
+  if (!mapped || id === null || !environment) return null;
+  const repo = repoIdentity(payload).name ?? "github";
+  const ref = str(deployment.ref);
+  return deploymentEvent("github", {
+    externalId: `${repo}:deployment:${id}`,
+    environment,
+    status: mapped,
+    sha: shaOf(deployment.sha),
+    ref,
+    branchId: ref ? `${repo}:${ref}` : null,
+    url: webUrlOf(status.log_url, status.target_url, status.environment_url),
+    at: timeOf(status.updated_at) ?? timeOf(status.created_at),
+    ticketKeys: [],
+  });
+}
+
+/** GitLab deployment events. The full sha is only in `commit_url`; `ref` is missing on older versions. */
+function gitlabDeployment(payload: Rec): NormalizedEvent | null {
+  const mapped = GITLAB_DEPLOYMENT[str(payload.status) ?? ""];
+  const id = num(payload.deployment_id);
+  const environment = str(payload.environment);
+  if (!mapped || id === null || !environment) return null;
+  const repo = repoIdentity(payload).name ?? "gitlab";
+  const ref = str(payload.ref);
+  return deploymentEvent("gitlab", {
+    externalId: `${repo}:deployment:${id}`,
+    environment,
+    status: mapped,
+    sha: shaOf(str(payload.commit_url)?.split("/").pop()) ?? shaOf(payload.short_sha, 8),
+    ref,
+    branchId: ref ? `${repo}:${ref}` : null,
+    url: webUrlOf(payload.deployable_url, payload.environment_external_url),
+    at: timeOf(payload.status_changed_at),
+    ticketKeys: [],
+  });
+}
+
+const GENERIC_DEPLOYMENT: Record<string, DeploymentStatus> = {
+  pending: "in_progress",
+  running: "in_progress",
+  in_progress: "in_progress",
+  success: "success",
+  failed: "failed",
+  failure: "failed",
+  error: "failed",
+  canceled: "canceled",
+  cancelled: "canceled",
+};
+
+const MAX_DEPLOYMENT_KEYS = 100;
+
+/** True when a `generic` payload claims to be a deployment, valid or not. */
+export const isGenericDeployment = (payload: unknown): boolean => rec(payload).type === "deployment";
+
+/** A `type: "deployment"` payload on the generic endpoint; null when a required field is missing or wrong. */
+export function normalizeGenericDeployment(payload: unknown): NormalizedEvent | null {
+  const body = rec(payload);
+  const environment = str(body.environment)?.trim();
+  const status = GENERIC_DEPLOYMENT[str(body.status) ?? ""];
+  const sha = shaOf(body.sha);
+  if (!isGenericDeployment(body) || !environment || environment.length > 100 || !status || !sha) return null;
+  const ref = str(body.ref)?.replace(/^refs\/(heads|tags)\//, "") ?? null;
+  const keys = (Array.isArray(body.ticketKeys) ? body.ticketKeys : []).flatMap((key) =>
+    typeof key === "string" && key.trim() ? [key.trim().toUpperCase()] : [],
+  );
+  return deploymentEvent("generic", {
+    // No provider id here: one link per commit and environment, updated in place.
+    externalId: `deployment:${environment}:${sha}`,
+    environment,
+    status,
+    sha,
+    ref,
+    branchId: null,
+    url: webUrlOf(body.url),
+    at: timeOf(body.time),
+    ticketKeys: [...new Set(keys)].slice(0, MAX_DEPLOYMENT_KEYS),
+  });
+}
+
 /** Normalizes one provider delivery; null when the shape carries nothing linkable. */
-export function normalizeEvent(provider: IntegrationProvider, payload: unknown): NormalizedEvent | null {
+export function normalizeEvent(provider: IntegrationProvider, payload: unknown, eventName?: string | null): NormalizedEvent | null {
   const body = rec(payload);
   switch (provider) {
     case "github": {
-      if (body.pull_request) return githubStylePr(provider, body);
+      if (body.pull_request) return body.review ? githubReview(provider, body) : githubPr(provider, body);
+      // Before `check_run`: deployment_status payloads can carry one.
+      if (body.deployment_status && body.deployment) return githubDeployment(body);
       if (body.check_run) return checkRun(provider, body);
       if (typeof body.state === "string" && Array.isArray(body.branches)) return commitStatus(provider, body);
       if (Array.isArray(body.commits)) return pushEvent(provider, body, false);
-      if (str(body.ref_type) === "branch") return pushEvent(provider, body, true);
-      return null;
-    }
-    case "gitea":
-    case "forgejo": {
-      if (body.pull_request) return githubStylePr(provider, body);
-      if (Array.isArray(body.commits) || body.head_commit) {
-        const commits = Array.isArray(body.commits) ? body : { ...body, commits: body.head_commit ? [body.head_commit] : [] };
-        return pushEvent(provider, commits, false);
-      }
-      if (str(body.ref_type) === "branch") return pushEvent(provider, body, true);
+      // A `delete` delivery looks like a `create` one; only the event header tells them apart.
+      if (str(body.ref_type) === "branch") return eventName === "delete" ? branchDeletion(provider, body) : pushEvent(provider, body, true);
       return null;
     }
     case "gitlab": {
       if (str(body.object_kind) === "merge_request") return gitlabMr(body);
       if (str(body.object_kind) === "push") return pushEvent(provider, body, false);
       if (str(body.object_kind) === "pipeline") return gitlabPipeline(body);
+      if (str(body.object_kind) === "deployment") return gitlabDeployment(body);
       return null;
     }
     case "generic":

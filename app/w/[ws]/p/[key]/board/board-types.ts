@@ -1,5 +1,6 @@
 import type { StatusCategory } from "@/components/ui/lozenge";
 import type { Priority } from "@/components/ui/ticket-meta";
+import type { CardGitStatus } from "@/lib/devlinks/card-status";
 import type { ParamRecord } from "@/lib/search-params";
 import type { BoardFilters, BoardPerson } from "./board-toolbar-client";
 
@@ -21,6 +22,8 @@ export type TicketView = {
   labels: string[];
   epicTitle: string;
   blocked: boolean;
+  /** PR/MR icon on the card; null when the ticket has none worth showing. */
+  gitStatus: CardGitStatus | null;
   /** Checklist rollup (B11) shown as the n/m chip on the card. */
   checklistDone: number;
   checklistTotal: number;

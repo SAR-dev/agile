@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { ticketDevLinks as DL } from "@/db/schema/api";
 import { projects as P } from "@/db/schema/projects";
@@ -8,7 +8,9 @@ import { NotFoundError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { ticketByKey } from "@/lib/tickets/lookup";
 import { now } from "@/lib/time";
-import { parseTicketKey } from "@/lib/utils";
+import { formatTicketKey, parseTicketKey } from "@/lib/utils";
+import { type CardGitStatus, cardStatusByTicket } from "./card-status";
+import { applyReviewOps, type Reviewers, type ReviewOp, type ReviewSummary, summarizeReview } from "./review";
 
 /**
  * External dev links on tickets (G1): the storage + upsert core inbound
@@ -51,6 +53,10 @@ export type UpsertDevLinkInput = {
   actorId?: string | null;
   /** Leave an existing link untouched (CI events only name the PR; they know less about it). */
   createOnly?: boolean;
+  /** Reviewer changes for a PR/MR. */
+  review?: ReviewOp[];
+  /** When the provider says this state was reached; an update older than `detail.at` is ignored. */
+  observedAt?: string | null;
 };
 
 type DevLinkRow = typeof DL.$inferSelect;
@@ -75,7 +81,7 @@ function toView(row: DevLinkRow, ticketKey: string): DevLinkView {
  * commit: a new head resets them, the same head keeps them.
  */
 function mergeDetail(existing: Record<string, unknown> | null, incoming: Record<string, unknown>): Record<string, unknown> {
-  const next = { ...incoming };
+  const next = Object.fromEntries(Object.entries(incoming).filter(([, value]) => value !== undefined));
   const previousSha = existing?.headSha;
   if (previousSha && next.headSha) {
     if (previousSha === next.headSha) delete next.checks;
@@ -86,6 +92,22 @@ function mergeDetail(existing: Record<string, unknown> | null, incoming: Record<
   return merged;
 }
 
+/** Applies reviewer changes under the caller's row lock. */
+function withReview(detail: Record<string, unknown> | null, ops: ReviewOp[] | undefined) {
+  if (!ops) return detail;
+  const reviewers = applyReviewOps((detail?.reviewers as Reviewers | undefined) ?? {}, ops);
+  const { review: _previous, ...rest } = detail ?? {};
+  const review = summarizeReview(reviewers);
+  return { ...rest, reviewers, ...(review ? { review } : {}) };
+}
+
+/** Deliveries can arrive out of order; on a tie, "still running" never replaces a result. */
+function isStale(existing: DevLinkRow, input: UpsertDevLinkInput): boolean {
+  const at = existing.detail?.at;
+  if (!input.observedAt || typeof at !== "string") return false;
+  return input.observedAt < at || (input.observedAt === at && input.state === "active" && existing.state !== "active");
+}
+
 /**
  * Creates or updates one dev link for an ticket key in this workspace.
  * Returns null when the key does not resolve inside the workspace (callers
@@ -93,7 +115,7 @@ function mergeDetail(existing: Record<string, unknown> | null, incoming: Record<
  */
 export async function upsertDevLink(
   input: UpsertDevLinkInput,
-): Promise<{ link: DevLinkView; created: boolean; changed: boolean; removed?: boolean } | null> {
+): Promise<{ link: DevLinkView; created: boolean; changed: boolean; removed?: boolean; reviewChangedTo?: ReviewSummary } | null> {
   const parsed = parseTicketKey(input.ticketKey);
   if (!parsed) return null;
   const ticket = await one(
@@ -121,8 +143,14 @@ export async function upsertDevLink(
         .limit(1);
       return row;
     };
+    // The new summary, when this delivery changed it on a PR/MR that is still open.
+    const reviewChange = (before: unknown, after: Record<string, unknown> | null) => {
+      const next = after?.review as ReviewSummary | undefined;
+      return next && next !== before && state !== "merged" && state !== "closed" ? { reviewChangedTo: next } : {};
+    };
     let existing = await findExisting();
     if (!existing) {
+      const detail = withReview(input.detail ?? null, input.review);
       // Two deliveries for one PR can arrive together (opened + synchronize).
       // The loser of the insert race falls through to the update path below
       // instead of failing on the unique constraint.
@@ -137,7 +165,7 @@ export async function upsertDevLink(
           title: incomingTitle ?? input.externalId,
           url: input.url ?? null,
           state,
-          detail: input.detail ?? null,
+          detail,
           createdBy: input.actorId ?? null,
           lastSeenAt: stamp,
         })
@@ -159,7 +187,7 @@ export async function upsertDevLink(
             },
           });
         }
-        return { link: toView(created, input.ticketKey), created: true, changed: true };
+        return { link: toView(created, input.ticketKey), created: true, changed: true, ...reviewChange(undefined, detail) };
       }
       existing = await findExisting();
       if (!existing) return null;
@@ -167,9 +195,10 @@ export async function upsertDevLink(
     // Someone unlinked this from the ticket: later deliveries must not bring it back.
     if (existing.removedAt) return { link: toView(existing, input.ticketKey), created: false, changed: false, removed: true };
     if (input.createOnly) return { link: toView(existing, input.ticketKey), created: false, changed: false };
+    if (isStale(existing, input)) return { link: toView(existing, input.ticketKey), created: false, changed: false };
     const nextState: DevLinkState = input.state ?? (existing.state as DevLinkState);
     const nextTitle = incomingTitle ?? existing.title;
-    const nextDetail = input.detail ? mergeDetail(existing.detail, input.detail) : existing.detail;
+    const nextDetail = withReview(input.detail ? mergeDetail(existing.detail, input.detail) : existing.detail, input.review);
     const changed =
       existing.state !== nextState ||
       existing.title !== nextTitle ||
@@ -204,8 +233,94 @@ export async function upsertDevLink(
         },
       });
     }
-    return { link: toView(updated, input.ticketKey), created: false, changed };
+    return { link: toView(updated, input.ticketKey), created: false, changed, ...reviewChange(existing.detail?.review, nextDetail) };
   });
+}
+
+/**
+ * Closes the links of a deleted branch and returns the affected ticket keys.
+ * A later push of the same name makes them active again.
+ */
+export async function closeBranchLinks(input: {
+  workspaceId: string;
+  provider: string;
+  externalId: string;
+  actorId: string;
+}): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ link: DL, projectKey: P.key, number: I.number })
+      .from(DL)
+      .innerJoin(I, and(eq(I.id, DL.ticketId), isNull(I.deletedAt)))
+      .innerJoin(P, eq(P.id, I.projectId))
+      .where(
+        and(
+          eq(DL.workspaceId, input.workspaceId),
+          eq(DL.provider, input.provider),
+          eq(DL.kind, "branch"),
+          eq(DL.externalId, input.externalId),
+          isNull(DL.removedAt),
+        ),
+      )
+      .orderBy(DL.id)
+      .for("update", { of: DL });
+    const stamp = now();
+    for (const { link } of rows) {
+      if (link.state === "closed") continue;
+      await tx.update(DL).set({ state: "closed", lastSeenAt: stamp, updatedAt: stamp }).where(eq(DL.id, link.id));
+      await tx.insert(ticketEvents).values({
+        ticketId: link.ticketId,
+        actorId: input.actorId,
+        type: "dev_link_updated",
+        payload: {
+          provider: link.provider,
+          kind: link.kind,
+          externalId: link.externalId,
+          title: link.title,
+          fromState: link.state,
+          toState: "closed",
+          url: link.url,
+        },
+      });
+    }
+    return rows.map((row) => formatTicketKey(row.projectKey, row.number));
+  });
+}
+
+/** PRs/MRs on a ticket that can still be merged: open or draft, and not unlinked. */
+export async function countOpenPullRequests(ticketId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(DL)
+    .where(and(eq(DL.ticketId, ticketId), inArray(DL.kind, ["pr", "mr"]), inArray(DL.state, ["open", "draft"]), isNull(DL.removedAt)));
+  return row?.total ?? 0;
+}
+
+/**
+ * The board cards' PR/MR status for many tickets in one query. Callers pass
+ * only tickets the user may already see.
+ */
+export async function listCardGitStatus(workspaceId: string, ticketIds: string[]): Promise<Map<string, CardGitStatus>> {
+  if (ticketIds.length === 0) return new Map();
+  const rows = await db
+    .select({
+      ticketId: DL.ticketId,
+      kind: DL.kind,
+      state: DL.state,
+      checks: sql<string | null>`${DL.detail}->>'checks'`,
+      review: sql<string | null>`${DL.detail}->>'review'`,
+    })
+    .from(DL)
+    .where(
+      and(
+        eq(DL.workspaceId, workspaceId),
+        inArray(DL.ticketId, ticketIds),
+        inArray(DL.kind, ["pr", "mr"]),
+        inArray(DL.state, ["open", "draft", "merged"]),
+        isNull(DL.removedAt),
+      ),
+    );
+  return cardStatusByTicket(rows);
 }
 
 /** Dev links for one ticket, most recently seen first (callers need ticket:view). */

@@ -69,7 +69,7 @@ beforeEach(async () => {
 });
 
 describe("payload normalization (pure)", () => {
-  it("maps GitHub PRs, pushes, GitLab MRs, Gitea PRs and check failures", () => {
+  it("maps GitHub PRs, pushes, GitLab MRs and check failures", () => {
     const gh = normalizeEvent("github", prPayload("ENG-42"));
     expect(gh).toMatchObject({ action: "opened" });
     expect(gh?.devLinks).toEqual([
@@ -100,25 +100,6 @@ describe("payload normalization (pure)", () => {
     });
     expect(mr?.devLinks).toEqual([expect.objectContaining({ kind: "mr", externalId: "x/y:5", ticketKey: "ENG-3", state: "draft" })]);
     expect(mr?.devLinks[0]?.url).toBe("https://gitlab.example/x/y/-/merge_requests/5");
-
-    const gitea = normalizeEvent("gitea", {
-      action: "closed",
-      pull_request: {
-        id: 31,
-        number: 4,
-        title: "Ship ENG-9",
-        body: "",
-        html_url: "https://gitea.example/x/y/pulls/4",
-        draft: false,
-        merged: true,
-        state: "closed",
-        head: { ref: "eng-9" },
-        user: { login: "dev" },
-      },
-      repository: { full_name: "x/y" },
-    });
-    expect(gitea).toMatchObject({ action: "merged" });
-    expect(gitea?.devLinks[0]).toMatchObject({ externalId: "31", state: "merged" });
 
     const checks = normalizeEvent("github", {
       action: "completed",

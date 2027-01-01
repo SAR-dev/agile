@@ -680,6 +680,32 @@ Editing a ticket's title, priority, type, parent, sprint, release, component, es
 
 <!-- source: lib/tickets/update.ts, lib/comments/mutations.ts, lib/wiki/page-comments.ts, lib/wiki/drafts.ts, lib/meetings/write.ts -->
 
+## Integrations and Git sync
+
+### Who can connect GitHub/GitLab for two-way sync, and what does it do?
+
+Workspace owners only, in **Settings → Webhooks → Two-way Git sync**. A GitHub connection stores only the server-wide GitHub App's installation id for this workspace (the App's id and private key are server environment, never per-workspace); a GitLab connection stores an encrypted project/group access token plus the instance base URL. Mapping a repository (`owner/repo`, or a full GitLab project path) to a project then enables three things: ticket branch creation from the mapped repository, one "Linked to `<KEY>`: <ticket link>" comment per linked PR/MR (key and link only — never the ticket title), and PR/MR backfill. Members cannot create connections or mappings, and other-workspace users get "not found".
+
+**Also called:** connect github, gitlab token, two-way sync, repository mapping.
+
+<!-- source: lib/integrations/connections.ts, lib/integrations/sync.ts -->
+
+### When does Agile comment on a pull request, and when does backfill run automations?
+
+The comment posts once per PR/MR the first time a webhook event links it to a ticket in a mapped repository; the claim is recorded on the link, so redeliveries and retries never comment twice, and a failed post releases the claim for the next event. Backfill (the **Backfill PRs** button, run by the `git.backfill` worker job) lists open PRs/MRs and ones closed or merged in the last 30 days and stores them like webhook events — but it deliberately fires no automations and posts no comments, so a first sync never rewrites statuses. Branch creation is idempotent: pressing it again when the branch exists links it and reports "already exists". The copy-branch-command button always remains as a fallback when no repository is mapped.
+
+**Also called:** pr comment, backfill, sync pull requests, create branch button.
+
+<!-- source: lib/integrations/sync.ts, lib/integrations/backfill.ts, app/api/jobs/git-backfill/route.ts -->
+
+### Which GitLab hosts can Agile reach on a private network?
+
+Only exact hosts named by the operator in `GITLAB_PRIVATE_HOSTS` (server environment; workspace owners cannot change it, and it opens private access for GitLab connections only — not for AI URLs, webhooks or anything else). Link-local and cloud-metadata addresses stay blocked even for allowlisted hosts, public hosts must use HTTPS, and a custom CA bundle can be supplied with `GITLAB_CA_CERT` (certificate checks stay on). Private self-hosted instances additionally need Agile reachable from GitLab for incoming webhooks, and GitLab must allow local-network webhooks when Agile is private.
+
+**Also called:** self-hosted gitlab private, gitlab allowlist, custom ca, private network gitlab.
+
+<!-- source: lib/integrations/http.ts, lib/integrations/sync.ts, lib/env.ts -->
+
 ## Search
 
 ### Is search case sensitive?

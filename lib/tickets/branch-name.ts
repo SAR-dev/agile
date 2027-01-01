@@ -33,8 +33,8 @@ export function branchUserSegment(person: { name?: string | null; email?: string
   return truncateSlug(slugifyBranchPart(local), 24);
 }
 
-/** Full clipboard command. Titles with no ASCII slug fall back to the bare ticket key. */
-export function createBranchCommand(
+/** The branch name itself (`<user>/<KEY>-<slug>`); titles with no ASCII slug fall back to the bare ticket key. */
+export function branchNameFor(
   person: { name?: string | null; email?: string | null } | null | undefined,
   ticketKey: string,
   title: string,
@@ -42,6 +42,14 @@ export function createBranchCommand(
   const slug = truncateSlug(slugifyBranchPart(title), 48);
   const keySegment = slug ? `${ticketKey}-${slug}` : ticketKey;
   const user = branchUserSegment(person);
-  const branch = user ? `${user}/${keySegment}` : keySegment;
-  return `git checkout -b ${branch}`;
+  return user ? `${user}/${keySegment}` : keySegment;
+}
+
+/** Full clipboard command. */
+export function createBranchCommand(
+  person: { name?: string | null; email?: string | null } | null | undefined,
+  ticketKey: string,
+  title: string,
+): string {
+  return `git checkout -b ${branchNameFor(person, ticketKey, title)}`;
 }

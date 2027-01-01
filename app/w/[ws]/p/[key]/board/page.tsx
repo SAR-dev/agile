@@ -7,6 +7,8 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
+import type { CardGitStatus } from "@/lib/devlinks/card-status";
+import { listCardGitStatus } from "@/lib/devlinks/service";
 import { formatDate } from "@/lib/format/date";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -47,7 +49,11 @@ function count(value: unknown): number {
 }
 
 /** Normalize a service row into the plain shape the client board renders. */
-function toView(ticket: TicketSummary, labels: { untitled: string; unassigned: string }): TicketView {
+function toView(
+  ticket: TicketSummary,
+  labels: { untitled: string; unassigned: string },
+  gitStatus: Map<string, CardGitStatus>,
+): TicketView {
   const r = row(ticket);
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
@@ -73,6 +79,7 @@ function toView(ticket: TicketSummary, labels: { untitled: string; unassigned: s
     labels: labelNames,
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
+    gitStatus: gitStatus.get(ticket.id) ?? null,
     checklistDone: ticket.checklistDone,
     checklistTotal: ticket.checklistTotal,
     rank: str(r.rank) || null,
@@ -157,7 +164,11 @@ export default async function BoardPage({ params, searchParams }: Props) {
     getTranslations("common"),
     getLocale(),
   ]);
-  const tickets = ticketRows.map((ticket) => toView(ticket, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
+  const gitStatus = await listCardGitStatus(
+    workspace.id,
+    ticketRows.map((ticket) => ticket.id),
+  );
+  const tickets = ticketRows.map((ticket) => toView(ticket, { untitled: tc("untitled"), unassigned: ti("unassigned") }, gitStatus));
   let meta: { range: string; points: string; goal: string | null } | null = null;
   if (sprint) {
     const start = formatDate(sprint.startDate, locale);

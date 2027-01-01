@@ -1083,10 +1083,60 @@
     "endpointSecretTitle": "「{name}」のシークレット",
     "endpointSecretDescription": "プロバイダの送信先を {url}に設定し、このシークレットを貼り付けてください。一度だけ表示されます。今すぐコピーしてください。",
     "endpointSecretLabel": "署名シークレット",
+    "automationRecipePrReadyProgress": "ドラフト解除 → 進行中",
+    "automationRecipePrReadyProgressDesc": "ドラフトのプルリクエストがレビュー可能になったら、未着手のチケットを「進行中」にします。",
+    "automationRecipePrReviewRequested": "レビュー依頼 → ステータス変更",
+    "automationRecipePrReviewRequestedDesc": "レビューが依頼されたら、チケットをレビュー用のステータスにします。",
+    "automationRecipePrChangesRequested": "修正依頼 → 進行中",
+    "automationRecipePrChangesRequestedDesc": "レビュアーが修正を依頼したら、チケットを「進行中」に戻します。",
+    "automationRecipePrApproved": "承認 → ステータス変更",
+    "automationRecipePrApprovedDesc": "プルリクエストが承認されたら、チケットを選んだステータスにします。",
+    "ruleFieldPrDraft": "プルリクエストがドラフト",
+    "ruleFieldOpenPullRequests": "未完了のプルリクエスト数",
+    "ruleValueYes": "はい",
+    "ruleValueNo": "いいえ",
+    "gitPresetsTitle": "ワークフローのプリセット",
+    "gitPresetsHint": "プルリクエストの動きに合わせてチケットを自動で移動します。選んで内容を確認し、保存してください。",
+    "gitSyncTitle": "双方向Git同期",
+    "gitSyncHint": "リポジトリを接続すると、Agileがチケット用ブランチを作成し、プルリクエストにチケットへのリンクを1回だけコメントし、既存のプルリクエストを取り込めます。上記の受信Webhookも単独で動作します。",
+    "githubAppNotConfigured": "サーバー全体用のGitHub Appが設定されていない（GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY）ため、GitHub接続ではまだブランチ作成やコメントができません。",
+    "gitConnectionName": "接続名",
+    "gitProvider": "プロバイダー",
+    "githubProviderName": "GitHub",
+    "gitlabProviderName": "GitLab",
+    "repoBranchPlaceholder": "main",
+    "gitBaseUrl": "APIベースURL",
+    "gitInstallationId": "インストールID",
+    "gitToken": "アクセストークン",
+    "gitGithubHint": "このワークスペースのリポジトリへのサーバー全体用GitHub AppインストールのインストールIDを使用してください。",
+    "gitGitlabHint": "APIとリポジトリの読み書き権限を持つプロジェクトまたはグループのアクセストークンを使用してください。暗号化して保存され、再表示されることはありません。",
+    "addGitConnection": "接続を追加",
+    "gitConnectionCreated": "接続を追加しました",
+    "gitConnectionDeleted": "接続を削除しました",
+    "deleteGitConnection": "削除",
+    "deleteGitConnectionTitle": "{name}接続を削除しますか？",
+    "deleteGitConnectionBody": "リポジトリのマッピングも削除されます。既存のチケットリンクは残り、新しいブランチやコメントは停止します。",
+    "gitEnabled": "有効",
+    "backfillGit": "PRを取り込み",
+    "gitBackfillQueued": "取り込みをキューに入れました",
+    "gitBackfillDone": "取り込みが完了しました（{count}件リンク）",
+    "gitLastBackfill": "最終取り込み {date}",
+    "gitNeverBackfilled": "未取り込み",
+    "gitNoConnections": "Git接続はまだありません。",
+    "repoMappingsTitle": "リポジトリのマッピング",
+    "repoMappingsHint": "各リポジトリを、そのチケットを扱うプロジェクトにリンクします。ブランチ作成とPRコメントはこのマッピングを使います。",
+    "repoProject": "プロジェクト",
+    "repoFullName": "リポジトリ",
+    "repoDefaultBranch": "デフォルトブランチ",
+    "addRepoMapping": "マッピングを追加",
+    "repoMappingCreated": "マッピングを追加しました",
+    "repoMappingDeleted": "マッピングを削除しました",
+    "deleteRepoMapping": "削除",
+    "gitNoMappings": "リポジトリはまだマッピングされていません。",
     "automationRecipePrMergedDone": "PRマージ → 完了",
-    "automationRecipePrMergedDoneDesc": "リンクされたプルリクエストがマージされると、チケットを完了に移動します。",
+    "automationRecipePrMergedDoneDesc": "リンクされたプルリクエストがマージされ、ほかに未完了のものがなければ、チケットを「完了」にします。",
     "automationRecipePrOpenedProgress": "PR作成 → 進行中",
-    "automationRecipePrOpenedProgressDesc": "リンクされたプルリクエストが作成されると、チケットを進行中に移動します。",
+    "automationRecipePrOpenedProgressDesc": "ドラフトではないプルリクエストが開かれたら、未着手のチケットを「進行中」にします。",
     "automationRecipePrChecksFailedComment": "チェック失敗 → コメント",
     "automationRecipePrChecksFailedCommentDesc": "プルリクエストのCIチェックが失敗するとチケットにコメントします。",
     "chatPresetsTitle": "チャットアプリ",
@@ -1137,6 +1187,9 @@
       "pr_merged": "プルリクエストのマージ",
       "pr_closed": "プルリクエストのクローズ",
       "pr_checks_failed": "プルリクエストのチェック失敗",
+      "pr_review_requested": "プルリクエストのレビュー依頼",
+      "pr_changes_requested": "プルリクエストの修正依頼",
+      "pr_approved": "プルリクエストの承認",
       "webhook_received": "Webhookの受信",
       "ticket_field_changed": "項目の変更",
       "ticket_linked": "チケットのリンク",
@@ -1178,9 +1231,7 @@
     "endpointSetup": {
       "github": "リポジトリの Settings → Webhooks で URL とシークレットを入力し、「Let me select individual events」を選んで上記のイベントにチェックを入れます。",
       "gitlab": "プロジェクトの Settings → Webhooks で URL を入力し、シークレットを「Secret token」に設定して、上記のトリガーにチェックを入れます。",
-      "gitea": "リポジトリの設定で URL とシークレットを指定した Webhook を追加し、カスタムイベントを選びます。CI の結果を読み取るのは GitHub と GitLab のみです。",
-      "forgejo": "リポジトリの設定で URL とシークレットを指定した Webhook を追加し、カスタムイベントを選びます。CI の結果を読み取るのは GitHub と GitLab のみです。",
-      "generic": "x-agile-token ヘッダーにシークレットを指定するか、本文の HMAC-SHA256 を x-agile-signature に指定して JSON を送信します。"
+      "generic": "x-agile-token ヘッダーにシークレットを指定するか、本文の HMAC-SHA256 を x-agile-signature に指定して JSON を送信します。他のツールからのデプロイは、type が \"deployment\" の署名付き JSON 本文と x-agile-delivery-id ヘッダーを送信してください。"
     },
     "endpointDeliveries": "最近の受信",
     "endpointNoDeliveries": "まだ記録はありません。",
@@ -2467,6 +2518,9 @@
     "filterColumnAssignee": "担当者",
     "filterColumnPoints": "ポイント",
     "createBranch": "ブランチを作成",
+    "createBranchInGit": "Gitでブランチを作成",
+    "branchCreatedInGit": "ブランチ {branch} を作成しました",
+    "branchAlreadyExists": "ブランチ {branch} はすでに存在します",
     "cloneTicket": "チケットを複製",
     "ticketCloned": "チケットを複製しました",
     "trash": "ゴミ箱",
@@ -2518,8 +2572,15 @@
       "active": "進行中",
       "failed": "失敗",
       "checksFailed": "チェック失敗",
+      "reviewRequested": "レビュー依頼中",
+      "changesRequested": "修正依頼",
+      "approved": "承認済み",
       "success": "成功",
-      "unknown": "不明"
+      "unknown": "不明",
+      "deploying": "デプロイ中",
+      "deployed": "デプロイ済み",
+      "deployFailed": "デプロイ失敗",
+      "deployCanceled": "デプロイ中止"
     },
     "activityDevLink": "開発リンク",
     "activityDevLinkAdded": "{label}をリンクしました",
@@ -2559,7 +2620,14 @@
     "planning": "計画",
     "context": "関連情報",
     "leaveCommentShortcut": "コメントを入力…（M）",
-    "changeParent": "親を変更"
+    "changeParent": "親を変更",
+    "gitStatus": {
+      "open": "{kind} オープン",
+      "draft": "{kind} ドラフト",
+      "merged": "{kind} マージ済み",
+      "checksFailed": "チェック失敗",
+      "changesRequested": "変更をリクエスト"
+    }
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
@@ -5126,7 +5194,7 @@
       "points": {
         "agenda": "アジェンダ、参加者、結論をWikiの1ページに。",
         "actions": "アクションアイテムを<mark>ワンクリックでチケットに</mark>。",
-        "devLinks": "GitHub、GitLab、Gitea、Forgejoのプルリクエストの状態をチケットで確認。"
+        "devLinks": "GitHub、GitLabのプルリクエストの状態をチケットで確認。"
       },
       "demo": {
         "meeting": "スプリント計画",
@@ -5304,7 +5372,7 @@
       },
       "git": {
         "title": "ブランチを、対応するチケットのそばで確認",
-        "description": "Webhook で GitHub、GitLab、Gitea、Forgejo と連携します。",
+        "description": "Webhook で GitHub、GitLab と連携します。",
         "cards": {
           "one": {
             "title": "コマンドをコピー"
@@ -5579,7 +5647,7 @@
         },
         "integrations": {
           "title": "連携",
-          "text": "REST API、署名付きWebhook、GitHub・GitLab・Gitea・Forgejo連携、Slack・Discord・Teams通知。"
+          "text": "REST API、署名付きWebhook、GitHub・GitLab連携、Slack・Discord・Teams通知。"
         },
         "ai": {
           "title": "自前のAI",

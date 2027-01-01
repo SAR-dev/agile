@@ -1,0 +1,8 @@
+-- Gitea and Forgejo support is removed. Their endpoints go (receipts and delivery logs cascade); ticket links stay.
+DELETE FROM "integration_endpoints" WHERE "provider" IN ('gitea', 'forgejo');--> statement-breakpoint
+ALTER TABLE "automation_rules" DROP CONSTRAINT "automation_rules_trigger_check";--> statement-breakpoint
+ALTER TABLE "automation_runs" DROP CONSTRAINT "automation_runs_trigger_check";--> statement-breakpoint
+ALTER TABLE "integration_endpoints" DROP CONSTRAINT "integration_endpoints_provider_check";--> statement-breakpoint
+ALTER TABLE "automation_rules" ADD CONSTRAINT "automation_rules_trigger_check" CHECK ("automation_rules"."trigger" IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'ticket.field_changed', 'ticket.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'pr.review_requested', 'pr.changes_requested', 'pr.approved', 'webhook.received'));--> statement-breakpoint
+ALTER TABLE "automation_runs" ADD CONSTRAINT "automation_runs_trigger_check" CHECK ("automation_runs"."trigger" IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'ticket.field_changed', 'ticket.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'pr.review_requested', 'pr.changes_requested', 'pr.approved', 'webhook.received'));--> statement-breakpoint
+ALTER TABLE "integration_endpoints" ADD CONSTRAINT "integration_endpoints_provider_check" CHECK ("integration_endpoints"."provider" IN ('github', 'gitlab', 'generic'));

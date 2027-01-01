@@ -19,7 +19,7 @@
 | **Boards and sprints** | Drag-and-drop board, ranked backlog, sprint planning with rollover, burndown reports |
 | **Wiki** | Access-controlled spaces, nested pages, drafts, conflict-aware publishing, version history |
 | **Search and notifications** | Full-text search, `⌘K` command palette, in-app and email notifications |
-| **Integrations and API** | REST API, signed webhooks, GitHub / GitLab / Gitea / Forgejo links, Slack / Discord / Teams messages |
+| **Integrations and API** | REST API, signed webhooks, GitHub / GitLab links, Slack / Discord / Teams messages |
 | **AI assistance** | Bring your own OpenAI-compatible provider per workspace. API keys are encrypted and none ships with the app |
 | **Personal planning** | Private notes, daily plan, team timeline, `.ics` calendar feed |
 | **Security** | No public sign-up, email code or magic link sign-in, optional OIDC SSO and TOTP 2FA |

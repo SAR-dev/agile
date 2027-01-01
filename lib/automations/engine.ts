@@ -308,7 +308,9 @@ export async function runAutomations(
   trigger: string,
   workspaceId: string,
   detail: TicketDetail,
-  event: Pick<EvaluableTicket, "changedFields" | "commentAuthor" | "commentText"> & { actorId?: string } = {},
+  event: Pick<EvaluableTicket, "changedFields" | "commentAuthor" | "commentText" | "prDraft" | "openPullRequests"> & {
+    actorId?: string;
+  } = {},
 ): Promise<boolean> {
   if ((depthStorage.getStore() ?? 0) > 0) return false;
   try {

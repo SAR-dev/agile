@@ -61,14 +61,42 @@ export const AUTOMATION_RECIPES: AutomationRecipe[] = [
   {
     id: "pr-merged-done",
     trigger: "pr.merged",
-    conditions: [],
+    conditions: [{ field: "openPullRequests", op: "eq", value: 0 }],
     actions: [{ type: "set_status", status: "done" }],
   },
   {
     id: "pr-opened-progress",
     trigger: "pr.opened",
-    conditions: [],
+    conditions: [
+      // Only work not yet started, so a late delivery cannot move a ticket back.
+      { field: "category", op: "eq", value: "todo" },
+      { field: "prDraft", op: "eq", value: false },
+    ],
     actions: [{ type: "set_status", status: "in_progress" }],
+  },
+  {
+    id: "pr-ready-progress",
+    trigger: "pr.ready",
+    conditions: [{ field: "category", op: "eq", value: "todo" }],
+    actions: [{ type: "set_status", status: "in_progress" }],
+  },
+  {
+    id: "pr-review-requested",
+    trigger: "pr.review_requested",
+    conditions: [{ field: "category", op: "neq", value: "done" }],
+    actions: [{ type: "set_status", status: "in_review" }],
+  },
+  {
+    id: "pr-changes-requested",
+    trigger: "pr.changes_requested",
+    conditions: [{ field: "category", op: "neq", value: "done" }],
+    actions: [{ type: "set_status", status: "in_progress" }],
+  },
+  {
+    id: "pr-approved",
+    trigger: "pr.approved",
+    conditions: [{ field: "category", op: "neq", value: "done" }],
+    actions: [{ type: "set_status", status: "in_review" }],
   },
   {
     id: "pr-checks-failed-comment",
@@ -86,3 +114,13 @@ export const AUTOMATION_RECIPES: AutomationRecipe[] = [
     actions: [{ type: "add_comment", body: "Hot bug — please triage." }],
   },
 ];
+
+/** Presets offered while setting up a GitHub or GitLab connection. */
+export const GIT_RECIPE_IDS = AUTOMATION_RECIPES.filter((recipe) => recipe.trigger.startsWith("pr.")).map((recipe) => recipe.id);
+
+/** Translation key (`workspace` namespace) of a recipe's name; add `Desc` for its description. */
+export const recipeNameKey = (id: string) =>
+  `automationRecipe${id
+    .split("-")
+    .map((part) => part[0]?.toUpperCase() + part.slice(1))
+    .join("")}`;

@@ -58,6 +58,7 @@ type Props = {
   /** Per-comment file limit from the admin upload settings (0 = unlimited). */
   commentMaxFiles?: number;
   devLinks?: import("@/lib/devlinks/service").DevLinkView[];
+  gitBranchTargets?: { id: string; label: string }[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
@@ -111,6 +112,7 @@ export function TicketView({
   reactionEmojis,
   commentMaxFiles,
   devLinks = [],
+  gitBranchTargets = [],
   statuses,
   types,
   fields,
@@ -213,6 +215,7 @@ export function TicketView({
         onRunCustomAction={runCustomAction}
         onSaveTitle={saveTitle}
         branchCommand={branchCommand}
+        gitBranchTargets={gitBranchTargets}
         parents={parents}
         // The same `ticket:edit` check that gates the checklist.
         canEdit={canEditChecklist}

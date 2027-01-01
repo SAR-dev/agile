@@ -35,6 +35,7 @@ const TOPIC_ANCHORS: Record<string, Record<Locale, string>> = {
   Notifications: { en: "personal-planning", ja: "個人向け計画" },
   "Day plan": { en: "personal-planning", ja: "個人向け計画" },
   Search: { en: "finding-your-way-around", ja: "画面の見方" },
+  "Integrations and Git sync": { en: "12-integrations-storage-and-ai-owners", ja: "12-連携ストレージaiオーナー向け" },
 };
 
 // The reference is English only, so these let a Japanese question find its entries. Read the other way,
@@ -97,6 +98,9 @@ const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 
 /** Crude English stemming, applied alike to questions and documents. */
 function stem(word: string): string {
+  // The generic rules below would strip "status" to "statu" but "statuses" to
+  // "status", so the two spellings of the same word would never match.
+  if (word === "status" || word === "statuses") return "status";
   if (!/^[a-z]+$/.test(word) || word.length < 4) return word;
   return word
     .replace(/(?<=.{3})ation(?=s?$)/, "")

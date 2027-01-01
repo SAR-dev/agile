@@ -61,6 +61,7 @@ export default async function TicketPage({ params, searchParams }: Props) {
           customActions={data.customActions}
           reactionEmojis={data.reactionEmojis}
           devLinks={data.devLinks}
+          gitBranchTargets={data.gitBranchTargets}
           statuses={data.statuses}
           types={data.types}
           fields={data.fields}

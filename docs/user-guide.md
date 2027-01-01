@@ -214,7 +214,23 @@ Step through every area of Agile, from your first sign-in to system administrati
 1. **API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.
 2. **Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.
    - **Inbound endpoints** (same page) connect a git host. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.
-   - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.
+   - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. Board cards show the most urgent PR/MR status: failed checks first, then requested changes, open, draft and merged. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.
+   - **Two-way sync** (same page, owners only): connect GitHub (server-wide GitHub App installation) or GitLab (project/group token), then map each repository to a project. Tickets in that project gain a **Create branch in Git** button (the copy-branch command stays as fallback), each newly linked PR/MR gets one comment with just the ticket key and link, and **Backfill PRs** imports open and recently closed PRs without firing automations.
+   - **Deployments** appear in the same panel. From GitHub enable **Deployment statuses**, from GitLab **Deployment events**. Other CI tools post to a `generic` endpoint (below). A ticket is matched by the deployed commit (a pushed commit, a PR/MR head or its merge commit), by the deployed branch, or by keys you send. A release that contains many commits only links the tickets matched this way. Report each deployment from one source, or it appears twice.
+
+   ```bash
+   # AGILE_URL: your server. AGILE_SECRET: the generic endpoint's secret.
+   body=$(printf '{"type":"deployment","environment":"production","status":"success","sha":"%s","ref":"%s","url":"%s","ticketKeys":["PROJ-42"]}' \
+     "$COMMIT_SHA" "$BRANCH" "$RUN_URL")
+   signature=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$AGILE_SECRET" | sed 's/^.* //')
+   curl -fsS "$AGILE_URL/api/integrations/generic" \
+     -H 'content-type: application/json' \
+     -H "x-agile-signature: sha256=$signature" \
+     -H "x-agile-delivery-id: $RUN_ID-success" \
+     --data-binary "$body"
+   ```
+
+   `environment`, `status` (`pending`, `running`, `success`, `failed` or `canceled`) and the full commit `sha` are required; `ref`, `url`, `ticketKeys` and `time` (ISO 8601, so a late update is ignored) are optional. Use a different delivery ID for each status: a repeated ID is treated as a retry and skipped.
 3. **Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history. Project leads can also use this page for rules on the projects they lead.
 4. **Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.
 

@@ -8,9 +8,9 @@ Agile connects outward through **signed outbound webhooks** and inward through *
 
 ```mermaid
 flowchart TD
-    In["POST /api/integrations/[provider]<br/>github | gitlab | gitea | forgejo | generic"] --> Size["MAX_BODY_BYTES = 1 MB<br/>+ IP rate limit 300/min"]
+    In["POST /api/integrations/[provider]<br/>github | gitlab | generic"] --> Size["MAX_BODY_BYTES = 1 MB<br/>+ IP rate limit 300/min"]
     Size --> Endpoints["enabledEndpointsForProvider(provider)<br/>active workspace + active creator membership"]
-    Endpoints --> Sig["signatureMatches(rawBody, secret)<br/>GitHub/Gitea/Forgejo HMAC-SHA256<br/>GitLab token · Generic HMAC or token<br/>constant-time compare"]
+    Endpoints --> Sig["signatureMatches(rawBody, secret)<br/>GitHub HMAC-SHA256<br/>GitLab token · Generic HMAC or token<br/>constant-time compare"]
     Sig --> One{"exactly one<br/>secret matched?"}
     One -- No --> U401["401 Unauthorized"]
     One -- Yes --> Payload["parsePayload (JSON or GitHub form)<br/>workspace proven by secret, not URL"]
@@ -22,7 +22,7 @@ flowchart TD
     Generic -- Yes --> GW["dispatchGenericWebhook()<br/>match webhook.received rules"]
     Generic -- No --> Norm["normalizeEvent()<br/>PRs, pushes, branch creation,<br/>GitHub check_run / commit status,<br/>GitLab pipeline → normalized events"]
     Norm --> Store["storeEvent(): upsertDevLink + applyCheckResult"]
-    Store --> Trig["dispatchDevLinkTriggers()<br/>pr.opened · pr.ready · pr.merged · pr.closed<br/>pr.checks_failed → runAutomations"]
+    Store --> Trig["dispatchDevLinkTriggers()<br/>pr.opened · pr.ready · pr.merged · pr.closed<br/>pr.checks_failed<br/>pr.review_requested · pr.changes_requested · pr.approved<br/>→ runAutomations"]
     Proc --> Log["recordDelivery() (last 20 per endpoint)<br/>on error: DELETE receipt so provider retry works"]
 ```
 
@@ -31,7 +31,13 @@ Key invariants:
 - **Workspace identity comes from the matching secret**, never from a URL parameter; zero or ambiguous matches return 401.
 - **Idempotency:** `(endpoint_id, external_id)` unique in `webhook_receipts`; a duplicate returns 200 with `deduplicated: true`. On processing failure the receipt is deleted so a provider retry is handled rather than swallowed.
 - **Ticket keys** are extracted from branch names (`extractBranchKeys`) and text (`extractTicketKeys`); unknown keys are counted in a note and never fail the delivery (2xx prevents endless provider retries).
+- **Review status** is stored per reviewer on the PR/MR link and summarised as changes requested > approved > review requested. Review triggers fire only when that summary changes. "Approved" means one reviewer approved, not that branch protection is satisfied. Older GitLab versions may not send a delivery for "Request changes".
+- **Workflow presets** are ordinary rules. `prDraft` (`pr.opened`) and `openPullRequests` (all `pr.*`) are event conditions; "merged → Done" requires no open PR, and the "opened" presets only move tickets not yet started. Rules saved earlier are not changed.
+- **Deployments** (`deployment_status`, GitLab deployment events, or `type: "deployment"` on the `generic` endpoint, which requires a delivery ID) are matched to tickets by commit SHA (commit links, PR/MR head and merge commits), branch link and named keys. The link is updated per deployment (generic: per environment and commit), older timestamps are ignored, and no automations fire. A `generic` deployment does not also fire `webhook.received`.
+- **Board cards** read PR/MR links for all visible tickets in one query (`listCardGitStatus`).
+- **Deleted branches** close their existing links and never create one.
 - **Development links** (`ticket_dev_links`) store `removed_at`: unlinking a mislinked branch/PR requires `ticket:edit` and prevents later events from resurrecting it or running automations. `upsertDevLink` locks `(provider, external_id, ticket_id)` and emits `dev_link_added`/`dev_link_updated` activity only on real changes.
+- **Two-way sync** (`git_connections`, `project_repositories`): one server-wide GitHub App (credentials in env; rows carry installation ids) or per-workspace GitLab project/group tokens (encrypted) plus base URL. Mappings link a repository to a project and enable ticket branch creation (standard `<user>/<KEY>-<slug>` naming, idempotent), a one-time "Linked to `<KEY>`: <url>" PR/MR comment (claimed atomically via `ticket_dev_links.sync_commented_at`, no ticket titles), and backfill of open + 30-day-recent PRs/MRs through the normal normalize→store path with no automations and no comments. Provider calls go through the DNS-pinned, redirect-free guarded client (`lib/integrations/http.ts`) extended to GET/POST with an optional CA anchor; private GitLab hosts need the operator-only `GITLAB_PRIVATE_HOSTS` allowlist (blocked ranges stay blocked).
 - **CI results** are matched by commit SHA (or `headSha` / named external ids for PRs) and stored per check name; summary `failed > passed > pending`. Only the delivery that performs a merge fires `pr.merged`.
 
 ## Outbound webhooks and chat notifications
@@ -68,7 +74,7 @@ Secrets are encrypted in `webhook_subscriptions` and rotatable; `webhook_deliver
 
 ```mermaid
 flowchart LR
-    Trig["15 triggers<br/>ticket.created/updated/status/...,<br/>comment.added, page.published,<br/>sprint.completed, due_within_days,<br/>schedule, pr.*, webhook.received"] --> Ctx["rulesForTicket()<br/>workspace or project scope<br/>+ checkActor()"]
+    Trig["18 triggers<br/>ticket.created/updated/status/...,<br/>comment.added, page.published,<br/>sprint.completed, due_within_days,<br/>schedule, pr.*, webhook.received"] --> Ctx["rulesForTicket()<br/>workspace or project scope<br/>+ checkActor()"]
     Ctx --> Cond["matchesConditions()<br/>eq · neq · contains · before · after<br/>{any:[...]} OR groups"]
     Cond --> Engine["runAutomations()<br/>AsyncLocalStorage depth guard<br/>(rule actions cannot re-trigger rules)"]
     Engine --> Steps["16 action types in order:<br/>set_status · set_field · assign · add_comment ·<br/>add/remove_label · create_ticket ·<br/>create_from_template · call_webhook ·<br/>notify (in-app only) · send_chat_message ·<br/>link_ticket · complete_children ·<br/>rollup_estimate · if · for_each"]

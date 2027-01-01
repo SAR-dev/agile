@@ -33,6 +33,7 @@ const STATE_TONE: Record<DevLinkView["state"], PanelLink["stateTone"]> = {
 function detailOf(link: DevLinkView): string | undefined {
   const detail = link.detail;
   if (!detail) return undefined;
+  // A deployment is titled by its environment; the rest says what was deployed.
   const parts = ["branch", "sha", "author", "ref"]
     .map((key) => detail[key])
     .filter((value): value is string => typeof value === "string" && value.length > 0);
@@ -43,6 +44,25 @@ function detailOf(link: DevLinkView): string | undefined {
 export function checksFailedOf(link: DevLinkView): boolean {
   return (link.kind === "pr" || link.kind === "mr") && link.detail?.checks === "failed";
 }
+
+/** Review status worth showing: only while the PR/MR can still be reviewed. */
+function reviewOf(link: DevLinkView): "changesRequested" | "approved" | "reviewRequested" | null {
+  if ((link.kind !== "pr" && link.kind !== "mr") || (link.state !== "open" && link.state !== "draft")) return null;
+  const review = link.detail?.review;
+  if (review === "changes_requested") return "changesRequested";
+  if (review === "approved") return "approved";
+  return review === "review_requested" ? "reviewRequested" : null;
+}
+
+/** Deployments reuse the link states but read differently. */
+const DEPLOY_LABEL: Partial<Record<DevLinkView["state"], "deploying" | "deployed" | "deployFailed" | "deployCanceled">> = {
+  active: "deploying",
+  success: "deployed",
+  failed: "deployFailed",
+  closed: "deployCanceled",
+};
+
+const REVIEW_TONE = { changesRequested: "danger", approved: "done", reviewRequested: "progress" } as const;
 
 /** Development panel section (G4): linked branches/PRs/commits for this ticket. */
 export function TicketDevSection({
@@ -65,6 +85,9 @@ export function TicketDevSection({
     // A commit shows a result only when a check actually ran (older rows were all stored as "success").
     const noCheck = link.kind === "commit" && !link.detail?.checks;
     const checksFailed = checksFailedOf(link);
+    const review = checksFailed ? null : reviewOf(link);
+    const deploy = link.kind === "deployment" ? DEPLOY_LABEL[link.state] : undefined;
+    const deployedAt = link.kind === "deployment" && typeof link.detail?.at === "string" ? link.detail.at : null;
     return {
       id: link.id,
       kind: link.kind,
@@ -74,12 +97,16 @@ export function TicketDevSection({
         ? undefined
         : checksFailed
           ? t("devState.checksFailed")
-          : link.kind === "commit" && link.state === "unknown"
-            ? undefined
-            : t(`devState.${link.state}` as "devState.open"),
-      stateTone: checksFailed ? "danger" : STATE_TONE[link.state],
+          : review
+            ? t(`devState.${review}`)
+            : deploy
+              ? t(`devState.${deploy}`)
+              : link.kind === "commit" && link.state === "unknown"
+                ? undefined
+                : t(`devState.${link.state}` as "devState.open"),
+      stateTone: checksFailed ? "danger" : review ? REVIEW_TONE[review] : STATE_TONE[link.state],
       href: link.url ?? undefined,
-      time: formatDateTime(link.lastSeenAt, locale),
+      time: formatDateTime(deployedAt ?? link.lastSeenAt, locale),
     };
   });
   if (!canEdit || !workspaceId || !ticketKey) return <DevelopmentPanel links={panelLinks} />;

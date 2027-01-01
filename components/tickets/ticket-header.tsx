@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { createTicketBranchAction } from "@/app/actions/integrations";
 import { archiveTicketAction, cloneTicketAction } from "@/app/actions/tickets";
 import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { BlockedBadge } from "@/components/tickets/blocked-badge";
@@ -13,6 +14,7 @@ import { InlineTitle } from "@/components/tickets/inline-title";
 import { MoveTicketDialog } from "@/components/tickets/move-ticket-dialog";
 import { ParentTrail } from "@/components/tickets/parent-trail";
 import type { ParentOption } from "@/components/tickets/pickers/types";
+import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,6 +50,7 @@ export function TicketHeader({
   onRunCustomAction,
   onSaveTitle,
   branchCommand,
+  gitBranchTargets = [],
   parents = [],
   canEdit = false,
   className,
@@ -66,6 +69,8 @@ export function TicketHeader({
   onSaveTitle: (title: string) => unknown;
   /** G5: full `git checkout -b …` command; the button renders only when supplied. */
   branchCommand?: string;
+  /** Phase 5: mapped repositories a branch can be created in; the copy command remains the fallback. */
+  gitBranchTargets?: { id: string; label: string }[];
   /** Candidates for the parent picker, including the current parent. */
   parents?: ParentOption[];
   canEdit?: boolean;
@@ -73,8 +78,11 @@ export function TicketHeader({
 }) {
   const t = useTranslations("tickets");
   const tc = useTranslations("common");
+  const terr = useTranslations("errors");
   const _tm = useTranslations("dayPlan");
   const router = useRouter();
+  const refreshTicket = useTicketRefresh();
+  const [branchBusy, setBranchBusy] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -85,6 +93,28 @@ export function TicketHeader({
       toast.success(message);
     } catch {
       toast.error(tc("copyFailed"));
+    }
+  };
+
+  const createBranch = async (mappingId?: string) => {
+    if (branchBusy) return;
+    setBranchBusy(true);
+    try {
+      const result = await createTicketBranchAction({ workspaceId, key: ticketKey, mappingId });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(
+        result.data.existed
+          ? t("branchAlreadyExists", { branch: result.data.branch })
+          : t("branchCreatedInGit", { branch: result.data.branch }),
+      );
+      refreshTicket();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBranchBusy(false);
     }
   };
 
@@ -123,6 +153,41 @@ export function TicketHeader({
 
   const actions = (
     <>
+      {gitBranchTargets.length === 1 ? (
+        <Button
+          type="button"
+          variant={panel ? "ghost" : "secondary"}
+          size={panel ? "icon-sm" : "sm"}
+          aria-label={t("createBranchInGit")}
+          title={t("createBranchInGit")}
+          disabled={branchBusy}
+          onClick={() => void createBranch(gitBranchTargets[0]?.id)}
+        >
+          <GitBranch className="size-4" /> {panel ? null : t("createBranchInGit")}
+        </Button>
+      ) : gitBranchTargets.length > 1 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant={panel ? "ghost" : "secondary"}
+              size={panel ? "icon-sm" : "sm"}
+              aria-label={t("createBranchInGit")}
+              title={t("createBranchInGit")}
+              disabled={branchBusy}
+            >
+              <GitBranch className="size-4" /> {panel ? null : t("createBranchInGit")}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {gitBranchTargets.map((target) => (
+              <DropdownMenuItem key={target.id} onSelect={() => void createBranch(target.id)}>
+                {target.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
       {branchCommand ? (
         <CopyButton value={branchCommand} label={t("createBranch")} icon={GitBranch} iconOnly variant={panel ? "ghost" : "secondary"} />
       ) : null}
