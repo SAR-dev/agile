@@ -6,7 +6,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 | # | Requirement | Problem today | Solution idea |
 |---|---|---|---|
-| 1 | Top bar Create without `+`, same size as Ask AI | `Create` is `h-8 px-3` with a `Plus` icon; Ask AI is `size="sm"` (`h-7 px-2.5`) | Remove `Plus`, use `size="sm"` (no icon), keep label |
+| 1 | Top bar Create without `+`, same size as Ask AI | `Create` is `h-8 px-3` with a `Plus` icon; Ask AI is `size="sm"` (`h-7 px-2.5`) | ✅ Done: removed `Plus`, use `size="sm"`, keep label |
 | 2 | Remove ticket modal | `TicketSheet` renders a Radix `Sheet` overlay below 768px | Always dock; delete modal branch |
 | 3 | Starred project selected → both project and **Projects** active | Already true in `rail.tsx` + `nav-items.ts` | Keep; add a regression test |
 | 4 | Project page headers (title/subtitle, selected sidebar menu + counts, vertically centered) | Board shows `PLT board` + `All tickets` | Project header shows active sidebar section + counts, vertically centered |
@@ -35,7 +35,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `components/shell/create-menu.tsx:64-70` renders `<Plus className="size-4" />` inside a default-size `Button` (`h-8 px-3`). The top-bar "Ask AI" button (`components/projects/project-chat-panel.tsx:115-133`) uses `size="sm"` (`h-7 px-2.5`, 13px text) with no icon. The `+` also collapses to a square `size-8 px-0` on `max-sm` / `compact`.
 
-**Solution idea:** remove `<Plus>`; use `size="sm"` on the trigger, keep `t("create")` visible (no `sr-only` hiding), and remove the `max-sm:size-8` / `compact` size overrides so it matches Ask AI at every desktop width. Update `tests/components/app-shell.test.tsx` and the create-menu test if any.
+**Done:** removed `<Plus>` and the `max-sm`/`compact` size overrides; the trigger is now `size="sm"` with `t("create")` visible, matching Ask AI.
 
 ## 2. Remove the ticket modal
 

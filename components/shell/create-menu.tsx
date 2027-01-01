@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, CircleDot, FileText, Plus, Repeat } from "lucide-react";
+import { CalendarDays, CircleDot, FileText, Repeat } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { openCreate } from "@/lib/shortcuts";
-import { cn } from "@/lib/utils";
 
 // Loaded on first use so the forms stay out of the shell chunk.
 const StartSprintDialog = dynamic(() => import("@/components/board/start-sprint-dialog").then((m) => m.StartSprintDialog), { ssr: false });
@@ -63,9 +62,8 @@ export function CreateMenu({ workspaceId, workspaceSlug, projectKey, compact = f
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button aria-label={t("create")} className={cn("max-sm:size-8 max-sm:px-0", compact && "max-lg:size-8 max-lg:px-0")}>
-            <Plus className="size-4" aria-hidden="true" />
-            <span className={cn("max-sm:sr-only", compact && "max-lg:sr-only")}>{t("create")}</span>
+          <Button type="button" size="sm" aria-label={t("create")}>
+            {t("create")}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44" onCloseAutoFocus={(event) => event.preventDefault()}>
