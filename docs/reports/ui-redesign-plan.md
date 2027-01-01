@@ -52,7 +52,6 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Solution idea:** for project pages, make `PageHeader` show the **selected sidebar menu** (active `SidebarItem.label`, icon, and its badge/count when present — e.g. `Board · 12 tickets`, `Tickets · 42`, `Sprints · 3`) instead of `{key} board` + `All tickets`; project key lives in the top-bar breadcrumb and sidebar `ProjectCard`, so it need not be repeated. Provide the active sidebar label/count from `sidebarFor` (or a small `useProjectHeader` helper) and pass it to `PageHeader` uniformly across project pages. Combine with #19 (fixed height, vertical centering).
 
-**Question:** should the count be the current list's total (e.g. board cards in view) or sidebar badge (open triage / incomplete sprint)? The plan assumes the active sidebar item's badge/count when one exists.
 
 ## 5. Parent breadcrumb edit button and key styling
 
@@ -73,7 +72,6 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 - In `panel` mode, hide the watcher count (keep a simple Watch toggle icon button with no count), hide the editable section group, and render read-only detail rows in the same style as the full-page read view (`CollapsibleSection` read values from `ticket-fields.tsx`/`ticket-relations-section.tsx`), with a hint "Edit on the full ticket page" and a link. Parent edit moves to #12 on the full page only.
 - In `ticket-sheet.tsx`, put the action buttons (`actionsSlot`) and `<TicketSheetAskAi>` in one right-aligned flex cluster next to the close button (remove both `ml-auto` on individual items; cluster gets `ml-auto gap-1.5`), so create branch, watch, link, more options sit immediately beside Ask AI.
 
-**Question:** should the docked view still allow commenting? The plan keeps the discussion/composer, and only removes the field-input section between description and comments.
 
 ## 7. Top-center search input always same size
 
@@ -117,7 +115,6 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Solution idea:** in Workflows, replace the inline create form with a **New workflow** button that opens a `Dialog` containing name, description (if applicable), and status mapping; on submit, create and select the new workflow. Audit the similar rows above and convert the ones that mix selection with creation to the same button + modal pattern (prioritise workflows, statuses, types, labels; leave simple single-field "add a token/endpoint" forms if a modal adds no clarity).
 
-**Question:** which of the similar inline-create rows should be converted now — all of them, or just workflows + statuses/types/labels?
 
 ## 14. 500 opening a wiki page from `/w/northstar/wiki/ENG`
 
@@ -140,7 +137,6 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Solution idea:** give the save-status slot a fixed width (`w-32 text-right truncate`) so no other control moves; group the top bar as `left controls | status | ... | Publish` with consistent 28px heights; add an explicit **Delete page** (or "Delete" with confirmation) action to the editor overflow menu using the existing archive/delete action (clarify whether hard delete or archive is wanted). Give the `+` bubble menu `bg-popover border border-border shadow-md rounded-md` and `variant="ghost"` (or solid `bg-card`) so it reads as a button.
 
-**Question:** should the editor's delete action archive the page (existing `archivePageAction`) or hard-delete it? Hard delete does not currently exist in `app/actions/wiki-pages.ts`.
 
 ## 17. Remove mobile-only components and designs
 
@@ -158,7 +154,6 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Solution idea:** shrink `SECTION_TITLE` to `text-[11px] font-semibold tracking-wider uppercase text-muted-foreground` (same treatment as rail "Starred"); always render the search input (remove the `history.chats.length > 0` condition, keep it disabled during error/loading); give selected chat rows a clear solid highlight (`bg-primary-subtle` with `text-primary-strong` and a left primary accent on the `<li>`, or `bg-card ring-1 ring-primary/30` against `bg-sidebar`); remove the Projects section from `ProjectChatHistory` and the project `<Select>` from the chat header (new chats start with no project or inherit the current project when opened from a project page). Keep `onPickProject` only if another entry point needs it. Update `tests/components/project-chat.test.tsx` and `tests/components/project-chat-panel.test.tsx`.
 
-**Question:** with the project selector removed on `/w/[ws]/chat`, should a new chat always start as "No project", or inherit the project when opened from a project page via Ask AI?
 
 ## 19. `PageHeader` fixed height and vertical centering
 
@@ -168,10 +163,10 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 ---
 
-## Questions to finalize before implementation
+## Decisions (finalized)
 
-1. **#4 Project header:** should the count shown beside the selected sidebar item be that sidebar item's badge/count (where present), or the current page's total (e.g. visible board cards / all tickets)?
-2. **#6 Docked ticket:** should commenting stay available in the docked view (plan assumes yes, only field inputs become read-only), and should the Watch toggle remain as an icon without the count?
-3. **#13 Inline-create rows:** convert only Workflows, or also Statuses, Types, Labels and other similar inline "select + create" rows to button + modal?
-4. **#16 Editor delete:** should the editor's Delete action archive the page (existing `archivePageAction`) or introduce a hard delete?
-5. **#18 AI chat project selector:** with the selector removed on `/w/[ws]/chat`, should a new chat start as "No project" everywhere, or inherit the project when launched from a project's Ask AI button?
+1. **#4 Project header count:** use the active sidebar item's badge/count where present (e.g. triage count, incomplete sprint); no count otherwise.
+2. **#6 Docked ticket:** keep commenting and a Watch toggle icon without the watcher count; all field sections become read-only details.
+3. **#13 Inline-create rows:** convert Workflows, Statuses, Types and Labels to button + modal; leave simple single-field add forms inline.
+4. **#16 Editor delete:** archive the page via the existing `archivePageAction` with confirmation (no hard delete).
+5. **#18 AI chat project:** new chat has no project on `/w/[ws]/chat`, but inherits the current project when opened from a project's **Ask AI** button.
