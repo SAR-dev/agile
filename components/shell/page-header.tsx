@@ -23,9 +23,9 @@ interface PageHeaderProps {
  * width with `wide`). Header action buttons land at the right edge of that box.
  */
 export function PageHeader({ title, icon, meta, actions, singleRow = false, wide = false, className }: PageHeaderProps) {
-  const inner = cn("flex items-center gap-x-3 gap-y-1.5 px-5 pb-3", wide ? "w-full" : "w-full max-w-page");
+  const inner = cn("flex h-full items-center gap-x-3 gap-y-1.5 px-5", wide ? "w-full" : "w-full max-w-page");
   return (
-    <div data-slot="page-header" className={cn("border-b border-border", className)}>
+    <div data-slot="page-header" className={cn("flex h-14 items-center border-b border-border", className)}>
       {singleRow ? (
         <div className={cn(inner, "flex-wrap md:flex-nowrap")}>
           <div className="order-1 flex min-w-40 flex-1 items-center gap-3 md:min-w-0 md:flex-none">

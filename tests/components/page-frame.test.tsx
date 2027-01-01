@@ -16,6 +16,8 @@ describe("shared page frame", () => {
     const header = container.querySelector('[data-slot="page-header"]') as HTMLElement;
     const body = screen.getByText("Content");
     expect(header.className).toContain("border-b");
+    expect(header.className).toContain("h-14");
+    expect(header.className).toContain("items-center");
     expect(header.firstElementChild?.className).toContain("max-w-page");
     expect(body.className).toContain("max-w-page");
     expect(body.className).toContain("p-5");

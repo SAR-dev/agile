@@ -24,7 +24,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 16 | Wiki editor nav + floating add button | "Saved just now" width jitter, no Delete, `+` button transparent | Fixed-width status slot, explicit Delete action, `bg-popover` on add button |
 | 17 | Remove mobile-only components/designs | `MobileNav`, `max-sm`/`max-md` rules, phone layouts across shell and components | Delete mobile-only paths and responsive branches; desktop-only CSS |
 | 18 | AI chat history polish | Small headings unclear, search hidden when empty, selected row subtle, project selector above Recents | Smaller headings, always-visible search, stronger selected bg, remove project selector |
-| 19 | `PageHeader` top/bottom padding | `px-5 pb-3` with no top padding, so divider/items are uneven | Fixed height + `items-center`, no asymmetric vertical padding |
+| 19 | `PageHeader` top/bottom padding | `px-5 pb-3` with no top padding, so divider/items are uneven | ✅ Done: `h-14 flex items-center`, no vertical padding |
 | 20 | "Save view" modal clips the form | Sticky `DialogHeader`/`DialogFooter` negative margins calibrated to `gap-4` clash with a nested `<form className="gap-3">` | Use `contents` on header/body/footer forms (or align gaps); audit all dialogs for the same clipping |
 | 21 | Project name max 15 characters | `createProjectSchema.name` allows 120; `updateProjectSchema` allows 120; DB column is unbounded `text`; longer seeded names (e.g. `Demo Project`, `Demo Engineering`) exceed 15 | Lower schema limits to 15, add `maxLength={15}` in create/edit inputs, add DB CHECK `char_length(name) <= 15` in a new migration, shorten seed names |
 | 22 | Clean Docker volumes before starting | Existing Compose volumes hold old DB/storage state | `docker compose -p jira-wiki --env-file .env.production ... down -v` (and verify no stale volumes) before starting the new stack; re-migrate/reseed |
@@ -162,7 +162,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `components/shell/page-header.tsx:25-56` (`data-slot="page-header"`) uses `flex ... items-center gap-x-3 gap-y-1.5 px-5 pb-3` inside a `border-b border-border` div — no top padding, 12px bottom padding, so content is not vertically centered and the divider sits unevenly relative to the header row.
 
-**Solution idea:** give the outer `data-slot="page-header"` a fixed desktop height (e.g. `h-14` / 56px; or `min-h-14` for very long titles), `flex items-center border-b border-border`, and put the inner `max-w-page`/`w-full` box as `flex h-full items-center justify-between gap-3 px-5` with no vertical padding. For `singleRow`, keep the md-nowrap rule inside this fixed-height box. Update `tests/components/page-frame.test.tsx` and `tests/components/wiki-page-header.test.tsx` to assert the fixed height and `items-center`.
+**Done:** `data-slot="page-header"` is now `flex h-14 items-center border-b border-border` with `h-full items-center` inner box and `px-5` only; tests updated to assert the height and centering.
 
 ---
 
