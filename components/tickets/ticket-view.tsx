@@ -309,6 +309,8 @@ export function TicketView({
               workspaceId={workspaceId}
               ticket={ticket}
               parent={parents.find((entry) => formatTicketKey(entry.projectKey, entry.number) === ticket.parentKey)}
+              parents={parents}
+              canEdit={canEditChecklist}
             />
             <TicketAttachmentsCollapsible attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
             <CollapsibleSection

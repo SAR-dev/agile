@@ -17,7 +17,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 9 | Rename "Notifications and webhooks" → "Webhooks" | `nav.webhooks` string | ✅ Done: en `Webhooks`, ja `Webhook`, docs updated |
 | 10 | Automations "Use" recipe flow | "Use" fills a form far below with no visual cue | Split into tabs (Recipes / Rules / Runs) or open a recipe dialog prefilled with a visible summary |
 | 11 | Remove "View profile" from assignee pickers | `PersonLink` next to `AssigneePicker` in `ticket-fields.tsx` | Delete that link from every assignee field |
-| 12 | Parent edit in accordion below description, not right-side form | `parentRow` in full-page right column | Move `ParentPicker` into `TicketRelationsSection` parent row |
+| 12 | Parent edit in accordion below description, not right-side form | `parentRow` in full-page right column | ✅ Done: `ParentPicker` in `TicketRelationsSection` parent row, `parentRow` removed |
 | 13 | Workflows: modal to create new workflow; same for similar inline-create rows | Select + new-workflow input side by side; similar rows in settings | Replace with "New workflow" button + `Dialog`; apply to similar create rows |
 | 14 | 500 opening a wiki page from `/w/northstar/wiki/ENG` | Unguarded `resolvePageLinks` / `renderWikiHtml` in view route | Reproduce, guard/fix the cause, add an error boundary and integration test |
 | 15 | Wiki create modal: blank page last, card-sized; remove button from search row | Blank page is a small button inside `TemplatePicker` search row | Render blank page as last full-size option card |
@@ -110,7 +110,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** full-page right column `components/tickets/ticket-fields.tsx:383-387,520-525` has `parentRow` with `<ParentPicker>`; the accordion `TicketRelationsSection` (`components/tickets/ticket-relations-section.tsx:108-117`) only shows a read-only `<Link>` to the parent. `ParentTrail` (breadcrumb) also has an edit picker (removed in #5).
 
-**Solution idea:** delete `parentRow` from the right-side field column; render `<ParentPicker>` inside the `data-slot="parent-ticket"` row in `TicketRelationsSection` (shown when `canEdit`), with the same `updateTicketAction({ parentId })` call and optimistic refresh used by `ticket-fields.tsx` `runField`. Keep the read-only link when the viewer cannot edit. Add a test for editing parent from the relations section.
+**Done:** removed `parentRow` from `ticket-fields.tsx`; `TicketRelationsSection` now renders `ParentPicker` in the `data-slot="parent-ticket"` row for editors (`canEdit`) with `updateTicketAction({ parentId })` + refresh, and keeps the read-only link otherwise; `ticket-view.tsx` passes `parents` and `canEdit`. Added a test in `tests/components/ticket-relations-section.test.tsx`.
 
 ## 13. Modal for creating a new workflow (and similar inline-create rows)
 

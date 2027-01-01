@@ -11,7 +11,7 @@ import { type BlockedTransitionBlocker, BlockedTransitionDialog } from "@/compon
 import { CustomFieldInput } from "@/components/tickets/custom-field-input";
 import { FieldRow } from "@/components/tickets/field-row";
 import { DueDatePicker } from "@/components/tickets/pickers/due-date-picker";
-import { AssigneePicker, ComponentPicker, ParentPicker, ReleasePicker, SprintPicker } from "@/components/tickets/pickers/entity-pickers";
+import { AssigneePicker, ComponentPicker, ReleasePicker, SprintPicker } from "@/components/tickets/pickers/entity-pickers";
 import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/components/tickets/pickers/enum-pickers";
 import { LabelsPicker } from "@/components/tickets/pickers/labels-picker";
 import { StartDatePicker } from "@/components/tickets/pickers/start-date-picker";
@@ -96,7 +96,6 @@ export function TicketFieldsClient({
   const locale = useLocale();
   const key = formatTicketKey(ticket.projectKey, ticket.number);
   const labelIds = ticket.labels.map((label) => label.id);
-  const parentId = parents.find((parent) => formatTicketKey(parent.projectKey, parent.number) === ticket.parentKey)?.id ?? "";
   const sprintId = ticket.sprintId ?? "";
   const createdAt = ticket.createdAt;
 
@@ -375,11 +374,6 @@ export function TicketFieldsClient({
       <DueDatePicker value={pick("dueDate", ticket.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />
     </FieldRow>
   );
-  const parentRow = (
-    <FieldRow label={t("parent")} busy={pendingFields.has("parentId")} disabled={pendingFields.has("parentId")}>
-      <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
-    </FieldRow>
-  );
   const customRows = (list: NonNullable<typeof fields>) =>
     list.map((field) => (
       <FieldRow
@@ -516,7 +510,6 @@ export function TicketFieldsClient({
         {typeRow}
         {noComponent ? null : componentRow}
         {labelsRow}
-        {parentRow}
         {customRows(fields ?? [])}
         {reporterRow}
         {hiddenCount > 0 || showAll ? toggle(showAll ? t("hideEmptyFields") : t("showEmptyFields", { count: hiddenCount })) : null}
