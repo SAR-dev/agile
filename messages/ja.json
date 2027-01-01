@@ -2308,6 +2308,7 @@
     "ticketFallback": "チケット",
     "resizeTicket": "チケットパネルの幅を変更",
     "ticketDetails": "チケットの詳細",
+    "editOnFullPage": "完全なページで編集",
     "ticketUnavailable": "このチケットは利用できません。削除されたか、アクセス権がない可能性があります。",
     "ticketLoadFailed": "そのチケットを読み込めませんでした。",
     "tryAgain": "再試行",

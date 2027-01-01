@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -21,6 +21,7 @@ export function TicketWatchControl({
   initialWatchers,
   people,
   viewerId,
+  compact = false,
 }: {
   workspaceId: string;
   ticketKey: string;
@@ -28,6 +29,8 @@ export function TicketWatchControl({
   initialWatchers: Watcher[];
   people: TicketPerson[];
   viewerId: string;
+  /** Docked panel: icon-only Watch toggle, no watcher count or watcher list. */
+  compact?: boolean;
 }) {
   const t = useTranslations("tickets");
   const terr = useTranslations("errors");
@@ -86,6 +89,25 @@ export function TicketWatchControl({
       setBusy(false);
     }
   };
+
+  if (compact) {
+    const label = watching ? t("watching") : t("watch");
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={label}
+        title={label}
+        aria-pressed={watching}
+        disabled={busy}
+        className={cn(watching && "bg-primary-subtle text-primary-strong")}
+        onClick={() => void setWatcher(viewerId, !watching)}
+      >
+        {watching ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+      </Button>
+    );
+  }
 
   const label = `${t("watchers")}: ${watchers.length}`;
   return (

@@ -11,7 +11,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 3 | Starred project selected → both project and **Projects** active | Already true in `rail.tsx` + `nav-items.ts` | ✅ Done: added regression test in `workspace-shell.test.tsx` |
 | 4 | Project page headers (title/subtitle, selected sidebar menu + counts, vertically centered) | Board shows `PLT board` + `All tickets` | Project header shows active sidebar section + counts, vertically centered |
 | 5 | Parent breadcrumb: no edit button; parent key and own key same clickable design | Pencil picker in `ParentTrail`; own key is plain text | ✅ Done: removed Pencil, both keys identical clickable links |
-| 6 | Docked ticket details: trim fields + SQL; action cluster beside Ask AI | Full `getTicketViewData` shared with details page; watcher count and field inputs shown; actions and Ask AI both `ml-auto` | Dedicated light loader for docked view; read-only detail rows; group actions next to Ask AI |
+| 6 | Docked ticket details: trim fields + SQL; action cluster beside Ask AI | Full `getTicketViewData` shared with details page; watcher count and field inputs shown; actions and Ask AI both `ml-auto` | ✅ Done: `mode: "panel"` light loader, read-only details, icon-only Watch, actions clustered beside Ask AI |
 | 7 | Top-center search input never minimizes | `data-compact` shrinks it to `30px` when docked | ✅ Done: fixed `w-56`, no `compact` shrink |
 | 8 | Project settings field grouping | One long ungrouped `grid gap-1.5` stack | ✅ Done: Details, Cycle automation and Triage queue sections |
 | 9 | Rename "Notifications and webhooks" → "Webhooks" | `nav.webhooks` string | ✅ Done: en `Webhooks`, ja `Webhook`, docs updated |
@@ -64,17 +64,11 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 ## 6. Docked ticket details: lighter view, read-only fields, action cluster
 
-**Problem:**
-- `components/tickets/ticket-view.tsx:206-215` + `ticket-header.tsx:194` show the watcher count (`Watchers: N`) in the panel.
-- `components/tickets/ticket-view.tsx:281-326` renders interactive `<CollapsibleSectionGroup>` inputs (checklist, relations, attachments, time tracking) between description and comments in the panel too.
-- `lib/tickets/view-data.ts:130-264` loads everything (members, labels, sprints, all tickets for parent candidates, comments, attachments, backlinks, worklogs, statuses, types, fields, releases, components, AI settings, custom actions, dev links, branch targets, transition rules) for both full page and panel.
-- `components/tickets/ticket-sheet.tsx:165-173`: actions slot has `ml-auto` and `TicketSheetAskAi` (`ticket-sheet-chat.tsx:28-43`) also has `ml-auto`, so actions sit apart/centered rather than beside Ask AI.
-
-**Solution idea:**
-- Introduce `getDockedTicketViewData` (or a `mode: "panel" | "page"` option) that skips heavy/irrelevant loaders: `listTickets` parent candidates, `ticketBacklinks`, `listWorklogs`, `listDevLinks`, `listBranchTargets` (unless create-branch is required), `getUploadLimitsSafe`, and trims `people`/`labels` to what the panel shows; keep core ticket, statuses, members for assignee display, and comments for the discussion tab. Keep `getTicketViewData` for the full page. Add a test asserting the panel loader does not call the skipped services and that SQL column selection is minimal.
-- In `panel` mode, hide the watcher count (keep a simple Watch toggle icon button with no count), hide the editable section group, and render read-only detail rows in the same style as the full-page read view (`CollapsibleSection` read values from `ticket-fields.tsx`/`ticket-relations-section.tsx`), with a hint "Edit on the full ticket page" and a link. Parent edit moves to #12 on the full page only.
-- In `ticket-sheet.tsx`, put the action buttons (`actionsSlot`) and `<TicketSheetAskAi>` in one right-aligned flex cluster next to the close button (remove both `ml-auto` on individual items; cluster gets `ml-auto gap-1.5`), so create branch, watch, link, more options sit immediately beside Ask AI.
-
+**Done:**
+- `lib/tickets/view-data.ts` accepts `mode: "panel"` (wired through `getTicketViewAction` and `TicketSheet`), skipping `listTickets` parent candidates, `ticketBacklinks`, `listWorklogs`, `listDevLinks`, `listBranchTargets`, `listTransitionRules` and `getUploadLimitsSafe`, and trimming labels to those assigned to the ticket. `tests/tickets/panel-view-data.test.ts` asserts the skipped services are not called in panel mode.
+- `components/tickets/ticket-panel-details.tsx` renders read-only detail rows and read-only `CollapsibleSection` summaries with an "Edit on full page" link. `TicketView` (`!fullPage`) uses it instead of interactive `TicketFieldsClient` and editable sections; title and description are read-only too (`InlineTitle readOnly`, `TicketDescriptionSection readOnly`), while `TicketDiscussionTabs` stays interactive.
+- `TicketWatchControl compact` in the panel is an icon-only Watch toggle with no watcher count or popover.
+- `ticket-sheet.tsx` groups `actionsSlot` and `TicketSheetAskAi` in one `ml-auto` flex cluster next to the close button (removed both individual `ml-auto`s).
 
 ## 7. Top-center search input always same size
 

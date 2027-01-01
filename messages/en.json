@@ -2308,6 +2308,7 @@
     "ticketFallback": "Ticket",
     "resizeTicket": "Resize ticket panel",
     "ticketDetails": "Ticket details",
+    "editOnFullPage": "Edit on full page",
     "ticketUnavailable": "This ticket is not available. It may have been deleted, or you may not have access to it.",
     "ticketLoadFailed": "That ticket could not be loaded.",
     "tryAgain": "Try again",

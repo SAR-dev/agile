@@ -27,9 +27,9 @@ type TicketSheetProps = {
 };
 
 /**
- * The board, backlog and tickets list open an ticket here. It loads the same
- * `getTicketViewData` the full page uses and renders the same `TicketView`, so the
- * sheet is never a poorer copy of the page.
+ * The board, backlog and tickets list open a ticket here. It loads the light
+ * `mode: "panel"` view data and renders `TicketView` in read-only detail mode,
+ * while keeping the discussion interactive.
  *
  * It docks beside the page, which stays usable, so picking another ticket swaps
  * the content. There is no modal overlay.
@@ -73,7 +73,7 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
     const request = ++requestRef.current;
     setFailed(null);
     setData(null);
-    getTicketViewAction({ workspaceId, key: ticketKey })
+    getTicketViewAction({ workspaceId, key: ticketKey, mode: "panel" })
       .then((result) => {
         if (request !== requestRef.current) return;
         if (!result.ok) {
@@ -151,11 +151,13 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
             <ExternalLink className="size-4" aria-hidden="true" />
           </Link>
         ) : null}
-        <div ref={setActionsSlot} className="ml-auto flex items-center gap-0.5" />
-        {about ? <TicketSheetAskAi ticket={about} open={showChat} onOpenChange={setChatOpen} /> : null}
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("close")} onClick={close}>
-          <X className="size-4" aria-hidden="true" />
-        </Button>
+        <div className="ml-auto flex items-center gap-0.5">
+          <div ref={setActionsSlot} className="flex items-center gap-0.5" />
+          {about ? <TicketSheetAskAi ticket={about} open={showChat} onOpenChange={setChatOpen} /> : null}
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("close")} onClick={close}>
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
       </div>
       <div className="flex min-h-0 flex-1">
         {/* Hidden rather than removed on narrow screens, so typed text survives. */}

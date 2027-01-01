@@ -32,7 +32,7 @@ export function TicketSheetAskAi({
       aria-label={label}
       title={label}
       aria-expanded={open}
-      className="ask-ai-button ml-auto"
+      className="ask-ai-button"
       onClick={() => {
         if (!open) openAbout(ticket);
         onOpenChange(!open);
