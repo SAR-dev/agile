@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Folder, LayoutGrid, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Folder, LayoutGrid, PanelsTopLeft, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -26,15 +26,18 @@ import {
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
+import { useRailCollapsed } from "@/components/shell/use-rail-collapsed";
 import { useStarredNav } from "@/components/shell/use-starred-nav";
 import { UserMenu } from "@/components/shell/user-menu";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { PageTreeSkeleton } from "@/components/wiki/page-tree-skeleton";
 import { parseListQuery } from "@/lib/feedback/query";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 import { openPalette } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 import { TimezoneAlert } from "./timezone-alert";
 
 export type { ShellWorkspace } from "@/components/shell/nav-items";
@@ -216,6 +219,9 @@ export function WorkspaceShell({
   }, []);
   const ticketDocked = docks.ticket > 0;
   const docked = ticketDocked || docks.panel > 0;
+  const [railFolded, toggleRail] = useRailCollapsed();
+  // A docked panel folds the rail whatever the person chose, so the button waits until it closes.
+  const railCollapsed = docked || railFolded;
   const [fullSlot, setFullSlot] = React.useState<HTMLElement | null>(null);
   const [fullScreen, setFullScreen] = React.useState(false);
   const store = React.useMemo(
@@ -346,6 +352,11 @@ export function WorkspaceShell({
   });
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
+  // The rail lists starred projects plus the one being viewed. An archived one is not in `railProjects`.
+  const listedProjects = railProjects.filter((project) => project.starred || project.projectKey === projectKey);
+  if (projectKey && currentProject && !listedProjects.some((project) => project.projectKey === projectKey)) {
+    listedProjects.push({ ...currentProject, name: projectNames[projectKey] ?? projectKey, starred: false });
+  }
   // Starred entries follow the URL like every other item, and spaces get a folder icon (they used to show a letter).
   // A project sidebar offers no other wiki spaces to switch to.
   const listedStars = isProjectSection(section) ? starred.filter((item) => item.project) : starred;
@@ -374,10 +385,10 @@ export function WorkspaceShell({
   // The feedback board has one navigation column, with the account menu at the foot of the sidebar.
   const feedback = section === "feedback";
   const merged = feedback;
-  // System admins manage every workspace, so the title tile names the area and opens nothing.
+  // System admins manage every workspace, so the plain title names the area and opens nothing.
   const adminHeader = () =>
     section === "admin" ? (
-      <div title={workspace.name} className="flex h-9 w-full shrink-0 items-center gap-2 rounded-xl bg-card px-2.5 shadow-sm">
+      <div title={workspace.name} className="flex h-9 w-full shrink-0 items-center gap-2 px-2.5">
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
         <span className="truncate text-sm font-semibold">{workspace.name}</span>
       </div>
@@ -411,16 +422,14 @@ export function WorkspaceShell({
           merged ? null : (
             <Rail
               items={railItems(t, workspace, section, unread, signedIn)}
-              projects={railProjects
-                .filter((project) => project.starred)
-                .map((project) => ({
-                  ...project,
-                  href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
-                  active: project.projectKey === projectKey,
-                }))}
+              projects={listedProjects.map((project) => ({
+                ...project,
+                href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
+                active: project.projectKey === projectKey,
+              }))}
               user={user}
               signedIn={signedIn}
-              collapsed={docked}
+              collapsed={railCollapsed}
             />
           )
         }
@@ -429,7 +438,7 @@ export function WorkspaceShell({
             <Sidebar
               title={sidebar.title}
               items={sidebar.items}
-              // Starred projects live in the rail; only starred wiki spaces stay in the context sidebar.
+              // Projects live in the rail; only starred wiki spaces stay in the context sidebar.
               starred={isProjectSection(section) ? [] : starredItems.filter((item) => !item.project)}
               tree={treeSlot}
               footer={footer()}
@@ -443,11 +452,30 @@ export function WorkspaceShell({
         fullScreenSlot={
           <div
             ref={setFullSlot}
-            className={fullScreen ? "flex h-[calc(100dvh-44px-var(--banner-height))] min-h-0 overflow-hidden rounded-tl-2xl" : "hidden"}
+            className={fullScreen ? "flex h-[calc(100dvh-44px-var(--banner-height))] min-h-0 overflow-hidden" : "hidden"}
           />
         }
         topbar={
           <Topbar
+            leading={
+              merged ? null : (
+                <Tooltip label={railCollapsed ? t("expandRail") : t("collapseRail")} side="bottom">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    // The negative margin centres the icon over the rail's icons.
+                    className={cn("-mr-2 shrink-0", railCollapsed ? "-ml-1" : "-ml-0.5")}
+                    aria-label={railCollapsed ? t("expandRail") : t("collapseRail")}
+                    aria-expanded={!railCollapsed}
+                    disabled={docked}
+                    onClick={toggleRail}
+                  >
+                    <PanelsTopLeft aria-hidden="true" className="size-4" />
+                  </Button>
+                </Tooltip>
+              )
+            }
             breadcrumb={trail}
             breadcrumbProject={currentProject}
             brand={

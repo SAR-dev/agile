@@ -120,7 +120,7 @@ export type SidebarItem = {
   current?: boolean;
 };
 
-/** Sections that live under one project (they share the project sidebar and the Projects rail item). */
+/** Sections that live under one project (they share the project sidebar). */
 export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "overview",
   "board",
@@ -146,7 +146,8 @@ export function isProjectSection(section: FrameSection): boolean {
 
 /**
  * Rail: global areas only. Every area with a rail entry marks exactly that one active
- * (dashboard → Home, settings → Settings). Account, Notifications, Search and people
+ * (dashboard → Home, settings → Settings). Project routes mark the project's own
+ * entry, listed below these areas. Account, Notifications, Search and people
  * profiles have no entry, so nothing is marked there.
  * With no workspace slug (guests, users without a workspace) no `/w//…` links are produced.
  */
@@ -163,12 +164,9 @@ function workspaceSwitcher(t: NavT): RailItem {
 }
 
 export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, _unread: boolean, signedIn = true): RailItem[] {
-  // System admin pages are instance-wide: the rail points back to the workspace list, not one workspace.
+  // System admins have no workspace access, so their rail has no way into one.
   if (section === "admin") {
-    return [
-      workspaceSwitcher(t),
-      { id: "admin", label: t("systemAdmin"), shortLabel: t("systemAdminShort"), href: "/admin", icon: ShieldCheck, active: true },
-    ];
+    return [{ id: "admin", label: t("systemAdmin"), shortLabel: t("systemAdminShort"), href: "/admin", icon: ShieldCheck, active: true }];
   }
   if (!workspace.slug) {
     return signedIn ? [workspaceSwitcher(t)] : [];
@@ -182,7 +180,8 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       label: t("projects"),
       href: `${base}/projects`,
       icon: FolderKanban,
-      active: isProjectSection(section) || section === "projects",
+      // Inside a project its own rail entry is marked instead.
+      active: section === "projects",
     },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },

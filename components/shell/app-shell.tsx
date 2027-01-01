@@ -86,7 +86,7 @@ export function Sidebar({
         id="sidebar-primary-nav"
         aria-label={title}
         style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
-        className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto rounded-tl-2xl border-r border-border bg-sidebar px-2 py-3 side-wide:w-[var(--sidebar-width)] side-wide:items-stretch side-wide:px-2.5"
+        className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3 side-wide:w-[var(--sidebar-width)] side-wide:items-stretch side-wide:px-2.5"
       >
         <div className="mb-2.5 flex w-full shrink-0 flex-col items-center side-wide:items-stretch">{heading}</div>
         {items.map((item, index) => {
@@ -140,6 +140,7 @@ export function Sidebar({
 
 /** 44px top bar: breadcrumb, search (opens the command palette), + Create, optional actions. Compact under 1024px so it never overflows. */
 export function Topbar({
+  leading,
   breadcrumb,
   breadcrumbProject,
   brand,
@@ -148,6 +149,8 @@ export function Topbar({
   createMenu,
   actions,
 }: {
+  /** Drawn first, above the rail: its fold button. */
+  leading?: React.ReactNode;
   breadcrumb: string[];
   /** Its icon is drawn before the breadcrumb part that equals the project key. */
   breadcrumbProject?: ProjectIconData;
@@ -165,6 +168,7 @@ export function Topbar({
   return (
     <header className="sticky top-[var(--banner-height)] z-30 flex h-11 shrink-0 items-center gap-2 bg-rail px-3 md:gap-3 md:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-4">
+        {leading}
         {brand ? (
           <Link href={brand.href} title={t("home")} className="max-w-40 shrink-0 truncate rounded-sm text-base font-semibold">
             {brand.label}
@@ -254,9 +258,9 @@ export function AppShell({
       </a>
       {topbar}
       <div className="flex flex-1">
-        {rail ? <div className={cn("sticky shrink-0 self-start", BELOW_TOPBAR)}>{rail}</div> : null}
-        {/* The light panel sits inside the chrome with one rounded corner. */}
-        <div className="flex min-w-0 flex-1 rounded-tl-2xl border-t border-l border-border bg-background">
+        {/* The light panel, rail included, is divided from the top bar by one straight line. */}
+        <div className="flex min-w-0 flex-1 border-t border-border bg-background">
+          {rail ? <div className={cn("sticky shrink-0 self-start border-r border-border", BELOW_TOPBAR)}>{rail}</div> : null}
           {sidebar ? <div className={cn("sticky flex self-start", BELOW_TOPBAR, fullScreen && "hidden")}>{sidebar}</div> : null}
           <div className="flex min-w-0 flex-1 flex-col">
             {fullScreenSlot}

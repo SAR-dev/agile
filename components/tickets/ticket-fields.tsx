@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { createLabelAction } from "@/app/actions/projects";
 import { setTicketStatusAction, updateTicketAction } from "@/app/actions/tickets";
 import { formatCommentTime } from "@/components/comments/comment-time";
-import { PersonLink } from "@/components/people/person-link";
 import { type BlockedTransitionBlocker, BlockedTransitionDialog } from "@/components/tickets/blocked-transition-dialog";
 import { CustomFieldInput } from "@/components/tickets/custom-field-input";
 import { FieldRow } from "@/components/tickets/field-row";
@@ -319,10 +318,10 @@ export function TicketFieldsClient({
   const reporterRow = (
     <FieldRow label={t("reporter")} inset>
       <span className="flex min-w-0 items-center gap-1.5 text-sm">
-        <PersonLink id={ticket.reporter.id} className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <UserAvatar id={ticket.reporter.id} name={ticket.reporter.name} src={ticket.reporter.avatarUrl} className="size-5" />
           <span className="truncate">{ticket.reporter.name}</span>
-        </PersonLink>
+        </span>
       </span>
     </FieldRow>
   );

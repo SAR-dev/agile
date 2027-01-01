@@ -63,7 +63,7 @@ describe("WorkspaceShell", () => {
         </WorkspaceShell>
       </NextIntlClientProvider>,
     );
-    expect((await screen.findByRole("link", { name: "Projects" })).getAttribute("aria-current")).toBe("page");
+    expect((await screen.findByRole("link", { name: "Projects" })).getAttribute("aria-current")).toBeNull();
     expect((await screen.findByRole("link", { name: "Engineering" })).getAttribute("aria-current")).toBe("page");
   });
 

@@ -39,9 +39,9 @@ describe("rail", () => {
     expect(screen.queryByRole("button", { name: en.nav.more })).toBeNull();
   });
 
-  it("marks Projects inside a project", () => {
+  it("leaves the Projects rail entry inactive inside a project", () => {
     show("board");
-    expect(screen.getByRole("link", { name: "projects" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "projects" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("highlights the active Settings tile", () => {
@@ -74,7 +74,7 @@ describe("rail", () => {
         />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByText(en.nav.starred)).toBeTruthy();
+    expect(screen.getByText(en.nav.projects)).toBeTruthy();
     const eng = screen.getByRole("link", { name: "Engineering" });
     expect(eng.getAttribute("href")).toBe("/w/acme/p/ENG/board");
     expect(eng.getAttribute("aria-current")).toBe("page");

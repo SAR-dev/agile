@@ -1,10 +1,9 @@
 "use client";
 
-import { CheckSquare, CornerLeftUp, Link2, Paperclip } from "lucide-react";
+import { CheckSquare, CornerLeftUp, GitBranch, Link2, Paperclip } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
-import { PersonLink } from "@/components/people/person-link";
 import { LabelChip } from "@/components/tickets/label-color-picker";
 import { UserAvatar } from "@/components/ui/avatar";
 import { StatusLozenge } from "@/components/ui/lozenge";
@@ -62,10 +61,10 @@ export function TicketPanelDetails({ ws, ticket, fields = [], attachments = [], 
         </DetailRow>
         <DetailRow label={t("assignee")}>
           {ticket.assignee ? (
-            <PersonLink id={ticket.assignee.id} className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2">
               <UserAvatar id={ticket.assignee.id} name={ticket.assignee.name} src={ticket.assignee.avatarUrl} className="size-5" />
               <span className="truncate">{ticket.assignee.name}</span>
-            </PersonLink>
+            </span>
           ) : (
             <span className="text-muted-foreground">{t("unassigned")}</span>
           )}
@@ -126,10 +125,10 @@ export function TicketPanelDetails({ ws, ticket, fields = [], attachments = [], 
           </DetailRow>
         ))}
         <DetailRow label={t("reporter")}>
-          <PersonLink id={ticket.reporter.id} className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2">
             <UserAvatar id={ticket.reporter.id} name={ticket.reporter.name} src={ticket.reporter.avatarUrl} className="size-5" />
             <span className="truncate">{ticket.reporter.name}</span>
-          </PersonLink>
+          </span>
         </DetailRow>
         <DetailRow label={t("created")}>
           <span>{formatDate(ticket.createdAt)}</span>
@@ -155,22 +154,23 @@ export function TicketPanelDetails({ ws, ticket, fields = [], attachments = [], 
             ))}
           </ul>
         </CollapsibleSection>
+        {ticket.parentKey ? (
+          <div data-slot="parent-ticket" className="flex min-h-8 basis-full items-center gap-2 px-1 text-sm">
+            <CornerLeftUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="shrink-0 font-medium">{t("parent")}</span>
+            <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="font-mono text-xs hover:underline">
+              {ticket.parentKey}
+            </Link>
+          </div>
+        ) : null}
         <CollapsibleSection
-          icon={CornerLeftUp}
+          icon={GitBranch}
           title={t("childTickets")}
-          count={ticket.children.length + (ticket.parentKey ? 1 : 0)}
-          hasValues={Boolean(ticket.parentKey) || ticket.children.length > 0}
+          count={ticket.children.length}
+          hasValues={ticket.children.length > 0}
           canEdit={false}
         >
           <div className="flex flex-col gap-1.5 text-sm">
-            {ticket.parentKey ? (
-              <p>
-                <span className="text-muted-foreground">{t("parent")}: </span>
-                <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="font-mono text-xs hover:underline">
-                  {ticket.parentKey}
-                </Link>
-              </p>
-            ) : null}
             {ticket.children.map((child) => (
               <p key={child.id}>
                 <span className="font-mono text-xs text-muted-foreground">{formatTicketKey(child.projectKey, child.number)}</span>{" "}

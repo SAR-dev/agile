@@ -53,10 +53,10 @@ describe("preference actions", () => {
   });
 
   it("updates profile, locale, theme, timezone, digest, landing and preferences", async () => {
-    const user = await createUser({ name: "Ada", timezone: "UTC" });
+    const user = await createUser({ name: "Ada" });
     await signInAs(user.id);
 
-    expect((await updateProfileAction({ name: "Ada Lovelace", timezone: "Asia/Tokyo" })).ok).toBe(true);
+    expect((await updateProfileAction({ name: "Ada Lovelace", timezone: "UTC" })).ok).toBe(true);
     expect((await updateTimezoneAction({ timezone: "Europe/London" })).ok).toBe(true);
     expect((await updateLocaleAction({ locale: "ja" })).ok).toBe(true);
     expect(state.jar.get("NEXT_LOCALE")).toBe("ja");

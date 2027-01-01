@@ -137,7 +137,12 @@ export function TicketRelationsSection({
           <CornerLeftUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="shrink-0 font-medium">{t("parent")}</span>
           {canEdit ? (
-            <ParentPicker parents={parents} value={ticket.parentId ?? ""} onValueChange={(value) => void changeParent(value)} />
+            <ParentPicker
+              className="min-w-0 flex-1"
+              parents={parents}
+              value={ticket.parentId ?? ""}
+              onValueChange={(value) => void changeParent(value)}
+            />
           ) : (
             <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="flex min-w-0 items-center gap-2 hover:underline">
               <span className="shrink-0 font-mono text-xs text-muted-foreground">{ticket.parentKey}</span>

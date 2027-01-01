@@ -5,8 +5,10 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { sidebarFor } from "@/components/shell/nav-items";
 import { projectKeyFromPath, sectionFromPath } from "@/components/shell/shell-nav";
+import { useRailCollapsed } from "@/components/shell/use-rail-collapsed";
 import { RowSkeleton } from "@/components/system/skeleton-variants";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 const RAIL_ITEMS = ["a", "b", "c", "d", "e", "f", "g"];
 const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
@@ -52,6 +54,7 @@ export function ShellSkeleton() {
   // Null outside the app router (component tests): draw the usual rail and sidebar.
   const frame = frameFor(usePathname() ?? "/w/-");
   const sidebarWidth = useSavedSidebar();
+  const [railCollapsed] = useRailCollapsed();
   return (
     <div aria-busy="true" aria-live="polite" className="flex min-h-[calc(100dvh-var(--banner-height))] flex-col bg-rail">
       <span className="sr-only">{t("loading")}</span>
@@ -67,25 +70,28 @@ export function ShellSkeleton() {
         <div className="h-8 w-8 rounded-lg bg-card sm:w-24" />
       </div>
       <div className="flex flex-1">
-        {frame.rail ? (
-          <div
-            aria-hidden="true"
-            data-slot="shell-skeleton-rail"
-            className="flex w-[52px] shrink-0 flex-col items-center gap-1 px-2 py-3 md:w-[180px] md:items-stretch md:gap-0.5 md:px-2.5"
-          >
-            {RAIL_ITEMS.map((id) => (
-              <div key={id} className="size-9 rounded-xl bg-card/70 md:h-[30px] md:w-full md:rounded-md" />
-            ))}
-          </div>
-        ) : null}
-        <div className="flex min-w-0 flex-1 rounded-tl-2xl border-t border-l border-border bg-background">
+        <div className="flex min-w-0 flex-1 border-t border-border bg-background">
+          {frame.rail ? (
+            <div
+              aria-hidden="true"
+              data-slot="shell-skeleton-rail"
+              className={cn(
+                "flex w-[52px] shrink-0 flex-col items-center gap-1 border-r border-border bg-sidebar px-2 py-3",
+                !railCollapsed && "md:w-[180px] md:items-stretch md:gap-0.5 md:px-2.5",
+              )}
+            >
+              {RAIL_ITEMS.map((id) => (
+                <div key={id} className={cn("size-9 rounded-xl bg-card/70", !railCollapsed && "md:h-[30px] md:w-full md:rounded-md")} />
+              ))}
+            </div>
+          ) : null}
           {frame.sidebar ? (
             <div className="sticky top-[calc(44px+var(--banner-height))] hidden h-[calc(100dvh-44px-var(--banner-height))] self-start md:flex">
               <div
                 aria-hidden="true"
                 data-slot="shell-skeleton-sidebar"
                 style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
-                className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto rounded-tl-2xl border-r border-border bg-sidebar px-2 py-3 md:w-[var(--sidebar-width)] md:items-stretch md:px-2.5"
+                className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3 md:w-[var(--sidebar-width)] md:items-stretch md:px-2.5"
               >
                 <Skeleton className="mb-2 size-8 rounded-xl md:h-9 md:w-full" />
                 {SIDEBAR_ITEMS.map((id) => (
