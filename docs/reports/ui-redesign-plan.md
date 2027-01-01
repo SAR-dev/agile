@@ -8,7 +8,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 |---|---|---|---|
 | 1 | Top bar Create without `+`, same size as Ask AI | `Create` is `h-8 px-3` with a `Plus` icon; Ask AI is `size="sm"` (`h-7 px-2.5`) | ✅ Done: removed `Plus`, use `size="sm"`, keep label |
 | 2 | Remove ticket modal | `TicketSheet` renders a Radix `Sheet` overlay below 768px | Always dock; delete modal branch |
-| 3 | Starred project selected → both project and **Projects** active | Already true in `rail.tsx` + `nav-items.ts` | Keep; add a regression test |
+| 3 | Starred project selected → both project and **Projects** active | Already true in `rail.tsx` + `nav-items.ts` | ✅ Done: added regression test in `workspace-shell.test.tsx` |
 | 4 | Project page headers (title/subtitle, selected sidebar menu + counts, vertically centered) | Board shows `PLT board` + `All tickets` | Project header shows active sidebar section + counts, vertically centered |
 | 5 | Parent breadcrumb: no edit button; parent key and own key same clickable design | Pencil picker in `ParentTrail`; own key is plain text | Remove Pencil; render both as `<TicketKey>`/link |
 | 6 | Docked ticket details: trim fields + SQL; action cluster beside Ask AI | Full `getTicketViewData` shared with details page; watcher count and field inputs shown; actions and Ask AI both `ml-auto` | Dedicated light loader for docked view; read-only detail rows; group actions next to Ask AI |
@@ -47,7 +47,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** reported that only one is active — but code already does this: `components/shell/nav-items.ts:180-186` sets `projects` active for `isProjectSection(section) || section === "projects"`, and `components/shell/workspace-shell.tsx:427-439` sets the starred row active for `project.projectKey === projectKey`; `components/shell/rail.tsx:13-17,51-89` applies `ROW_ACTIVE` and `aria-current="page"` to both.
 
-**Solution idea:** no code change needed; add an integration/component test asserting both `Projects` and the starred project carry `aria-current="page"` on a project route. Confirm by eye.
+**Done:** no production code change needed; `tests/components/workspace-shell.test.tsx` now asserts both `Projects` and the selected starred project carry `aria-current="page"` on `/w/acme/p/ENG/board`.
 
 ## 4. Project page header
 
