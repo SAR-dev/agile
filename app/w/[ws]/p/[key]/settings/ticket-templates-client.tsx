@@ -371,7 +371,7 @@ export function TicketTemplatesClient({
               event.preventDefault();
               void submit();
             }}
-            className="grid gap-3"
+            className="contents"
           >
             <DialogHeader>
               <DialogTitle>{editingId ? t("editTicketTemplate") : t("addTicketTemplate")}</DialogTitle>
@@ -531,7 +531,7 @@ export function TicketTemplatesClient({
               event.preventDefault();
               void submitRepeat();
             }}
-            className="grid gap-3"
+            className="contents"
           >
             <DialogHeader>
               <DialogTitle>{repeatFor ? t("repeatTemplateFor", { name: repeatFor.name }) : t("repeatTemplate")}</DialogTitle>

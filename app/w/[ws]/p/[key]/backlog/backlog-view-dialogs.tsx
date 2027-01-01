@@ -36,7 +36,7 @@ export function SaveViewDialog({ open, onOpenChange, name, onNameChange, saving,
             event.preventDefault();
             onSave();
           }}
-          className="flex flex-col gap-3"
+          className="contents"
         >
           <DialogHeader>
             <DialogTitle>{tb("saveViewTitle")}</DialogTitle>

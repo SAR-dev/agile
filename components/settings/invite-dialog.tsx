@@ -84,7 +84,7 @@ export function InviteDialog({
             event.preventDefault();
             void send();
           }}
-          className="grid gap-3"
+          className="contents"
         >
           <DialogHeader>
             <DialogTitle>{t("invitePeople")}</DialogTitle>

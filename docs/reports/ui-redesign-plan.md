@@ -25,7 +25,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 17 | Remove mobile-only components/designs | `MobileNav`, `max-sm`/`max-md` rules, phone layouts across shell and components | Delete mobile-only paths and responsive branches; desktop-only CSS |
 | 18 | AI chat history polish | Small headings unclear, search hidden when empty, selected row subtle, project selector above Recents | Smaller headings, always-visible search, stronger selected bg, remove project selector |
 | 19 | `PageHeader` top/bottom padding | `px-5 pb-3` with no top padding, so divider/items are uneven | ✅ Done: `h-14 flex items-center`, no vertical padding |
-| 20 | "Save view" modal clips the form | Sticky `DialogHeader`/`DialogFooter` negative margins calibrated to `gap-4` clash with a nested `<form className="gap-3">` | Use `contents` on header/body/footer forms (or align gaps); audit all dialogs for the same clipping |
+| 20 | "Save view" modal clips the form | Sticky `DialogHeader`/`DialogFooter` negative margins calibrated to `gap-4` clash with a nested `<form className="gap-3">` | ✅ Done: `contents` on 5 audited forms; regression test added |
 | 21 | Project name max 15 characters | `createProjectSchema.name` allows 120; `updateProjectSchema` allows 120; DB column is unbounded `text`; longer seeded names (e.g. `Demo Project`, `Demo Engineering`) exceed 15 | Lower schema limits to 15, add `maxLength={15}` in create/edit inputs, add DB CHECK `char_length(name) <= 15` in a new migration, shorten seed names |
 | 22 | Clean Docker volumes before starting | Existing Compose volumes hold old DB/storage state | `docker compose -p jira-wiki --env-file .env.production ... down -v` (and verify no stale volumes) before starting the new stack; re-migrate/reseed |
 
@@ -180,7 +180,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 - `app/w/[ws]/wiki/[space]/space-overview-client.tsx:194` (`flex min-w-0 flex-col gap-4`, aligned)
 - `components/shell/create-page-dialog.tsx`, `components/board/start-sprint-dialog.tsx:128` (header outside form, aligned)
 
-**Solution idea:** make forms that wrap header + body + footer use `className="contents"` so header/body/footer become direct flex children of `DialogContent` with its `gap-4`, keeping native form Enter submission and sticky header/footer behaviour. Verify in a browser at desktop size that the full Save view form (title, label, input, footer button) is visible with no overlap, and audit the other dialogs in the list above with a screenshot/component check (assert no element overlap via bounding boxes). If `contents` breaks sticky positioning in any browser, the fallback is to remove the negative margins from `DialogHeader`/`DialogFooter` and give them their own vertical padding instead.
+**Done:** set `contents` on the 5 forms whose `gap` differed from `DialogContent` (`backlog-view-dialogs.tsx`, `board-client.tsx`, `invite-dialog.tsx`, `ticket-templates-client.tsx` ×2), so header/body/footer inherit `gap-4` and sticky calibration; added `tests/components/dialog-form-layout.test.tsx`.
 
 ## 21. Project name maximum of 15 characters
 

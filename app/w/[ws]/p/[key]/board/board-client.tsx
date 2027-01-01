@@ -501,7 +501,7 @@ export function BoardContent({
               event.preventDefault();
               void saveCurrentView();
             }}
-            className="flex flex-col gap-3"
+            className="contents"
           >
             <DialogHeader>
               <DialogTitle>{t("saveViewTitle")}</DialogTitle>
