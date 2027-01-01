@@ -195,7 +195,8 @@ export default async function BoardPage({ params, searchParams }: Props) {
   // itself, so no server round trip is needed just to derive the key.
   const initialSelectedKey = selectedParam && TICKET_KEY.test(selectedParam) ? selectedParam : null;
 
-  const goalPercent = sprint && sprint.totalPoints > 0 ? Math.round((sprint.completedPoints / sprint.totalPoints) * 100) : 0;
+  const goalPercent =
+    sprint && sprint.totalPoints > 0 ? Math.min(100, Math.max(0, Math.round((sprint.completedPoints / sprint.totalPoints) * 100))) : 0;
 
   const people = members.map((member) => ({
     id: member.id,

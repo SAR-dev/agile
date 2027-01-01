@@ -2775,6 +2775,7 @@
     "daysLeft": "残り{days}日",
     "sprintProgressAria": "{name}の進捗",
     "ticketsDone": "{total}件中{completed}件完了",
+    "pointsDone": "{total}ポイント中{completed}ポイント完了",
     "viewed": "閲覧",
     "noRecentTickets": "最近閲覧したチケットはありません。",
     "noStarredTickets": "スター付きのチケットはまだありません。",
