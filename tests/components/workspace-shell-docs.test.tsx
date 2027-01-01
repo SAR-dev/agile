@@ -44,10 +44,10 @@ async function renderAt(path: string) {
       </WorkspaceShell>
     </NextIntlClientProvider>,
   );
-  // The project list arrives after first paint; a project sidebar then shows its key on the card.
+  // The project list arrives after first paint; the rail then lists the project.
   await waitFor(() => {
-    const aside = view.container.querySelector("#sidebar-primary-nav");
-    expect(aside?.textContent).toContain(path.includes("/DOCS") ? "Engineering" : "All spaces");
+    if (path.includes("/DOCS")) expect(screen.getByRole("link", { name: "Engineering" })).toBeTruthy();
+    else expect(view.container.querySelector("#sidebar-primary-nav")?.textContent).toContain("All spaces");
   });
   return view;
 }

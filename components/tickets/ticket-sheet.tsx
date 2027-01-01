@@ -125,7 +125,7 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
 
   const content = (
     <>
-      <div className="flex shrink-0 items-center justify-between gap-1 border-b border-border px-5 py-3 pr-3">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-border px-5 pr-3">
         {data?.ticket.parentKey && ticketKey ? (
           <TicketRefreshContext.Provider value={reload}>
             <ParentTrail ws={data.ws} ticketKey={ticketKey} parentKey={data.ticket.parentKey} parents={data.parents} />
@@ -223,8 +223,8 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
           const target = event.target as HTMLElement;
           if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) close();
         }}
-        // Never so wide that the page beside it (and both icon strips) drops under 320px.
-        className="sticky top-[calc(44px+var(--banner-height))] flex h-[calc(100dvh-44px-var(--banner-height))] w-[min(var(--ticket-width),60vw,calc(100vw-424px))] shrink-0 flex-col self-start border-l border-border bg-card outline-none"
+        // Leaves 320px for the page beside the icon rail and default sidebar, without going under the 360px minimum.
+        className="sticky top-[calc(44px+var(--banner-height))] flex h-[calc(100dvh-44px-var(--banner-height))] w-[max(360px,min(var(--ticket-width),60vw,calc(100vw-592px)))] shrink-0 flex-col self-start border-l border-border bg-card outline-none"
       >
         <ResizeHandle label={t("resizeTicket")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 flex" />
         {body}

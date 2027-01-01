@@ -6270,7 +6270,6 @@
   },
   "createMenu": {
     "create": "Create",
-    "shortcut": "C",
     "ticket": "Ticket",
     "page": "Wiki page",
     "sprint": "Sprint in {key}",

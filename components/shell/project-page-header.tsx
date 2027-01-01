@@ -21,7 +21,7 @@ type ProjectPageHeaderProps = {
 /**
  * Header for project pages: mirrors the selected sidebar entry (icon, label and
  * badge/count) instead of repeating the project key, which the breadcrumb and
- * sidebar ProjectCard already show. `PageHeader` keeps it vertically centered.
+ * rail already show. `PageHeader` keeps it vertically centered.
  */
 export function ProjectPageHeader({
   section,

@@ -6270,7 +6270,6 @@
   },
   "createMenu": {
     "create": "作成",
-    "shortcut": "C",
     "ticket": "チケット",
     "page": "Wikiページ",
     "sprint": "{key} のスプリント",

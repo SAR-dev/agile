@@ -58,7 +58,16 @@ export function PageHeader({ title, icon, meta, actions, singleRow = false, wide
 /** Left-aligned page content box, `--page-max-width` wide (or full width with `wide`). */
 export function PageBody({ children, wide = false, className }: { children: React.ReactNode; wide?: boolean; className?: string }) {
   return (
-    <div data-slot="page-body" className={cn("flex flex-col gap-5 p-5", wide ? "w-full" : "w-full max-w-page", className)}>
+    <div
+      data-slot="page-body"
+      className={cn(
+        "flex flex-col gap-5 p-5",
+        // Project pages: 640px with padding. Scrolls only when narrower, so sticky children work otherwise.
+        "in-data-project-pages:*:min-w-[600px] in-data-project-pages:@max-[640px]:overflow-x-auto",
+        wide ? "w-full" : "w-full max-w-page",
+        className,
+      )}
+    >
       {children}
     </div>
   );

@@ -10,13 +10,7 @@ import { toast } from "sonner";
 import { createSprintAction } from "@/app/actions/sprints";
 import type { SprintFormData } from "@/components/board/start-sprint-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { openCreate } from "@/lib/shortcuts";
 
 // Loaded on first use so the forms stay out of the shell chunk.
@@ -69,7 +63,6 @@ export function CreateMenu({ workspaceId, workspaceSlug, projectKey, compact = f
         <DropdownMenuContent align="end" className="min-w-44" onCloseAutoFocus={(event) => event.preventDefault()}>
           <DropdownMenuItem onSelect={() => openCreate()}>
             <CircleDot aria-hidden="true" /> {t("ticket")}
-            <DropdownMenuShortcut>{t("shortcut")}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("page")}>
             <FileText aria-hidden="true" /> {t("page")}

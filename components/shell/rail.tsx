@@ -15,7 +15,7 @@ const ROW =
 const ROW_ACTIVE = "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground";
 const ROW_COLLAPSED =
   "relative flex h-9 w-9 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-rail-foreground transition-colors hover:bg-card/70 hover:text-foreground [&_svg]:size-4";
-const ROW_COLLAPSED_ACTIVE = "bg-card text-primary shadow-sm hover:bg-card";
+const ROW_COLLAPSED_ACTIVE = "bg-primary text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground";
 const labelClass = (collapsed: boolean) => cn("max-w-full truncate leading-none", collapsed ? "sr-only" : "px-0");
 
 export type RailProject = ProjectIconData & { name: string; href: string; active?: boolean };
@@ -23,7 +23,7 @@ export type RailProject = ProjectIconData & { name: string; href: string; active
 /**
  * Sidenav: icon + label rows for every global area, then starred and current
  * projects with their full names, then the account link at the foot. 180px wide, or a 52px
- * icon strip with tooltips when folded by hand or while a panel is docked.
+ * icon strip with tooltips when folded (the default) or while a chat panel is docked.
  */
 export function Rail({
   items,
@@ -37,7 +37,7 @@ export function Rail({
   projects?: RailProject[];
   user?: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   signedIn?: boolean;
-  /** Icons only: folded by hand, or while a ticket panel or AI chat is docked. */
+  /** Icons only: folded (the default), or while an AI chat panel is docked. */
   collapsed?: boolean;
 }) {
   const t = useTranslations("nav");

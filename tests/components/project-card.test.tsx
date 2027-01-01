@@ -21,9 +21,9 @@ function show(props: Partial<React.ComponentProps<typeof ProjectCard>> = {}) {
 }
 
 describe("ProjectCard", () => {
-  it("displays the project full name with its icon, no card background or switcher", () => {
-    const { container } = show();
-    expect(screen.getByText("Engineering")).toBeTruthy();
+  it("leaves the project name to the rail and top bar; the icon strip keeps the mark", () => {
+    const { container } = show({ sprint });
+    expect(screen.queryByText("Engineering")).toBeNull();
     expect(container.querySelector("button")).toBeNull();
     expect(screen.queryByRole("menuitem")).toBeNull();
     expect(container.querySelector(".rounded-xl")?.className).not.toContain("bg-card");

@@ -45,7 +45,7 @@ export type { ShellWorkspace } from "@/components/shell/nav-items";
 /** What a wiki space layout registers for the sidebar: the page tree, tagged with the space it belongs to. */
 export type ShellPageTree = { spaceKey: string; node: React.ReactNode };
 
-/** A `ticket` dock also collapses the rail and takes the place of any other dock. */
+/** A `panel` dock collapses the navigation; a `ticket` dock leaves it alone and takes the place of any other dock. */
 type DockKind = "panel" | "ticket";
 
 type ShellStore = {
@@ -120,8 +120,8 @@ export function ShellTopbarSlot({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Draws its children as a right-hand column. While one is mounted the left
- * navigation is icon-only, so the page keeps its room.
+ * Draws its children as a right-hand column. A `panel` makes the left navigation
+ * icon-only while mounted; a `ticket` does not.
  */
 export function ShellDock({ kind = "panel", children }: { kind?: DockKind; children: React.ReactNode }) {
   const store = React.useContext(ShellContext);
@@ -218,10 +218,10 @@ export function WorkspaceShell({
     return () => setDocks((previous) => ({ ...previous, [kind]: previous[kind] - 1 }));
   }, []);
   const ticketDocked = docks.ticket > 0;
-  const docked = ticketDocked || docks.panel > 0;
+  const panelDocked = docks.panel > 0;
   const [railFolded, toggleRail] = useRailCollapsed();
-  // A docked panel folds the rail whatever the person chose, so the button waits until it closes.
-  const railCollapsed = docked || railFolded;
+  // A docked chat panel folds the rail whatever the person chose, so the button waits until it closes.
+  const railCollapsed = panelDocked || railFolded;
   const [fullSlot, setFullSlot] = React.useState<HTMLElement | null>(null);
   const [fullScreen, setFullScreen] = React.useState(false);
   const store = React.useMemo(
@@ -443,7 +443,7 @@ export function WorkspaceShell({
               tree={treeSlot}
               footer={footer()}
               header={projectHeader ?? header()}
-              collapsed={docked}
+              collapsed={panelDocked}
             />
           ) : null
         }
@@ -468,7 +468,7 @@ export function WorkspaceShell({
                     className={cn("-mr-2 shrink-0", railCollapsed ? "-ml-1" : "-ml-0.5")}
                     aria-label={railCollapsed ? t("expandRail") : t("collapseRail")}
                     aria-expanded={!railCollapsed}
-                    disabled={docked}
+                    disabled={panelDocked}
                     onClick={toggleRail}
                   >
                     <PanelsTopLeft aria-hidden="true" className="size-4" />

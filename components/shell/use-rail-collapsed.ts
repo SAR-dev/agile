@@ -4,14 +4,14 @@ import * as React from "react";
 
 const KEY = "layout:rail-collapsed";
 
-/** The person's own rail choice, remembered in this browser. */
+/** The person's own rail choice, remembered in this browser; folded until they open it. */
 export function useRailCollapsed(): [boolean, () => void] {
-  const [collapsed, setCollapsed] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState(true);
   React.useLayoutEffect(() => {
     try {
-      setCollapsed(window.localStorage.getItem(KEY) === "1");
+      setCollapsed(window.localStorage.getItem(KEY) !== "0");
     } catch {
-      // Storage can be blocked; the rail then starts expanded.
+      // Storage can be blocked; the rail then stays folded.
     }
   }, []);
   const toggle = () => {

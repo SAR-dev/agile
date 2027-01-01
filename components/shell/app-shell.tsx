@@ -169,37 +169,44 @@ export function Topbar({
     <header className="sticky top-[var(--banner-height)] z-30 flex h-11 shrink-0 items-center gap-2 bg-rail px-3 md:gap-3 md:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         {leading}
-        {brand ? (
-          <Link href={brand.href} title={t("home")} className="max-w-40 shrink-0 truncate rounded-sm text-base font-semibold">
-            {brand.label}
-            <NavProgress />
-          </Link>
-        ) : null}
-        <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          {breadcrumb.map((part, i) => (
-            <span
-              key={breadcrumb.slice(0, i + 1).join("/")}
-              className={cn("flex min-w-0 items-center gap-1.5", i === last ? "font-semibold text-foreground" : "")}
-            >
-              {breadcrumbProject && part === breadcrumbProject.projectKey ? (
-                <ProjectIcon {...breadcrumbProject} className="size-4" />
-              ) : null}
-              {i === 0 && homeHref ? (
-                <Link href={homeHref} title={t("home")} className={cn("truncate rounded-sm hover:underline", i < last && "max-w-48")}>
-                  {part}
-                  <NavProgress />
-                </Link>
-              ) : (
-                <span className={cn("truncate", i < last && "max-w-48")}>{part}</span>
-              )}
-              {i < last ? (
-                <span aria-hidden="true" className="shrink-0">
-                  ›
-                </span>
-              ) : null}
-            </span>
-          ))}
-        </nav>
+        <div className="flex min-w-0 items-center gap-1.5">
+          {brand ? (
+            <Link href={brand.href} title={t("home")} className="max-w-40 shrink-0 truncate rounded-sm text-base font-semibold">
+              {brand.label}
+              <NavProgress />
+            </Link>
+          ) : null}
+          <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+            {brand && breadcrumb.length > 0 ? (
+              <span aria-hidden="true" className="shrink-0">
+                ›
+              </span>
+            ) : null}
+            {breadcrumb.map((part, i) => (
+              <span
+                key={breadcrumb.slice(0, i + 1).join("/")}
+                className={cn("flex min-w-0 items-center gap-1.5", i === last ? "font-semibold text-foreground" : "")}
+              >
+                {breadcrumbProject && part === breadcrumbProject.projectKey ? (
+                  <ProjectIcon {...breadcrumbProject} className="size-4" />
+                ) : null}
+                {i === 0 && homeHref ? (
+                  <Link href={homeHref} title={t("home")} className={cn("truncate rounded-sm hover:underline", i < last && "max-w-48")}>
+                    {part}
+                    <NavProgress />
+                  </Link>
+                ) : (
+                  <span className={cn("truncate", i < last && "max-w-48")}>{part}</span>
+                )}
+                {i < last ? (
+                  <span aria-hidden="true" className="shrink-0">
+                    ›
+                  </span>
+                ) : null}
+              </span>
+            ))}
+          </nav>
+        </div>
       </div>
       {onSearch ? (
         <button
