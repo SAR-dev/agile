@@ -52,7 +52,7 @@ erDiagram
 | Meetings | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
 | Notifications | `notifications.ts` | `notifications`, `notification_prefs` |
 | AI | `ai.ts`, `ai-chat.ts` | `workspace_ai_settings`, `ai_chats`, `ai_chat_messages`, `ai_chat_folders`, `ai_chat_files`, `ai_chat_references` |
-| Personal | `todos.ts`, `day-plan.ts`, `notes.ts` | `todos`, `work_plan_items`, `work_sessions`, `notes` |
+| Personal | `day-plan.ts`, `notes.ts` | `work_plan_items`, `work_sessions`, `notes` |
 | Feedback | `feedback.ts` | `feedback_posts`, `feedback_replies`, `feedback_votes`, `feedback_photos` |
 | Admin / ops | `admin.ts`, `settings.ts`, `api.ts`, `import.ts` | `admin_audit`, `instance_settings`, `webhook_subscriptions`, `webhook_deliveries`, `automation_rules`, `integration_deliveries` |
 

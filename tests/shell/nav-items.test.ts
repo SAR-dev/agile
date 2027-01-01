@@ -26,7 +26,6 @@ const SECTIONS: FrameSection[] = [
   "calendar",
   "chat",
   "meetings",
-  "todos",
   "baselines",
   "project-reports",
   "project-settings",
@@ -39,7 +38,7 @@ const SECTIONS: FrameSection[] = [
 ];
 
 /** Areas with no sidebar of their own: the page gets the full width (sections 4 and 7 of sidenav-rework.md). */
-const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "todos", "people", "chat"];
+const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "people", "chat"];
 const WITH_SIDEBAR = SECTIONS.filter((section) => !NO_SIDEBAR.includes(section));
 
 /** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
@@ -135,7 +134,6 @@ describe("railItems", () => {
         section,
       ).not.toContain("workspaces");
     }
-    expect(railItems(t, workspace, "todos", false).find((item) => item.active)?.id).toBe("todos");
   });
 
   it("orders personal entries, then the Workspace group, then Projects", () => {
@@ -143,7 +141,6 @@ describe("railItems", () => {
     expect(items.map((item) => item.id)).toEqual([
       "home",
       "day-plan",
-      "todos",
       "ai-chat",
       "meetings",
       "reports",

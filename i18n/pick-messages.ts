@@ -49,7 +49,6 @@ export const MARKETING_NAMESPACES = [
   "dayPlan",
   "reports",
   "sprints",
-  "todos",
   "uploads",
   "showcase",
   "wiki",

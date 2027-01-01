@@ -8,7 +8,6 @@ import en from "@/messages/en.json";
 
 const getTicketViewAction = vi.fn();
 
-vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
 vi.mock("@/app/actions/tickets", () => ({
   getTicketViewAction: (...args: unknown[]) => getTicketViewAction(...args),
 }));

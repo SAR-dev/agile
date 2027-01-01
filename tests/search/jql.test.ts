@@ -81,6 +81,8 @@ describe("globalSearch JQL-lite", () => {
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "due:overdue" }))).toEqual(["Fielded ticket"]);
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: `key:${created.key}` }))).toEqual(["Fielded ticket"]);
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "field_severity:High" }))).toEqual(["Fielded ticket"]);
+    // Custom field text values match case-insensitively.
+    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "field_severity:hIgH" }))).toEqual(["Fielded ticket"]);
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "field_severity:Low" }))).toEqual([]);
   });
 

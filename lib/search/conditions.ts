@@ -177,7 +177,14 @@ export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: Pa
               db
                 .select({ id: IFV.ticketId })
                 .from(IFV)
-                .where(and(eq(IFV.fieldId, def.id), sql`${IFV.value} = ${JSON.stringify(coerced.value)}::jsonb`)),
+                .where(
+                  and(
+                    eq(IFV.fieldId, def.id),
+                    typeof coerced.value === "string"
+                      ? sql`lower(${IFV.value} #>> '{}') = lower(${coerced.value})`
+                      : sql`${IFV.value} = ${JSON.stringify(coerced.value)}::jsonb`,
+                  ),
+                ),
             ),
           ]
         : [];

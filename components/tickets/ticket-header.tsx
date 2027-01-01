@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, GitBranch, Link2, ListTodo, MoreHorizontal, Zap } from "lucide-react";
+import { Copy, GitBranch, Link2, MoreHorizontal, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -12,7 +12,6 @@ import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { BlockedBadge } from "@/components/tickets/blocked-badge";
 import { InlineTitle } from "@/components/tickets/inline-title";
 import { MoveTicketDialog } from "@/components/tickets/move-ticket-dialog";
-import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,8 +67,6 @@ export function TicketHeader({
 }) {
   const t = useTranslations("tickets");
   const tc = useTranslations("common");
-  const tt = useTranslations("todos");
-  const { addToTodo, adding } = useAddToTodo(workspaceId);
   const _tm = useTranslations("dayPlan");
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -186,9 +183,6 @@ export function TicketHeader({
               <Copy className="size-4" /> {t("copyTicketKey")}
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("ticket", ticket.id)}>
-            <ListTodo className="size-4" /> {tt("addToTodo")}
-          </DropdownMenuItem>
           <DayPlanMenuItems workspaceId={workspaceId} sourceType="ticket" sourceId={ticket.id} />
           <DropdownMenuSeparator />
           {/* Type and sprint are edited in the Details column; no duplicate bar here. */}

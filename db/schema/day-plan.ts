@@ -8,7 +8,7 @@ import { workspaces } from "./workspaces";
 /**
  * One entry of a person's daily work plan (docs/reports/day-plan-plan.md).
  * `sourceType`/`sourceId` point at an ticket, wiki page, ticket comment, page
- * comment or meeting with no foreign key (as in todos), so deleting a source
+ * comment or meeting with no foreign key, so deleting a source
  * keeps its recorded time. `hiddenFromOthers` removes the row from every other
  * person's view. The row is unique per person, day and source.
  */

@@ -1,6 +1,6 @@
 # 13 — Personal, feedback and system admin
 
-Some features belong to **one person** (to-dos, day plan, private notes, personal calendar feed), one belongs to **the whole installation** (the feedback board), and one belongs to **the operator** (`/admin`). Each has its own access boundary and deliberately stays out of the tenant permission tree.
+Some features belong to **one person** (day plan, private notes, personal calendar feed), one belongs to **the whole installation** (the feedback board), and one belongs to **the operator** (`/admin`). Each has its own access boundary and deliberately stays out of the tenant permission tree.
 
 ## Privacy boundaries
 
@@ -24,15 +24,6 @@ flowchart TB
     Plan -. "team-now: only non-hidden<br/>busy blocks, never titles" .-> Team["/w/[ws]/day-plan?view=team"]
     Admin -. "no workspace memberships" .-> Shared
 ```
-
-## To-dos
-
-`lib/todos/service.ts` + `lib/todos/sources.ts` + `lib/todos/visibility.ts`:
-
-- Every query filters `user_id = ctx.userId` **and** requires `workspace:view`.
-- `sourceType` / `sourceId` link a to-do back to a ticket, page, comment or page comment; `loadSources()` loads source data with the **owner's** access, and `filterVisibleTodos()` drops items whose source became inaccessible.
-- A partial unique index `(user_id, source_type, source_id) WHERE done_at IS NULL` means "Add to to-do" reuses the existing open item rather than duplicating it; races are handled on the unique index.
-- Open and done lists use `(created_at, id)` cursor pages of 50.
 
 ## Day plan, timers and team view
 

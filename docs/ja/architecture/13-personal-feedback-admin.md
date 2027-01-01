@@ -1,18 +1,17 @@
 ---
 source: architecture/13-personal-feedback-admin.md
-source_hash: 0764f328a2d31cc7b32942fdd2ca2b7a6d5e922f887ce84851d166229e3ff85b
+source_hash: 249c0e19aaf207b8508945cdbf9526dde916a7c9e9773255bbdf34d9b9a12302
 ---
 
 # 13 — 個人データ、フィードバック、システム管理
 
-いくつかの機能は**個人**に属し（To-do、一日の計画、プライベートメモ、個人カレンダーフィード）、ひとつは**インストール全体**に属し（フィードバックボード）、もうひとつは**運用者**に属します（`/admin`）。それぞれ独自のアクセス境界を持ち、意図的にテナントの権限ツリーの外に置かれています。
+いくつかの機能は**個人**に属し（一日の計画、プライベートメモ、個人カレンダーフィード）、ひとつは**インストール全体**に属し（フィードバックボード）、もうひとつは**運用者**に属します（`/admin`）。それぞれ独自のアクセス境界を持ち、意図的にテナントの権限ツリーの外に置かれています。
 
 ## プライバシーの境界
 
 ```mermaid
 flowchart TB
     subgraph Private["個人ごと (共有されない)"]
-        Todo["todos<br/>ワークスペース単位、元の項目へのリンク"]
         Plan["work_plan_items + work_sessions<br/>ワークスペース単位、日付 + タイムゾーン"]
         Notes["notes<br/>ワークスペースの外にあるグローバルな 1 冊のノートブック"]
         Feed["個人用 .ics フィード<br/>user_settings に SHA-256 ハッシュ化トークン"]
@@ -29,15 +28,6 @@ flowchart TB
     Plan -. "team-now: 非表示でないビジー時間帯のみ、タイトルは絶対に公開しない" .-> Team["/w/[ws]/day-plan?view=team"]
     Admin -. "ワークスペース所属なし" .-> Shared
 ```
-
-## To-do
-
-`lib/todos/service.ts` + `lib/todos/sources.ts` + `lib/todos/visibility.ts`:
-
-- すべてのクエリで `user_id = ctx.userId` で絞り込み、**かつ** `workspace:view` を要求します。
-- `sourceType` / `sourceId` は To-do をチケット、ページ、コメント、ページコメントへ紐づけます。`loadSources()` は**所有者の**アクセス権で元データを読み込み、`filterVisibleTodos()` は元データが閲覧できなくなった項目を除外します。
-- 部分ユニークインデックス `(user_id, source_type, source_id) WHERE done_at IS NULL` により、「To-do に追加」は重複を作らず既存の未完了項目を再利用します。競合はこのユニークインデックスで処理されます。
-- 未完了一覧と完了一覧は `(created_at, id)` カーソルによる 50 件単位のページングです。
 
 ## 一日の計画、タイマー、チームビュー
 

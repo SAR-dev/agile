@@ -1,11 +1,11 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** The bordered input look, shared by project chat and the comment / to-do composers. */
+/** The bordered input look, shared by project chat and the comment composers. */
 export const COMPOSER_FRAME =
   "flex flex-col gap-2 rounded-lg border border-border bg-muted/30 transition-colors focus-within:border-border-strong focus-within:bg-muted/50 focus-within:ring-2 focus-within:ring-ring/15";
 
-/** Comment and to-do composers: a bordered input box, with padding so the editor sits inside it. */
+/** Comment composers: a bordered input box, with padding so the editor sits inside it. */
 const COMPOSER_BOX = "p-2";
 
 /** Borderless textarea/input for use inside the frame. */

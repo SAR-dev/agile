@@ -34,7 +34,7 @@ Step through every area of Agile, from your first sign-in to system administrati
   - [4. Create and find tickets](#4-create-and-find-tickets)
   - [5. Collaborate on a ticket](#5-collaborate-on-a-ticket)
   - [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints)
-  - [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications)
+  - [7. Organize your day and notifications](#7-organize-your-day-and-notifications)
   - [8. Run meetings and action items](#8-run-meetings-and-action-items)
   - [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages)
   - [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation)
@@ -53,7 +53,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 **For:** Everyone (including signed-out visitors)
 
 1. **Signed-out visitor:** the landing page (/), docs (/docs, /docs/docker), component showcase (/showcase), and the sign-in pages are public; everything inside a workspace needs an invite and sign-in.
-2. **Workspace member:** create and edit tickets, join wiki spaces, run sprints, manage your Day plan, to-dos, notifications, and personal settings.
+2. **Workspace member:** create and edit tickets, join wiki spaces, run sprints, manage your Day plan, notifications, and personal settings.
 3. **Project lead:** a member with extra rights on one project — its settings, members, releases, and components.
 4. **Workspace owner:** everything a member can do, plus workspace settings, members and invites, integrations, storage, and creating wiki spaces.
 5. **System admin:** runs the whole installation from /admin (users, workspaces, health, audit logs, announcements, and instance settings), with no access to workspace content unless they also have a separate member account.
@@ -139,12 +139,11 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 *Drag cards between columns to update status, or group the board by assignee, priority, or epic.*
 
-### 7. Organize your day, to-dos, and notifications
+### 7. Organize your day and notifications
 
 **For:** Workspace member
 
 1. **Day plan** (/w/demo/day-plan): add personal items (or plain text), set an optional planned time, reorder, start a timer, mark work done, and flag a blocker for the team; open the **Team** tab (/w/demo/day-plan?view=team) to see teammates' now/next/done list and timeline.
-2. **To-dos** (/w/demo/todos): keep private checkout lists, checklist items, and quick notes that only you can see.
 3. **Notifications** (/w/demo/notifications): mark read, snooze, or archive mentions, assignments, and due reminders.
 
 ![Personal Day plan with planned work items and notes](screenshots/08-day-plan.png)
@@ -349,9 +348,8 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/w/demo/p/DEMO/docs` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
 | `/w/demo/p/DEMO/calendar` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
 | `/w/demo/p/DEMO/baselines` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
-| `/w/demo/day-plan` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
-| `/w/demo/todos` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
-| `/w/demo/notifications` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
+| `/w/demo/day-plan` | Workspace member | [7. Organize your day and notifications](#7-organize-your-day-and-notifications) |
+| `/w/demo/notifications` | Workspace member | [7. Organize your day and notifications](#7-organize-your-day-and-notifications) |
 | `/w/demo/meetings` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
 | `/w/demo/meetings/calendar` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
 | `/w/demo/meetings/new` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
@@ -423,7 +421,7 @@ Agile has two workspace roles and a separate system-admin role.
 ## Finding your way around
 
 - `/w` lists the workspaces you belong to; `/w/<ws>` opens a workspace overview and `/w/<ws>/projects` its projects.
-- The left rail keeps Workspaces, Home, Projects, Meetings, Reports, Wiki, Settings, AI chat, to-dos and your account one click away. The sidebar shows the section's pages and your starred entries (project sidebars leave these to the rail).
+- The left rail keeps Workspaces, Home, Projects, Meetings, Reports, Wiki, Settings, AI chat and your account one click away. The sidebar shows the section's pages and your starred entries (project sidebars leave these to the rail).
 - Below **Projects**, the rail lists only the projects you have starred (from the Projects list) and the project you are currently in. The list shows on screens 768px and wider. The middle of the rail scrolls; the workspace menu at the top and the items at the bottom stay in place.
 - The top bar holds the breadcrumb, search, `+ Create`, notifications and sign out.
 - `⌘K` opens the command palette for tickets, pages and actions. Press `C` to create work, `/` to focus search, `M` to write a comment, and `?` for shortcut help.
@@ -488,7 +486,6 @@ Chats are private to their author and are deleted 90 days after the last message
 
 ## Personal planning
 
-- **To-do list** (`/w/<ws>/todos`): private items with links back to source tickets or pages.
 - **Day plan** (`/w/<ws>/day-plan`): daily plan with timers, notes, optional planned times, plain-text items (such as "support rotation"), team-visible blockers with a short reason, an add box that switches between searching your work and writing text, carryover from the last planned day (blockers carry with it), hidden items and your own range history. Times show in half hours; there are no hour totals or CSV export.
 - **Team tab** (`/w/<ws>/day-plan?view=team`): shared day view opening on a per-person list (you first) of Now, Next, Done and, on past days, Not finished, including invited meetings. A toggle switches to the 24-hour timeline. The selected day is shared with My day. Planned times appear in your timezone; items without one stay on the day their owner picked. Hidden items and notes stay private, and looking at this tab does not require the first-use notice.
 - **Timeline** (on the Team tab): a line marks the current time on today. Stretch the hours by pinching (touch screen or trackpad), dragging the hour header with a mouse, Ctrl/⌘ + scroll, or the −, + and Fit buttons. The zoom level is remembered in this browser.

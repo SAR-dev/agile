@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Check, EyeOff, Link2, ListTodo, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { CalendarClock, Check, EyeOff, Link2, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -14,7 +14,6 @@ import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
 import { useDayPlanSource } from "@/components/day-plan/use-day-plan-source";
 import { Lightbox, toLightboxItem } from "@/components/tickets/lightbox";
-import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { useRedactedOriginals } from "@/components/wiki/editor/use-redacted-originals";
 import { namedCopy, screenshotFileName, uploadTicketFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
@@ -124,8 +123,6 @@ function CommentItem({
   const isDeleted = removed || Boolean(comment.deleted || comment.deletedAt);
   const isEdited = edited || Boolean(comment.edited || comment.editedAt);
   const live = Boolean(workspaceId && ticketKey);
-  const tt = useTranslations("todos");
-  const { addToTodo, adding } = useAddToTodo(workspaceId ?? "");
   const dayPlan = useDayPlanSource(workspaceId ?? "", "comment", comment.id);
   const tm = useTranslations("dayPlan");
 
@@ -278,13 +275,6 @@ function CommentItem({
   if (canEdit) menu.push({ id: "edit", label: t("editComment"), icon: Pencil, onSelect: startEdit });
   menu.push({ id: "link", label: t("copyCommentLink"), icon: Link2, onSelect: () => void copyLink() });
   if (live && !isDeleted) {
-    menu.push({
-      id: "todo",
-      label: tt("addToTodo"),
-      icon: ListTodo,
-      disabled: adding,
-      onSelect: () => void addToTodo("comment", comment.id),
-    });
     menu.push({
       id: "day-plan",
       label: tm("addToDayPlan"),

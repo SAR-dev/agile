@@ -112,6 +112,7 @@ function fieldValue(ticket: EvaluableTicket, field: string): unknown {
 function equals(left: unknown, right: unknown): boolean {
   if (left === right) return true;
   if (left === null || left === undefined || right === null || right === undefined) return false;
+  if (typeof left === "string" && typeof right === "string") return left.toLowerCase() === right.toLowerCase();
   return String(left) === String(right);
 }
 
@@ -138,7 +139,9 @@ export function matchesCondition(ticket: EvaluableTicket, condition: Condition):
       return !equals(actual, condition.value);
     case "contains":
       if (Array.isArray(actual)) return actual.some((entry) => equals(entry, condition.value));
-      return typeof actual === "string" && typeof condition.value === "string" && actual.includes(condition.value);
+      return (
+        typeof actual === "string" && typeof condition.value === "string" && actual.toLowerCase().includes(condition.value.toLowerCase())
+      );
   }
 }
 

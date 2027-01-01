@@ -35,7 +35,7 @@ flowchart LR
 | [10 — Notifications and background jobs](10-notifications-and-jobs.md) | Notification bus, SSE + polling, preferences, immediate emails & digests, 11 pg-boss handlers, serverless sweeps | Notification fan-out, SSE fallback loop, job dispatch diagram |
 | [11 — AI and workspace chat](11-ai-and-chat.md) | BYO OpenAI-compatible provider, encrypted key, drafting previews, chat scopes, context assembly, `@` references, app help, file uploads, retention | Context assembly flowchart, chat request sequence, retention rules |
 | [12 — Integrations, webhooks and automations](12-integrations-and-automations.md) | Inbound git/CI events, signature verification, idempotent processing, dev links, outbound HMAC webhooks, chat notifications, automations, `/api/v1` | Inbound event pipeline, outbound delivery/retry sequence, automation rule flow |
-| [13 — Personal, feedback and system admin](13-personal-feedback-admin.md) | Private to-dos, day plan, team view, private notes, instance-wide feedback board, `.ics` feed, `/admin` plane, announcements, audit | Privacy boundary diagram, day-plan/team-view model, admin plane flow |
+| [13 — Personal, feedback and system admin](13-personal-feedback-admin.md) | Day plan, team view, private notes, instance-wide feedback board, `.ics` feed, `/admin` plane, announcements, audit | Privacy boundary diagram, day-plan/team-view model, admin plane flow |
 | [14 — Testing, mock API and operations](14-testing-operations.md) | Vitest against real Postgres, Playwright, screenshot job, CI gates, migrations, releases, backups/restore, mock API | Test pyramid, release/backup timeline, mock surface map |
 
 ## Feature → part lookup
@@ -61,7 +61,7 @@ Every feature listed in [`docs/features.md`](../features.md) has a home here:
 | AI drafting & page summary, workspace chat, subject context, `@` references, chat files, app help, retention | [11](11-ai-and-chat.md) |
 | REST API v1, API tokens, OpenAPI, mock fixture API | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
 | Inbound git/CI webhooks, dev links, outbound webhooks, chat notifications, automations, recipes, recurring tickets, Jira/Confluence importer | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
-| To-dos, day plan, team view, private notes | [13](13-personal-feedback-admin.md) |
+| Day plan, team view, private notes | [13](13-personal-feedback-admin.md) |
 | Feedback board, people profiles, system admin, announcements, instance settings, health, audit, CLI | [13](13-personal-feedback-admin.md) |
 | Compose stacks, backups, migrations, tests and CI | [01](01-overview.md), [14](14-testing-operations.md) |
 

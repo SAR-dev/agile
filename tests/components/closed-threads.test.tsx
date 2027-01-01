@@ -15,7 +15,6 @@ const listPageCommentsAction = vi.fn();
 const resolvePageCommentAction = vi.fn();
 let search = "";
 
-vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
 vi.mock("@/app/actions/day-plan", () => ({}));
 vi.mock("@/components/day-plan/use-day-plan-source", () => ({ useDayPlanSource: () => ({ busy: false, addToDayPlan: vi.fn() }) }));
 vi.mock("next/navigation", () => ({
@@ -53,7 +52,6 @@ const messages = {
   tickets: en.tickets,
   common: en.common,
   errors: en.errors,
-  todos: en.todos,
   dayPlan: en.dayPlan,
   wikiPage: en.wikiPage,
 };

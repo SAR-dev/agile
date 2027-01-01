@@ -53,7 +53,7 @@ export const CHAPTERS = [
     steps: {
       en: [
         "**Signed-out visitor:** the landing page (/), docs (/docs, /docs/docker), component showcase (/showcase), and the sign-in pages are public; everything inside a workspace needs an invite and sign-in.",
-        "**Workspace member:** create and edit tickets, join wiki spaces, run sprints, manage your Day plan, to-dos, notifications, and personal settings.",
+        "**Workspace member:** create and edit tickets, join wiki spaces, run sprints, manage your Day plan, notifications, and personal settings.",
         "**Project lead:** a member with extra rights on one project — its settings, members, releases, and components.",
         "**Workspace owner:** everything a member can do, plus workspace settings, members and invites, integrations, storage, and creating wiki spaces.",
         "**System admin:** runs the whole installation from /admin (users, workspaces, health, audit logs, announcements, and instance settings), with no access to workspace content unless they also have a separate member account.",
@@ -61,7 +61,7 @@ export const CHAPTERS = [
       ],
       ja: [
         "**未ログインの訪問者:** ランディングページ (/)、ドキュメント (/docs, /docs/docker)、コンポーネント一覧 (/showcase)、サインイン画面は公開です。ワークスペース内は招待とサインインが必要です。",
-        "**ワークスペースメンバー:** チケットの作成・編集、Wiki の閲覧、スプリントの開始、Day plan・ToDo・通知・個人設定の管理ができます。",
+        "**ワークスペースメンバー:** チケットの作成・編集、Wiki の閲覧、スプリントの開始、Day plan・通知・個人設定の管理ができます。",
         "**プロジェクトリード:** 1つのプロジェクトの設定・メンバー・リリース・コンポーネントを管理できるメンバーです。",
         "**ワークスペースオーナー:** メンバーの操作に加え、ワークスペース設定・メンバーと招待・連携・ストレージ・Wiki スペース作成ができます。",
         "**システム管理者:** /admin からインストール全体（ユーザー、ワークスペース、ヘルス、監査ログ、お知らせ、インスタンス設定）を管理します。ワークスペースの閲覧権限は別のメンバーアカウントが必要です。",
@@ -262,7 +262,7 @@ export const CHAPTERS = [
   {
     id: "tutorial-day-plan",
     role: "member",
-    title: { en: "7. Organize your day, to-dos, and notifications", ja: "7. 一日・ToDo・通知を整理する" },
+    title: { en: "7. Organize your day and notifications", ja: "7. 一日と通知を整理する" },
     route: "/w/demo/day-plan",
     image: "08-day-plan.png",
     alt: { en: "Personal Day plan with planned work items and notes", ja: "担当作業やメモが並んだ個人の Day plan" },
@@ -273,16 +273,14 @@ export const CHAPTERS = [
     steps: {
       en: [
         "**Day plan** (/w/demo/day-plan): add personal items, reorder, start a timer, and mark work done; open the **Team** tab (/w/demo/day-plan?view=team) to see teammates' focus.",
-        "**To-dos** (/w/demo/todos): keep private checkout lists, checklist items, and quick notes that only you can see.",
         "**Notifications** (/w/demo/notifications): mark read, snooze, or archive mentions, assignments, and due reminders.",
       ],
       ja: [
         "**Day plan** (/w/demo/day-plan): 個人項目の追加・並べ替え・タイマー・完了ができ、**チーム**タブ (/w/demo/day-plan?view=team) で仲間の作業も見えます。",
-        "**ToDo** (/w/demo/todos): 自分だけが見られる買い物リストやメモを管理できます。",
         "**通知** (/w/demo/notifications): メンション・割り当て・期限リマインダーを既読・延期・アーカイブできます。",
       ],
     },
-    pages: ["/w/demo/day-plan", "/w/demo/day-plan?view=team", "/w/demo/todos", "/w/demo/notifications"],
+    pages: ["/w/demo/day-plan", "/w/demo/day-plan?view=team", "/w/demo/notifications"],
   },
   {
     id: "tutorial-meetings",

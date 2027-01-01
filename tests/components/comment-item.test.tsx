@@ -6,9 +6,8 @@ import { CommentItem } from "@/components/tickets/comment-item";
 import type { CommentData } from "@/lib/comments/types";
 import en from "@/messages/en.json";
 
-const mocks = vi.hoisted(() => ({ addToTodo: vi.fn(), toastError: vi.fn(), toastSuccess: vi.fn() }));
+const mocks = vi.hoisted(() => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
 
-vi.mock("@/components/todos/use-add-to-todo", () => ({ useAddToTodo: () => ({ addToTodo: mocks.addToTodo, adding: false }) }));
 vi.mock("@/components/day-plan/use-day-plan-source", () => ({
   useDayPlanSource: () => ({ busy: false, addToDayPlan: vi.fn(), addToDayPlanHidden: vi.fn() }),
 }));
@@ -55,7 +54,7 @@ const ui = (props: Partial<React.ComponentProps<typeof CommentItem>> = {}) =>
   render(
     <NextIntlClientProvider
       locale="en"
-      messages={{ tickets: en.tickets, common: en.common, errors: en.errors, todos: en.todos, dayPlan: en.dayPlan, editor: en.editor }}
+      messages={{ tickets: en.tickets, common: en.common, errors: en.errors, dayPlan: en.dayPlan, editor: en.editor }}
     >
       <CommentItem comment={comment()} {...props} />
     </NextIntlClientProvider>,
@@ -65,7 +64,6 @@ const openMenu = () => fireEvent.pointerDown(screen.getByRole("button", { name: 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.addToTodo.mockResolvedValue(undefined);
 });
 afterEach(() => cleanup());
 
@@ -130,13 +128,6 @@ describe("CommentItem (showcase callbacks)", () => {
     openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: en.tickets.closeThread }));
     expect(onSetResolved).toHaveBeenCalledWith("c1", true);
-  });
-
-  it("adds to the to-do list from the menu", async () => {
-    ui({ workspaceId: "w1", ticketKey: "ENG-1" });
-    openMenu();
-    fireEvent.click(await screen.findByRole("menuitem", { name: en.todos.addToTodo }));
-    expect(mocks.addToTodo).toHaveBeenCalledWith("comment", "c1");
   });
 
   it("lists replies and toggles the thread", async () => {

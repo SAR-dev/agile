@@ -8,7 +8,6 @@ import {
   History,
   Link2,
   Link as LinkIcon,
-  ListTodo,
   Lock,
   Maximize2,
   MessageSquare,
@@ -41,7 +40,6 @@ import {
 } from "@/app/actions/wiki-pages";
 import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { WatchButton } from "@/components/tickets/watch-button";
-import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -129,8 +127,6 @@ export function PageActionsClient({
   const ts = useTranslations("wikiSpace");
   const terr = useTranslations("errors");
   const tc = useTranslations("common");
-  const tt = useTranslations("todos");
-  const { addToTodo, adding } = useAddToTodo(workspaceId);
   const [moveOpen, setMoveOpen] = React.useState(false);
   const [renameOpen, setRenameOpen] = React.useState(false);
   const [restrictOpen, setRestrictOpen] = React.useState(false);
@@ -424,9 +420,6 @@ export function PageActionsClient({
             <a href={`${base}/${pageId}/export`} download>
               <Download className="size-4" /> {t("downloadMarkdown")}
             </a>
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("page", pageId)}>
-            <ListTodo className="size-4" /> {tt("addToTodo")}
           </DropdownMenuItem>
           <DayPlanMenuItems workspaceId={workspaceId} sourceType="page" sourceId={pageId} />
           <DropdownMenuSeparator />

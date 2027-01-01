@@ -17,7 +17,6 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Lightbulb,
-  ListTodo,
   type LucideIcon,
   Megaphone,
   MessageSquare,
@@ -160,7 +159,6 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
   return [
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
     { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan" },
-    { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos" },
     ...(workspace.aiChat ? [{ id: "ai-chat", label: t("aiChat"), href: `${base}/chat`, icon: Cat, active: section === "chat" }] : []),
     // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
     {

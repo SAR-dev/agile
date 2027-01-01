@@ -1,6 +1,6 @@
 ---
 source: architecture/04-data-model.md
-source_hash: fa32412a034bde200aebe6300d420c78d7ba9e0bc84ca563682716a3cb6d0ba1
+source_hash: d60e2aae224bd0ccf16d98f5b7c6c62b2a08bdc4ba8cb03c786111a20e8bd01f
 ---
 
 # 04 — データモデルとデータベースのルール
@@ -57,7 +57,7 @@ erDiagram
 | 会議 | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
 | 通知 | `notifications.ts` | `notifications`, `notification_prefs` |
 | AI | `ai.ts`, `ai-chat.ts` | `workspace_ai_settings`, `ai_chats`, `ai_chat_messages`, `ai_chat_folders`, `ai_chat_files`, `ai_chat_references` |
-| 個人用 | `todos.ts`, `day-plan.ts`, `notes.ts` | `todos`, `work_plan_items`, `work_sessions`, `notes` |
+| 個人用 | `day-plan.ts`, `notes.ts` | `work_plan_items`, `work_sessions`, `notes` |
 | フィードバック | `feedback.ts` | `feedback_posts`, `feedback_replies`, `feedback_votes`, `feedback_photos` |
 | 管理／運用 | `admin.ts`, `settings.ts`, `api.ts`, `import.ts` | `admin_audit`, `instance_settings`, `webhook_subscriptions`, `webhook_deliveries`, `automation_rules`, `integration_deliveries` |
 
@@ -95,7 +95,7 @@ C を A と B の間に移動 → rankBetween("a0", "a1") = "a0V":
 クライアント側の描画一覧からは読み取らない。
 ```
 
-これにより、バックログの順序、ボードの列順、メモのドラッグ並び替え、To-do、一日の計画の項目など、順序付き一覧が支えられています。
+これにより、バックログの順序、ボードの列順、メモのドラッグ並び替え、一日の計画の項目など、順序付き一覧が支えられています。
 
 ## データベースが強制するルール
 

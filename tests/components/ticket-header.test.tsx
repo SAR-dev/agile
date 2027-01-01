@@ -9,7 +9,6 @@ import en from "@/messages/en.json";
 const mocks = vi.hoisted(() => ({
   clone: vi.fn(),
   archive: vi.fn(),
-  addToTodo: vi.fn(),
   push: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -20,7 +19,6 @@ vi.mock("@/app/actions/tickets", () => ({
   cloneTicketAction: (input: unknown) => mocks.clone(input),
   archiveTicketAction: (input: unknown) => mocks.archive(input),
 }));
-vi.mock("@/components/todos/use-add-to-todo", () => ({ useAddToTodo: () => ({ addToTodo: mocks.addToTodo, adding: false }) }));
 vi.mock("@/components/day-plan/day-plan-menu-items", () => ({ DayPlanMenuItems: () => null }));
 vi.mock("@/components/tickets/move-ticket-dialog", () => ({
   MoveTicketDialog: ({ open }: { open: boolean }) => (open ? <div data-testid="move-dialog" /> : null),
@@ -48,7 +46,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.clone.mockResolvedValue({ ok: true, data: { projectKey: "ENG", number: 8 } });
   mocks.archive.mockResolvedValue({ ok: true, data: {} });
-  mocks.addToTodo.mockResolvedValue(undefined);
   Object.assign(navigator, { clipboard: { writeText } });
 });
 
@@ -56,7 +53,7 @@ afterEach(() => cleanup());
 
 const ui = (props: Partial<React.ComponentProps<typeof TicketHeader>> = {}) =>
   render(
-    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, common: en.common, todos: en.todos }}>
+    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, common: en.common }}>
       <TicketHeader
         ws="demo"
         workspaceId="w1"
@@ -111,13 +108,6 @@ describe("TicketHeader", () => {
     await waitFor(() => expect(mocks.clone).toHaveBeenCalledWith({ workspaceId: "w1", key: "ENG-7" }));
     expect(mocks.toastSuccess).toHaveBeenCalledWith(en.tickets.ticketCloned);
     expect(mocks.push).toHaveBeenCalledWith("/w/demo/tickets/ENG-8");
-  });
-
-  it("adds the ticket to the to-do list from the menu", async () => {
-    ui();
-    openMenu(en.tickets.moreTicketActions);
-    fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(en.todos.addToTodo) }));
-    expect(mocks.addToTodo).toHaveBeenCalledWith("ticket", "t1");
   });
 
   it("opens the move dialog from the menu", async () => {

@@ -114,7 +114,7 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 | 会議 | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
 | 通知 | `notifications.ts` | `notifications`, `notification_prefs` |
 | AI | `ai.ts`, `ai-chat.ts` | `workspace_ai_settings`, `ai_chats`, `ai_chat_messages`, `ai_chat_folders`, `ai_chat_files`, `ai_chat_references` |
-| 個人用 | `todos.ts`, `day-plan.ts`, `notes.ts` | `todos`, `work_plan_items`, `work_sessions`, `notes` |
+| 個人用 | `day-plan.ts`, `notes.ts` | `work_plan_items`, `work_sessions`, `notes` |
 | フィードバック | `feedback.ts` | `feedback_posts`, `feedback_replies`, `feedback_votes`, `feedback_photos` |
 | 管理／運用 | `admin.ts`, `settings.ts`, `api.ts`, `import.ts` | `admin_audit`, `instance_settings`, `webhook_subscriptions`, `webhook_deliveries`, `automation_rules`, `integration_deliveries` |
 
@@ -179,7 +179,7 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 
 ### 個人データとフィードバックボード
 
-To-do、一日の計画、チームビュー、プライベートメモはユーザーごとのデータで、共有されません。To-do と一日の計画はワークスペース単位でスコープされ、`/notes` のメモはユーザーごとに 1 つのグローバルなノートブックで、`rank` による順序付けとテキスト・書式エディター（`notes` ケイパビリティプリセット、アップロードや埋め込みは不可）を備えます。`/feedback` はすべてのワークスペースの外にあるインスタンス全体のボードで、サインイン済みユーザーが閲覧・投稿・投票でき、投稿者は自分の内容を削除でき、システム管理者は投稿の削除やステータス変更（監査記録付き）を行えます。フィードバック画像は、添付ファイルがワークスペースを必要とするため専用のテーブルを使います。
+一日の計画、チームビュー、プライベートメモはユーザーごとのデータで、共有されません。一日の計画はワークスペース単位でスコープされ、`/notes` のメモはユーザーごとに 1 つのグローバルなノートブックで、`rank` による順序付けとテキスト・書式エディター（`notes` ケイパビリティプリセット、アップロードや埋め込みは不可）を備えます。`/feedback` はすべてのワークスペースの外にあるインスタンス全体のボードで、サインイン済みユーザーが閲覧・投稿・投票でき、投稿者は自分の内容を削除でき、システム管理者は投稿の削除やステータス変更（監査記録付き）を行えます。フィードバック画像は、添付ファイルがワークスペースを必要とするため専用のテーブルを使います。
 
 ## API の種類
 

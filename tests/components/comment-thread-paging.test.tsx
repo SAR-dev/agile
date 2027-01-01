@@ -10,7 +10,6 @@ const listCommentsPageAction = vi.fn();
 const listRepliesPageAction = vi.fn();
 let fakeCreated: CommentData | null = null;
 
-vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ ws: "demo" }),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -58,7 +57,7 @@ const page1 = [threadRoot, node("root-2", "second root", "2026-01-02T00:00:00.00
 
 function threadUi(props: Partial<ComponentProps<typeof CommentThread>> = {}) {
   return (
-    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, common: en.common, errors: en.errors, todos: en.todos }}>
+    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, common: en.common, errors: en.errors }}>
       <CommentThread comments={page1} workspaceId="ws-1" ticketKey="ENG-1" viewerId="u1" nextCursor="cursor-1" {...props} />
     </NextIntlClientProvider>
   );

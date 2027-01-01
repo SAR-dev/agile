@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Check, EyeOff, Link2, ListTodo, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { CalendarClock, Check, EyeOff, Link2, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -22,7 +22,6 @@ import { useDayPlanSource } from "@/components/day-plan/use-day-plan-source";
 import { CommentBody } from "@/components/tickets/comment-body";
 import { DeleteConfirm } from "@/components/tickets/comment-primitives";
 import type { MentionMember } from "@/components/tickets/mention-popover";
-import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { flattenReplies, hasDoc } from "@/components/wiki/comment-tree";
 import { WikiCommentComposer } from "@/components/wiki/page-comment-composer";
 import { commentDocFromText } from "@/lib/comments/rich-text";
@@ -55,8 +54,6 @@ export function WikiPageCommentThread({ variant = "root", muted = false, onResol
   const t = useTranslations("wikiPage");
   const ti = useTranslations("tickets");
   const terr = useTranslations("errors");
-  const tt = useTranslations("todos");
-  const { addToTodo, adding } = useAddToTodo(workspaceId);
   const dayPlan = useDayPlanSource(workspaceId, "page_comment", comment.id);
   const tm = useTranslations("dayPlan");
   const root = variant === "root";
@@ -159,13 +156,6 @@ export function WikiPageCommentThread({ variant = "root", muted = false, onResol
   const menu: CommentMenuItem[] = [];
   if (own) menu.push({ id: "edit", label: ti("editComment"), icon: Pencil, onSelect: () => setEditOpen(true) });
   menu.push({ id: "link", label: ti("copyCommentLink"), icon: Link2, onSelect: () => void copyLink() });
-  menu.push({
-    id: "todo",
-    label: tt("addToTodo"),
-    icon: ListTodo,
-    disabled: adding,
-    onSelect: () => void addToTodo("page_comment", comment.id),
-  });
   menu.push({
     id: "day-plan",
     label: tm("addToDayPlan"),

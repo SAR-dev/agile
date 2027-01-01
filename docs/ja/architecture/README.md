@@ -1,6 +1,6 @@
 ---
 source: architecture/README.md
-source_hash: 1557026b6c0b7cba12ae227e3b2be949d8d107c8dff44de76c4097fe244cc9b6
+source_hash: 92cb62f3a3d1d8dac00c90f2f77b2e3babd7ba34df2bca05678cbe2258104db2
 ---
 
 # Agile アーキテクチャ — 図解ガイド
@@ -40,7 +40,7 @@ flowchart LR
 | [10 — 通知とバックグラウンドジョブ](10-notifications-and-jobs.md) | 通知バス、SSE ＋ ポーリング、設定、即時メールとダイジェスト、11 種類の pg-boss ハンドラー、サーバーレス向けスイープ | 通知のファンアウト、SSE フォールバックループ、ジョブディスパッチ図 |
 | [11 — AI とワークスペースチャット](11-ai-and-chat.md) | ユーザー用意の OpenAI 互換プロバイダー、暗号化キー、下書きプレビュー、チャットの対象範囲、コンテキスト組み立て、`@` 参照、アプリのヘルプ、ファイルアップロード、保持期間 | コンテキスト組み立てのフローチャート、チャットリクエストのシーケンス、保持ルール |
 | [12 — 連携、Webhook、自動化](12-integrations-and-automations.md) | 受信 Git／CI イベント、署名検証、冪等な処理、開発リンク、送信 HMAC Webhook、チャット通知、自動化、`/api/v1` | 受信イベントのパイプライン、送信配信／再試行シーケンス、自動化ルールのフロー |
-| [13 — 個人・フィードバック・システム管理](13-personal-feedback-admin.md) | プライベート To-do、一日の計画、チームビュー、プライベートメモ、インスタンス全体のフィードバックボード、`.ics` フィード、`/admin` 平面、お知らせ、監査 | プライバシー境界図、一日の計画／チームビューのモデル、管理平面のフロー |
+| [13 — 個人・フィードバック・システム管理](13-personal-feedback-admin.md) | 一日の計画、チームビュー、プライベートメモ、インスタンス全体のフィードバックボード、`.ics` フィード、`/admin` 平面、お知らせ、監査 | プライバシー境界図、一日の計画／チームビューのモデル、管理平面のフロー |
 | [14 — テスト、モック API、運用](14-testing-operations.md) | 実 Postgres に対する Vitest、Playwright、スクリーンショットジョブ、CI ゲート、マイグレーション、リリース、バックアップ／リストア、モック API | テストピラミッド、リリース／バックアップのタイムライン、モック対象マップ |
 
 ## 機能 → パート対応表
@@ -66,7 +66,7 @@ flowchart LR
 | AI による下書き・ページ要約、ワークスペースチャット、対象のコンテキスト、`@` 参照、チャットファイル、アプリのヘルプ、保持期間 | [11](11-ai-and-chat.md) |
 | REST API v1、API トークン、OpenAPI、モックフィクスチャ API | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
 | 受信 Git／CI Webhook、開発リンク、送信 Webhook、チャット通知、自動化、レシピ、定期チケット、Jira／Confluence インポーター | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
-| To-do、一日の計画、チームビュー、プライベートメモ | [13](13-personal-feedback-admin.md) |
+| 一日の計画、チームビュー、プライベートメモ | [13](13-personal-feedback-admin.md) |
 | フィードバックボード、メンバープロフィール、システム管理、お知らせ、インスタンス設定、ヘルス、監査、CLI | [13](13-personal-feedback-admin.md) |
 | Compose スタック、バックアップ、マイグレーション、テストと CI | [01](01-overview.md), [14](14-testing-operations.md) |
 

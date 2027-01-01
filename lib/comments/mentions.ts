@@ -19,7 +19,11 @@ export async function parseMentions(bodyText: string, workspaceId: string): Prom
       and(
         eq(memberships.workspaceId, workspaceId),
         isNull(users.deactivatedAt),
-        or(...tokens.map((token) => or(eq(users.email, token), eq(sql`lower(${users.name})`, token.toLowerCase())))),
+        or(
+          ...tokens.map((token) =>
+            or(eq(sql`lower(${users.email})`, token.toLowerCase()), eq(sql`lower(${users.name})`, token.toLowerCase())),
+          ),
+        ),
       ),
     );
 

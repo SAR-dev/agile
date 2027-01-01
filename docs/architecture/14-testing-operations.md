@@ -39,7 +39,7 @@ flowchart LR
     Docs["docs/mock-api.md endpoint list"] -. "asserted by tests/mock-api.test.ts<br/>and tests/mock-route.test.ts" .-> Route
 ```
 
-The mock is a **read-only fixture surface** with no separate server process; product screens use Postgres. Every documented endpoint is asserted by tests, including unknown-workspace/unknown-key 404 and empty cases. Intentionally excluded: all mutations, JQL parsing, meeting action items and detail views, personal to-dos, day plan, team view, saved AI chats, feedback board, personal `.ics` feed, and the known gaps listed in [`AGENTS.md`](../../AGENTS.md) (relations/activity, burndown series, wiki comments/reactions/backlinks, notification preferences, workspace AI settings fixture, account 2FA fields).
+The mock is a **read-only fixture surface** with no separate server process; product screens use Postgres. Every documented endpoint is asserted by tests, including unknown-workspace/unknown-key 404 and empty cases. Intentionally excluded: all mutations, JQL parsing, meeting action items and detail views, day plan, team view, saved AI chats, feedback board, personal `.ics` feed, and the known gaps listed in [`AGENTS.md`](../../AGENTS.md) (relations/activity, burndown series, wiki comments/reactions/backlinks, notification preferences, workspace AI settings fixture, account 2FA fields).
 
 ## Health, migrations and releases
 

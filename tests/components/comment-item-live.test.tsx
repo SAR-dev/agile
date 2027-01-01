@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   remove: vi.fn(),
   react: vi.fn(),
-  addToTodo: vi.fn(),
   applyNode: vi.fn(),
   markDeleted: vi.fn(),
   toastSuccess: vi.fn(),
@@ -25,7 +24,6 @@ vi.mock("@/app/actions/comments", () => ({
 vi.mock("@/app/actions/attachments", () => ({
   linkCommentAttachmentsAction: vi.fn(async () => ({ ok: true, data: { attachments: [] } })),
 }));
-vi.mock("@/components/todos/use-add-to-todo", () => ({ useAddToTodo: () => ({ addToTodo: mocks.addToTodo, adding: false }) }));
 vi.mock("@/components/day-plan/use-day-plan-source", () => ({
   useDayPlanSource: () => ({ busy: false, addToDayPlan: vi.fn(), addToDayPlanHidden: vi.fn() }),
 }));
@@ -67,7 +65,6 @@ beforeEach(() => {
   mocks.update.mockResolvedValue({ ok: true, data: comment({ body: "Edited body" }) });
   mocks.remove.mockResolvedValue({ ok: true, data: {} });
   mocks.react.mockResolvedValue({ ok: true, data: comment() });
-  mocks.addToTodo.mockResolvedValue(undefined);
 });
 afterEach(() => cleanup());
 
@@ -133,12 +130,5 @@ describe("CommentItem live mode", () => {
     openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: en.tickets.copyCommentLink }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("?comment=c1#comment-c1")));
-  });
-
-  it("adds the comment to the to-do list in live mode", async () => {
-    ui();
-    openMenu();
-    fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(en.todos.addToTodo) }));
-    expect(mocks.addToTodo).toHaveBeenCalledWith("comment", "c1");
   });
 });

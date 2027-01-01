@@ -63,6 +63,7 @@ describe("condition evaluation", () => {
     releaseId: null,
     componentId: null,
     dueDate: "2026-12-20",
+    title: "Need help",
     labels: ["urgent"],
     labelIds: ["l1"],
     custom: { severity: "High" },
@@ -74,6 +75,9 @@ describe("condition evaluation", () => {
     expect(matchesConditions(ticket, [{ field: "label", op: "contains", value: "urgent" }])).toBe(true);
     expect(matchesConditions(ticket, [{ field: "label", op: "eq", value: "l1" }])).toBe(true);
     expect(matchesConditions(ticket, [{ field: "custom:severity", op: "eq", value: "High" }])).toBe(true);
+    // Text matching is case-insensitive.
+    expect(matchesConditions(ticket, [{ field: "title", op: "contains", value: "HELP" }])).toBe(true);
+    expect(matchesConditions(ticket, [{ field: "custom:severity", op: "eq", value: "hIgH" }])).toBe(true);
     expect(matchesConditions(ticket, [{ field: "type", op: "eq", value: "task" }])).toBe(false);
     expect(matchesConditions(ticket, [])).toBe(true);
   });

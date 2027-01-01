@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   pin: vi.fn(),
   resolve: vi.fn(),
   react: vi.fn(),
-  addToTodo: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   refresh: vi.fn(),
@@ -33,7 +32,6 @@ vi.mock("@/app/actions/wiki-comments", () => ({
   resolvePageCommentAction: (input: unknown) => mocks.resolve(input),
   togglePageCommentReactionAction: (input: unknown) => mocks.react(input),
 }));
-vi.mock("@/components/todos/use-add-to-todo", () => ({ useAddToTodo: () => ({ addToTodo: mocks.addToTodo, adding: false }) }));
 vi.mock("@/components/day-plan/use-day-plan-source", () => ({
   useDayPlanSource: () => ({ busy: false, addToDayPlan: vi.fn(), addToDayPlanHidden: vi.fn() }),
 }));
@@ -97,7 +95,6 @@ beforeEach(() => {
   for (const fn of [mocks.add, mocks.update, mocks.remove, mocks.pin, mocks.resolve, mocks.react]) {
     fn.mockResolvedValue({ ok: true, data: {} });
   }
-  mocks.addToTodo.mockResolvedValue(undefined);
 });
 afterEach(() => cleanup());
 
@@ -158,13 +155,6 @@ describe("WikiPageCommentThread", () => {
     openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: en.tickets.copyCommentLink }));
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(en.errors.unexpected));
-  });
-
-  it("adds the comment to the to-do list", async () => {
-    ui();
-    openMenu();
-    fireEvent.click(await screen.findByRole("menuitem", { name: en.todos.addToTodo }));
-    expect(mocks.addToTodo).toHaveBeenCalledWith("page_comment", "pc1");
   });
 
   it("reacts with a picked emoji", async () => {

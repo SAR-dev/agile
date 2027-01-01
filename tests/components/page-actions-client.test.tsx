@@ -21,7 +21,6 @@ const m = vi.hoisted(() => ({
   restorePage: vi.fn(),
   toggleWatch: vi.fn(),
   renamePage: vi.fn(),
-  addTodo: vi.fn(),
   addToDayPlan: vi.fn(),
   startWorking: vi.fn(),
   endWorking: vi.fn(),
@@ -67,7 +66,6 @@ vi.mock("@/components/ui/select", async () => {
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: m.refresh, push: m.push }) }));
 vi.mock("sonner", () => ({ toast: { success: m.toastSuccess, error: m.toastError } }));
 vi.mock("@/app/actions/projects", () => ({ toggleStarAction: m.toggleStar }));
-vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: m.addTodo }));
 vi.mock("@/components/day-plan/use-day-plan-source", () => ({
   useDayPlanSource: () => ({
     busy: false,
@@ -168,7 +166,6 @@ beforeEach(() => {
   m.restorePage.mockResolvedValue({ ok: true });
   m.toggleWatch.mockResolvedValue({ ok: true, data: { watching: true, count: 5 } });
   m.renamePage.mockResolvedValue({ ok: true });
-  m.addTodo.mockResolvedValue({ ok: true, data: { todo: { id: "todo-1" }, created: true } });
   m.clipboardWrite.mockResolvedValue(undefined);
 });
 
@@ -289,11 +286,8 @@ describe("page actions menu for every viewer", () => {
     expect(m.toastError).toHaveBeenCalledWith(en.common.copyFailed);
   });
 
-  it("adds the page to to-dos and the day plan", async () => {
+  it("adds the page to the day plan", async () => {
     renderActions();
-    await selectItem(en.todos.addToTodo);
-    expect(m.addTodo).toHaveBeenCalledWith({ workspaceId: "ws-1", sourceType: "page", sourceId: "p-1" });
-
     const menu = await openMenu();
     await act(async () => {
       fireEvent.click(within(menu).getByRole("menuitem", { name: en.dayPlan.addToDayPlan }));
@@ -305,13 +299,6 @@ describe("page actions menu for every viewer", () => {
       fireEvent.click(within(secondMenu).getByRole("menuitem", { name: en.dayPlan.startWorking }));
     });
     expect(m.startWorking).toHaveBeenCalledWith();
-  });
-
-  it("surfaces an add-to-todo error", async () => {
-    m.addTodo.mockResolvedValueOnce(fail("No to-do access"));
-    renderActions();
-    await selectItem(en.todos.addToTodo);
-    expect(m.toastError).toHaveBeenCalledWith("No to-do access");
   });
 });
 
