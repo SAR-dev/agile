@@ -4,14 +4,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { and, eq, isNull } from "drizzle-orm";
 import { chromium } from "playwright";
+import { SETTINGS_TABS } from "../app/w/[ws]/p/[key]/settings/tabs";
 import { db } from "../db/index";
 import { workspaceAiSettings } from "../db/schema/ai";
+import { feedbackPosts } from "../db/schema/feedback";
 import { loginCodes, users } from "../db/schema/identity";
 import { notes } from "../db/schema/notes";
 import { invites } from "../db/schema/workspaces";
 import { seedBase } from "../db/seed";
 import { SEED_EMAILS } from "../db/seed-ids";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
+import { DAY_PLAN_VIEWS } from "../lib/day-plan/view";
+import { docSlugs } from "../lib/docs/site";
+import { DEFAULT_HOME_VIEW, DEFAULT_REPORT_VIEW, HOME_VIEWS, REPORT_VIEWS } from "../lib/nav/views";
 import { now } from "../lib/time";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,12 +34,16 @@ const email = SEED_EMAILS.owner;
 const adminEmail = SEED_EMAILS.admin;
 const loginCode = "424242";
 const inviteToken = "screenshot-invite-token";
+export const FEEDBACK_POST_ID = "00000000-0000-4000-8000-0000000000f0";
 
-/** Every app route (see docs/user-guide.md), plus the component showcase. */
+/** URL-driven views of one page. Default views are captured by the bare route. */
+const otherReportViews = REPORT_VIEWS.map((view) => view.id).filter((id) => id !== DEFAULT_REPORT_VIEW);
+
+/** Every app page and URL-driven tab or view (see docs/user-guide.md), plus the component showcase. */
 export const ROUTES: readonly string[] = [
   "/",
   "/docs",
-  "/docs/docker",
+  ...docSlugs().map((slug) => `/docs/${slug}`),
   "/showcase",
   "/login",
   `/login/code?email=${encodeURIComponent(email)}`,
@@ -44,6 +53,7 @@ export const ROUTES: readonly string[] = [
   "/auth/magic/expired",
   "/account/profile",
   "/feedback",
+  `/feedback/${FEEDBACK_POST_ID}`,
   "/account/security",
   "/account/workspaces",
   "/account/notifications",
@@ -52,10 +62,12 @@ export const ROUTES: readonly string[] = [
   "/500",
   "/w",
   "/w/demo",
+  ...HOME_VIEWS.filter((view) => view !== DEFAULT_HOME_VIEW).map((view) => `/w/demo?view=${view}`),
   "/w/demo/projects",
   "/w/demo/search?q=DEMO-1",
   "/w/demo/notifications",
   "/w/demo/p/DEMO",
+  "/w/demo/p/DEMO?view=overview",
   "/w/demo/p/DEMO/board",
   "/w/demo/p/DEMO/backlog",
   "/w/demo/p/DEMO/tickets",
@@ -69,7 +81,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/p/DEMO/calendar",
   "/w/demo/meetings",
   "/w/demo/day-plan",
-  "/w/demo/day-plan?view=team",
+  ...DAY_PLAN_VIEWS.filter((view) => view !== "mine").map((view) => `/w/demo/day-plan?view=${view}`),
   "/w/demo/people/00000000-0000-4000-8000-000000000002",
   "/w/demo/meetings/calendar",
   "/w/demo/meetings/new",
@@ -78,8 +90,11 @@ export const ROUTES: readonly string[] = [
   "/w/demo/p/DEMO/baselines",
   "/w/demo/dashboard",
   "/w/demo/reports",
+  ...otherReportViews.map((view) => `/w/demo/reports?view=${view}`),
   "/w/demo/p/DEMO/reports",
+  ...otherReportViews.map((view) => `/w/demo/p/DEMO/reports?view=${view}`),
   "/w/demo/p/DEMO/settings",
+  ...SETTINGS_TABS.filter((tab) => tab !== "general").map((tab) => `/w/demo/p/DEMO/settings?tab=${tab}`),
   "/w/demo/tickets/DEMO-1",
   "/w/demo/wiki",
   "/w/demo/wiki/pages",
@@ -90,6 +105,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071",
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit",
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/history",
+  "/print/demo/DOCS/00000000-0000-4000-8000-000000000071",
   "/w/demo/wiki/DOCS/settings",
   "/w/demo/wiki/DOCS/settings/templates/00000000-0000-4000-8000-000000000090/edit",
   "/w/demo/settings",
@@ -161,6 +177,18 @@ async function prepareFixtures() {
     })
     .onConflictDoNothing();
 
+  // A feedback post so its detail page has something to show.
+  await db
+    .insert(feedbackPosts)
+    .values({
+      id: FEEDBACK_POST_ID,
+      authorId: owner.id,
+      kind: "feature",
+      title: "Keyboard shortcut to star a project",
+      body: "It would help to star the current project without opening the sidebar.",
+    })
+    .onConflictDoNothing();
+
   // A sample private note so the notes chapter shows the list and editor together.
   const [existingNote] = await db.select({ id: notes.id }).from(notes).where(eq(notes.userId, owner.id)).limit(1);
   if (!existingNote) {
@@ -222,10 +250,14 @@ async function waitForServer(timeoutMs = 120_000) {
   throw new Error(`Server did not become ready at ${baseUrl}`);
 }
 
-function filename(route: string, index: number) {
+export function filename(route: string, index: number) {
+  const [pathname = "", query] = route.split("?");
+  const params = new URLSearchParams(query);
+  // Tabs and views share a path, so their name goes into the file name.
   const slug =
-    route
-      .split("?")[0]
+    [pathname, params.get("tab"), params.get("view")]
+      .filter(Boolean)
+      .join("-")
       .replace(/^\//, "")
       .replace(/[^a-zA-Z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "root";
@@ -287,6 +319,10 @@ async function main() {
     const adminPage = await adminContext.newPage();
 
     const page = await context.newPage();
+    // The print view opens the print dialog as soon as it renders.
+    await page.addInitScript(() => {
+      window.print = () => undefined;
+    });
     // The marketing landing page only renders for signed-out visitors (signed-in
     // users are redirected to their workspaces), so capture "/" without a session.
     const landingContext = await browser.newContext({

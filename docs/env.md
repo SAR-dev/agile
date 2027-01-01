@@ -86,6 +86,8 @@ Read by scripts, the worker and test tooling rather than `lib/env.ts`.
 | `E2E_BASE_URL` | `playwright.config.ts` | App origin for Playwright; default `http://localhost:4000`. |
 | `E2E_LOAD`, `K9_P95_MS` | `e2e/load.spec.ts` | Enable the 50-user probe (`E2E_LOAD=1`) and set its p95 target (default `5000` ms). |
 | `SCREENSHOT_PORT` | `scripts/screenshots.ts` | Temporary screenshot server port; default `3100`. |
+| `SCREENSHOT_ONLY` | `scripts/screenshots.ts` | Comma-separated substrings; capture only matching routes (`ROOT` is `/`). |
+| `SCREENSHOT_BASE_URL` | `scripts/screenshots.ts` | Use an already-running server instead of starting one. |
 | `DOMAIN`, `POSTGRES_DB`, `POSTGRES_USER`, `APP_IMAGE` | `docker/docker-compose.yml` | Compose configuration; `APP_IMAGE` selects the app/worker image. |
 | `COMPOSE_PROJECT_NAME`, `ENV_FILE`, `BLUEGREEN_STATE`, `BLUEGREEN_CONF`, `BLUEGREEN_DRAIN` | `scripts/deploy-blue-green.sh` | Blue/green deploy paths and drain delay (default `3` seconds). See [Docker](docker.md). |
 | `BACKUP_DIR` | `scripts/backup.sh`, `scripts/backup-rustfs.sh` | Output directory for dumps and bucket mirrors. |

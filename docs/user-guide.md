@@ -20,6 +20,7 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 - [Personal planning](#personal-planning)
 - [Private notes](#private-notes)
 - [Feedback, language and installation](#feedback-language-and-installation)
+- [Screenshots](#screenshots)
 - [Common questions](#common-questions)
 
 <!-- TUTORIAL:START -->
@@ -105,7 +106,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Workspace member
 
-1. Open **Tickets** (/w/demo/p/DEMO/tickets) and press **Create** in the top bar and choose **Ticket** (or press **C**); enter a summary, type, and other fields, then save.
+1. Open **Tickets** (/w/demo/p/DEMO/tickets) and press **Create ticket** (or **C**); enter a summary, type, and other fields, then save.
 2. Filter by status, assignee, label, or free text; save a frequent filter as a saved view.
 3. Open **Triage** (/w/demo/p/DEMO/triage) for incoming requests and **Epics** (/w/demo/p/DEMO/epics) for the hierarchy.
 4. Use **Search** (/w/demo/search) with a key such as `DEMO-1`, keywords, or filters; results respect project and page permissions.
@@ -143,27 +144,20 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Workspace member
 
-1. **Day plan** (/w/demo/day-plan): add personal items (or plain text), set an optional planned time, reorder, start a timer, mark work done, and flag a blocker for the team; open the **Team** tab (/w/demo/day-plan?view=team) to see teammates' now/next/done list and timeline.
-3. **Notifications** (/w/demo/notifications): mark read, snooze, or archive mentions, assignments, and due reminders.
+1. **Day plan** (/w/demo/day-plan): add personal items, reorder, start a timer, and mark work done; open the **Team** tab (/w/demo/day-plan?view=team) to see teammates' focus.
+2. **Notifications** (/w/demo/notifications): mark read, snooze, or archive mentions, assignments, and due reminders.
 
 ![Personal Day plan with planned work items and notes](screenshots/08-day-plan.png)
 
 *Your Day plan collects assigned work so you can decide what to tackle first.*
-
-![Team view list showing teammates' now, next and done work](screenshots/21-team-view.png)
-
-*Team view opens on who is doing what now, next and done — without exposing hidden items or notes. Switch between List and Timeline with the toggle.*
 
 ### 8. Run meetings and action items
 
 **For:** Workspace member
 
 1. **Meetings** (/w/demo/meetings) lists upcoming and past meetings; the calendar view is at /w/demo/meetings/calendar.
-2. Create a meeting (/w/demo/meetings/new): type a title and press Enter. It is today, all day, with you attending. **Schedule**, **People**, **Where** and **Organize** hold the other options, including the agenda space.
-3. Open a meeting (/w/demo/meetings/<id>) to record outcomes or convert action items into tickets. Editing, copying, reordering, archiving and deleting are in the ⋯ menu of the header, section or row; **Edit meeting** opens /w/demo/meetings/<id>/edit.
-   To repeat a meeting, choose **Create next meeting** in the header's ⋯ menu: the details are filled in one week later, and the agenda headings (not the notes) are copied when the agenda stays in the same, unrestricted space. **Previous** and **Next** link the meetings of a series.
-   Tick an action item when it is done. **Create next meeting** carries the unfinished ones (without a ticket) over; they show as **Carried over** on the old meeting and are changed on the new one, which also shows the last meeting's outcomes.
-   A meeting tagged with a project lists **Suggested topics** under the agenda: **Blocked**, **Overdue** and **Recently done** (since the previous meeting of the series, else the last 14 days). Tick the ones you want and choose **Add to agenda**; they are published to the agenda page as ticket links. You need edit access to that page and no unpublished draft of it. For a restricted project you are asked to confirm, because the page may have more readers than the project.
+2. Create a meeting (/w/demo/meetings/new) with a date, kind, agenda page, and attendees.
+3. Open a meeting (/w/demo/meetings/<id>) to edit outcomes or convert action items into tickets, and use /w/demo/meetings/<id>/edit to change details.
 
 ![Meetings list with date, kind, and linked project](screenshots/09-meetings.png)
 
@@ -201,8 +195,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 1. **Settings → Members** (/w/demo/settings/members) and **Invites** (/w/demo/settings/invites): invite people, change roles, or remove members (removal revokes their grants and tokens).
 2. **Statuses** (/w/demo/settings/statuses) and **Types** (/w/demo/settings/types): define the workflow categories and ticket hierarchy rules.
-3. **Workflows** (/w/demo/settings/workflows): create a workflow, choose where each status “can move to” or switch on “Allow from any status”, and use “Add condition” on a transition. Then open a project's settings and pick its workflow, for all ticket types or one type. If tickets are in a status the workflow lacks, you choose where they go.
-4. **Settings** (/w/demo/settings): workspace name, icon, and general options.
+3. **Settings** (/w/demo/settings): workspace name, icon, and general options.
 
 ![Workspace members page with roles and invite controls](screenshots/12-workspace-members.png)
 
@@ -214,26 +207,11 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 1. **API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.
 2. **Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.
-   - **Inbound endpoints** (**Settings → Git → Advanced**) connect a git host by hand. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.
-   - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. Board cards show the most urgent PR/MR status: failed checks first, then requested changes, open, draft and merged. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.
-   - **Two-way sync** (same page, owners only): connect GitHub (server-wide GitHub App installation) or GitLab (project/group token), then map each repository to a project. For GitHub, the server operator must first grant your installation ID to the workspace (`GITHUB_APP_INSTALLATIONS`). Tickets in that project gain a **Create branch in Git** button (the copy-branch command stays as fallback), each newly linked PR/MR gets one comment with just the ticket key and link, and **Backfill PRs** imports open and recently closed PRs without firing automations.
-   - **Deployments** appear in the same panel. From GitHub enable **Deployment statuses**, from GitLab **Deployment events**. Other CI tools post to a `generic` endpoint (below). A ticket is matched by the deployed commit (a pushed commit, a PR/MR head or its merge commit), by the deployed branch, or by keys you send. A release that contains many commits only links the tickets matched this way. Report each deployment from one source, or it appears twice.
-
-   ```bash
-   # AGILE_URL: your server. AGILE_SECRET: the generic endpoint's secret.
-   body=$(printf '{"type":"deployment","environment":"production","status":"success","sha":"%s","ref":"%s","url":"%s","ticketKeys":["PROJ-42"]}' \
-     "$COMMIT_SHA" "$BRANCH" "$RUN_URL")
-   signature=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$AGILE_SECRET" | sed 's/^.* //')
-   curl -fsS "$AGILE_URL/api/integrations/generic" \
-     -H 'content-type: application/json' \
-     -H "x-agile-signature: sha256=$signature" \
-     -H "x-agile-delivery-id: $RUN_ID-success" \
-     --data-binary "$body"
-   ```
-
-   `environment`, `status` (`pending`, `running`, `success`, `failed` or `canceled`) and the full commit `sha` are required; `ref`, `url`, `ticketKeys` and `time` (ISO 8601, so a late update is ignored) are optional. Use a different delivery ID for each status: a repeated ID is treated as a retry and skipped.
+   - **Inbound endpoints** (same page) connect a git host. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.
+   - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.
 3. **Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history. Project leads can also use this page for rules on the projects they lead.
-4. **Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.
+4. **Git** (/w/demo/settings/git) connects repositories for two-way sync, and **Workflows** (/w/demo/settings/workflows) defines which status transitions are allowed.
+5. **Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.
 
 ![API token management page showing prefixes and scopes](screenshots/13-api-tokens.png)
 
@@ -336,6 +314,13 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/no-access` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
 | `/maintenance` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
 | `/500` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs/architecture` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs/cloudflare` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs/features` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs/glossary` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs/notifications` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs/runbook` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs/user-guide` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
 | `/login` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#1-sign-in-with-an-email-code) |
 | `/login/code?email=owner%40example.test` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#1-sign-in-with-an-email-code) |
 | `/login/2fa` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#1-sign-in-with-an-email-code) |
@@ -351,6 +336,28 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/w/demo/reports` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
 | `/w/demo/p/DEMO/reports` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
 | `/w/demo/people/00000000-0000-4000-8000-000000000002` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo?view=watching` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo?view=mentions` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo?view=sprints` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo?view=recent` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo?view=starred` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo?view=activity` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo?view=saved` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO?view=overview` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/reports?view=cycle` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/reports?view=time-in-status` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/reports?view=created-resolved` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/reports?view=throughput` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/reports?view=workload` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/reports?view=sprint-commitment` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/reports?view=estimate-accuracy` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/reports?view=cycle` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/reports?view=time-in-status` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/reports?view=created-resolved` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/reports?view=throughput` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/reports?view=workload` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/reports?view=sprint-commitment` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/reports?view=estimate-accuracy` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
 | `/w/demo/p/DEMO/tickets` | Workspace member | [4. Create and find tickets](#4-create-and-find-tickets) |
 | `/w/demo/p/DEMO/triage` | Workspace member | [4. Create and find tickets](#4-create-and-find-tickets) |
 | `/w/demo/p/DEMO/epics` | Workspace member | [4. Create and find tickets](#4-create-and-find-tickets) |
@@ -366,7 +373,10 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/w/demo/p/DEMO/calendar` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
 | `/w/demo/p/DEMO/baselines` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
 | `/w/demo/day-plan` | Workspace member | [7. Organize your day and notifications](#7-organize-your-day-and-notifications) |
+| `/w/demo/day-plan?view=team` | Workspace member | [7. Organize your day and notifications](#7-organize-your-day-and-notifications) |
 | `/w/demo/notifications` | Workspace member | [7. Organize your day and notifications](#7-organize-your-day-and-notifications) |
+| `/w/demo/day-plan?view=team` | Workspace member | [7. Organize your day and notifications](#7-organize-your-day-and-notifications) |
+| `/w/demo/day-plan?view=reports` | Workspace member | [7. Organize your day and notifications](#7-organize-your-day-and-notifications) |
 | `/w/demo/meetings` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
 | `/w/demo/meetings/calendar` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
 | `/w/demo/meetings/new` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
@@ -383,11 +393,13 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/history` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
 | `/w/demo/wiki/DOCS/settings` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
 | `/w/demo/wiki/DOCS/settings/templates/00000000-0000-4000-8000-000000000090/edit` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/print/demo/DOCS/00000000-0000-4000-8000-000000000071` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
 | `/account/profile` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
 | `/account/security` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
 | `/account/notifications` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
 | `/account/workspaces` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
 | `/feedback` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
+| `/feedback/00000000-0000-4000-8000-0000000000f0` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
 | `/w/demo/settings` | Workspace owner | [11. Workspace settings (owners)](#11-workspace-settings-owners) |
 | `/w/demo/settings/members` | Workspace owner | [11. Workspace settings (owners)](#11-workspace-settings-owners) |
 | `/w/demo/settings/invites` | Workspace owner | [11. Workspace settings (owners)](#11-workspace-settings-owners) |
@@ -396,9 +408,19 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/w/demo/settings/tokens` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
 | `/w/demo/settings/webhooks` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
 | `/w/demo/settings/automations` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
+| `/w/demo/settings/git` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
+| `/w/demo/settings/workflows` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
 | `/w/demo/settings/storage` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
 | `/w/demo/settings/ai` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
 | `/w/demo/p/DEMO/settings` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/w/demo/p/DEMO/settings?tab=members` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/w/demo/p/DEMO/settings?tab=workflow` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/w/demo/p/DEMO/settings?tab=fields` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/w/demo/p/DEMO/settings?tab=labels` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/w/demo/p/DEMO/settings?tab=releases` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/w/demo/p/DEMO/settings?tab=templates` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/w/demo/p/DEMO/settings?tab=docs` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/w/demo/p/DEMO/settings?tab=danger` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
 | `/admin` | System admin | [14. System admin overview and health](#14-system-admin-overview-and-health) |
 | `/admin/health` | System admin | [14. System admin overview and health](#14-system-admin-overview-and-health) |
 | `/admin/users` | System admin | [15. Users and workspaces (system admin)](#15-users-and-workspaces-system-admin) |
@@ -523,6 +545,24 @@ Changes are saved only when you press **Save** (or `⌘/Ctrl+S`, `⌘/Ctrl+Enter
 - **Language:** choose English or 日本語 from the language switcher or Account → Profile. User-authored content is never translated automatically.
 - **Theme:** choose Light, Dark or System in Account → Profile.
 - **Install the app:** use your browser's install option to add Agile to your desktop or phone. Workspace data is online-only; only a static offline page is cached.
+
+## Screenshots
+
+For people who run Agile from the source code. The screenshot command captures every page, including each Project settings tab and each Home, Reports and Day plan view.
+
+1. Start the development services (`bash scripts/stack.sh dev up`) and apply migrations (`pnpm migrate`). Use a development database only: the command adds sample data to it.
+2. Install the browser once: `pnpm exec playwright install chromium`.
+3. Stop any running `pnpm dev`, then run `pnpm screenshots`. It starts its own server on port 3100.
+
+Images are written to `screenshots/desktop/` (1280×900, full page), replacing the previous run. Files are numbered and named after the page and its tab or view, for example `…-w-demo-p-DEMO-settings-members.png`. `report.json` in the same folder lists each route, file and HTTP status, plus any failures; the command exits with an error if a page fails.
+
+| Option | Effect |
+| --- | --- |
+| `SCREENSHOT_ONLY=settings,reports pnpm screenshots` | Capture only routes containing one of these words (`ROOT` means `/`) |
+| `SCREENSHOT_BASE_URL=http://localhost:4000 pnpm screenshots` | Use a server that is already running |
+| `SCREENSHOT_PORT=3200 pnpm screenshots` | Change the temporary server's port |
+
+To refresh the images in this guide, run a full capture, then `node scripts/update-user-guide-tutorial.mjs --from-screenshots`.
 
 ## Common questions
 

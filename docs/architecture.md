@@ -197,7 +197,7 @@ Todos, day plan, team view and private notes are per-user and never shared. Todo
 
 - **Vitest** (`pnpm test`) runs against a real dedicated `app_test` Postgres database and RustFS bucket — no database mocks. `tests/global-setup.ts` applies pending migrations; `tests/factories/*` provides `createUser`, `createWorkspace`, `createProject`, `createTicket`, `createSprint`, and `resetTestDb`. Authorization tests assert unauthenticated rejection, cross-workspace 404, member/owner behavior and invalid input. Coverage uses V8 with path-specific ratchets and JSON reporters that feed the README test-stats table.
 - **Playwright** (`pnpm e2e`) runs locally against a production build, seeded `app_e2e` database, Mailpit and the worker. CI runs a dependency audit, Biome, typecheck, migration, schema and code health checks, Vitest, a Docker image smoke test, the screenshot job and a Compose boot with a backup and restore round trip; the Playwright suite is local-only.
-- **Screenshots** (`pnpm screenshots`) captures every route in `scripts/screenshots.ts` at 1280×900; `scripts/update-user-guide-tutorial.mjs --from-screenshots` refreshes the illustrated tutorial in both languages.
+- **Screenshots** (`pnpm screenshots`) captures every page, and every `?tab=` / `?view=` variant, listed in `scripts/screenshots.ts` at 1280×900 (see [Screenshots](user-guide.md#screenshots)); `scripts/update-user-guide-tutorial.mjs --from-screenshots` refreshes the illustrated tutorial in both languages.
 
 ## Operations
 

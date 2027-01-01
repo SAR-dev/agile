@@ -34,6 +34,7 @@ import { ProjectSettingsTabs } from "./project-settings-tabs";
 import { ProjectSpacesClient } from "./project-spaces-client";
 import { ProjectWorkflowSection } from "./project-workflow-section";
 import { ReleasesClient } from "./releases-client";
+import { SETTINGS_TABS, type SettingsTab } from "./tabs";
 import { TicketTemplatesClient } from "./ticket-templates-client";
 import { WorkflowSettingsClient } from "./workflow-settings-client";
 
@@ -41,9 +42,6 @@ type Props = {
   params: Promise<{ ws: string; key: string }>;
   searchParams: Promise<{ tab?: string | string[] }>;
 };
-
-const TABS = ["general", "members", "workflow", "fields", "labels", "releases", "templates", "docs", "danger"] as const;
-type SettingsTab = (typeof TABS)[number];
 
 export const instant = false;
 
@@ -78,7 +76,7 @@ export default async function ProjectSettingsPage({ params, searchParams }: Prop
   }
 
   const requested = typeof tabParam === "string" ? tabParam : undefined;
-  const active: SettingsTab = TABS.includes(requested as SettingsTab) ? (requested as SettingsTab) : "general";
+  const active: SettingsTab = SETTINGS_TABS.includes(requested as SettingsTab) ? (requested as SettingsTab) : "general";
   const tabs = [
     { id: "general", label: nav("general") },
     { id: "members", label: t("tabMembers") },

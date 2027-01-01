@@ -12,10 +12,11 @@ import { cn } from "@/lib/utils";
 
 const ROW =
   "relative flex h-[30px] w-full shrink-0 flex-row items-center justify-start gap-2 rounded-md px-2.5 text-sm font-normal text-foreground transition-colors hover:bg-accent [&_svg]:size-4";
-const ROW_ACTIVE = "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground";
+/** Active row in both layouts: the page's base background, lifted off the rail by a border; teal icon and label. */
+const ACTIVE =
+  "bg-background font-semibold text-primary-strong shadow-sm ring-1 ring-inset ring-border-strong hover:bg-background hover:text-primary-strong";
 const ROW_COLLAPSED =
   "relative flex h-9 w-9 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-rail-foreground transition-colors hover:bg-card/70 hover:text-foreground [&_svg]:size-4";
-const ROW_COLLAPSED_ACTIVE = "bg-primary text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground";
 const labelClass = (collapsed: boolean) => cn("max-w-full truncate leading-none", collapsed ? "sr-only" : "px-0");
 
 export type RailProject = ProjectIconData & { name: string; href: string; active?: boolean };
@@ -61,7 +62,7 @@ export function Rail({
               href={item.href}
               aria-label={collapsed ? item.label : undefined}
               aria-current={item.active ? "page" : undefined}
-              className={cn(collapsed ? ROW_COLLAPSED : ROW, item.active && (collapsed ? ROW_COLLAPSED_ACTIVE : ROW_ACTIVE))}
+              className={cn(collapsed ? ROW_COLLAPSED : ROW, item.active && ACTIVE)}
             >
               <NavProgress />
               <item.icon aria-hidden="true" strokeWidth={1.5} />
@@ -84,7 +85,7 @@ export function Rail({
                   href={project.href}
                   aria-label={collapsed ? project.name : undefined}
                   aria-current={project.active ? "page" : undefined}
-                  className={cn(collapsed ? ROW_COLLAPSED : ROW, project.active && (collapsed ? ROW_COLLAPSED_ACTIVE : ROW_ACTIVE))}
+                  className={cn(collapsed ? ROW_COLLAPSED : ROW, project.active && ACTIVE)}
                 >
                   <NavProgress />
                   <ProjectIcon

@@ -47,7 +47,7 @@ describe("rail", () => {
   it("highlights the active Settings tile", () => {
     show("settings");
     expect(screen.getByRole("link", { name: "settings" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("link", { name: "settings" }).className).toContain("bg-primary");
+    expect(screen.getByRole("link", { name: "settings" }).className).toContain("bg-background");
   });
 
   it("offers AI chat as a tile only when enabled for the workspace", () => {

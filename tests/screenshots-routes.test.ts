@@ -2,7 +2,8 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { SEED_IDS } from "@/db/seed-ids";
-import { ROUTES } from "../scripts/screenshots";
+import { docSlugs } from "@/lib/docs/site";
+import { FEEDBACK_POST_ID, filename, ROUTES } from "../scripts/screenshots";
 
 /**
  * Keeps the screenshot job honest: every page route must be captured, or be
@@ -24,11 +25,7 @@ const SEGMENTS: Record<string, string> = {
 };
 
 /** Pages the screenshot job cannot visit and why. Keep this list short. */
-const EXCLUDED = new Map<string, string>([
-  ["/feedback/00000000-0000-4000-8000-000000000050", "the seed has no feedback post"],
-  ["/print/demo/DOCS/00000000-0000-4000-8000-000000000071", "opens the print dialog; the same page is captured at its view route"],
-  ["/w/demo/p/DEMO/chat", "redirects to the workspace chat at /w/demo/chat"],
-]);
+const EXCLUDED = new Map<string, string>([["/w/demo/p/DEMO/chat", "redirects to the workspace chat at /w/demo/chat"]]);
 
 function pageFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -46,7 +43,7 @@ function toRoute(file: string): string {
     if (!part.startsWith("[") || !part.endsWith("]")) return part;
     const name = part.slice(1, -1);
     if (name === "token") return parts[0] === "auth" ? "magic-demo-token" : "screenshot-invite-token";
-    const value = SEGMENTS[name];
+    const value = name === "id" && parts[0] === "feedback" ? FEEDBACK_POST_ID : SEGMENTS[name];
     if (!value) throw new Error(`No seeded value for dynamic segment [${name}] in ${file}`);
     return value;
   });
@@ -54,12 +51,21 @@ function toRoute(file: string): string {
 }
 
 describe("screenshot coverage", () => {
-  const routes = pageFiles(path.resolve("app")).map(toRoute).sort();
+  const routes = pageFiles(path.resolve("app"))
+    .map(toRoute)
+    // `/docs/[slug]` is one page file with a route per published document.
+    .flatMap((route) => (route === "/docs/docker" ? docSlugs().map((slug) => `/docs/${slug}`) : [route]))
+    .sort();
   const captured = ROUTES.map((route) => route.split("?")[0] ?? route);
 
   it("captures every page route (or documents why not)", () => {
     const missing = routes.filter((route) => !captured.includes(route) && !EXCLUDED.has(route));
     expect(missing).toEqual([]);
+  });
+
+  it("gives every tab and view its own file name", () => {
+    const names = ROUTES.map((route) => filename(route, 0));
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it("has no stale exclusions", () => {

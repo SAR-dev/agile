@@ -112,12 +112,12 @@ pnpm e2e                 # Playwright
 - Dependency audit, Biome, type check, migration, schema and code health checks
 - Vitest with enforced coverage thresholds
 - Docker image smoke test
-- Screenshot capture of the main routes
+- Screenshot capture of every page, tab and view
 - Compose stack boot with a backup and restore round trip
 
 Publishing a GitHub release builds and pushes `ghcr.io/<owner>/<repo>:<tag>`, plus `:latest` for stable releases.
 
-To regenerate screenshots locally, run `pnpm exec playwright install chromium` once, then `pnpm screenshots`. Output goes to the gitignored `screenshots/` directory.
+To regenerate screenshots locally, run `pnpm exec playwright install chromium` once, then `pnpm screenshots`. It captures every page, tab and view into the gitignored `screenshots/` directory; see [Screenshots](docs/user-guide.md#screenshots) for options.
 
 ## Documentation
 

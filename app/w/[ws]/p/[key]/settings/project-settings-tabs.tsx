@@ -62,7 +62,12 @@ export function ProjectSettingsTabs({
 
   return (
     <div className="flex flex-col gap-4">
-      <nav aria-label={t("tabsLabel")} className="flex h-8 items-end gap-4 overflow-x-auto border-b border-border">
+      {/* The rule is an inset shadow, not a border: a tab pulled over a border with a negative margin
+          overflows this scroll container by 1px and draws a vertical scrollbar at its right edge. */}
+      <nav
+        aria-label={t("tabsLabel")}
+        className="flex h-8 shrink-0 gap-4 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--border)]"
+      >
         {tabs.map((tab) => (
           <Link
             key={tab.id}
@@ -75,7 +80,7 @@ export function ProjectSettingsTabs({
               setPending({ proceed: () => router.push(href) });
             }}
             className={cn(
-              "-mb-px flex h-8 shrink-0 items-center border-b-2 border-transparent px-0.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30",
+              "flex h-8 shrink-0 items-center border-b-2 border-transparent px-0.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/30",
               tab.id === active && "border-primary text-foreground",
             )}
           >

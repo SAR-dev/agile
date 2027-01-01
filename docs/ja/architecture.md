@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: c485c4dda64246dcaed8fd8702f99078d43bfb0777eab5925e2b2db9fe12018f
+source_hash: 10b696c74c85e3c61b89e93eb3a8fe3d8d0ce72f6b16c479911ce02ba6cc4180
 ---
 
 # アーキテクチャ
@@ -205,7 +205,7 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 
 - **Vitest**（`pnpm test`）は専用の実 Postgres データベース `app_test` と RustFS バケットに対して実行します。データベースのモックは使いません。`tests/global-setup.ts` が未適用のマイグレーションを適用し、`tests/factories/*` が `createUser`、`createWorkspace`、`createProject`、`createTicket`、`createSprint`、`resetTestDb` を提供します。認可テストでは未認証の拒否、別ワークスペースへの 404、メンバー／オーナーの挙動、不正な入力を検証します。カバレッジは V8 で、パスごとのラチェットと README のテスト統計表に連動する JSON レポーターを使います。
 - **Playwright**（`pnpm e2e`）はローカルで本番ビルド、シード済みの `app_e2e` データベース、Mailpit、ワーカーに対して実行します。CI では依存関係の監査、Biome、typecheck、マイグレーション・スキーマ・コード健全性のチェック、Vitest、Docker イメージのスモークテスト、スクリーンショットジョブ、バックアップと復元の往復確認を含む Compose の起動テストを実行します。Playwright スイートはローカルのみです。
-- **スクリーンショット**（`pnpm screenshots`）は `scripts/screenshots.ts` の全ルートを 1280×900 で撮影します。`scripts/update-user-guide-tutorial.mjs --from-screenshots` が両言語の図解チュートリアルを更新します。
+- **スクリーンショット**（`pnpm screenshots`）は `scripts/screenshots.ts` にある全ページと全 `?tab=` / `?view=` 表示を 1280×900 で撮影します（[スクリーンショット](user-guide.md#スクリーンショット)を参照）。`scripts/update-user-guide-tutorial.mjs --from-screenshots` が両言語の図解チュートリアルを更新します。
 
 ## 運用
 
