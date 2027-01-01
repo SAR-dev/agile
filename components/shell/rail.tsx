@@ -134,10 +134,10 @@ export function Rail({
         <ul aria-label={t("projects")} className="flex w-full flex-col gap-0.5">
           {listed.map((project) => (
             <li key={project.projectId} className="flex w-full shrink-0 justify-center">
-              <Tooltip label={project.name} side="right" enabled={showTips}>
+              <Tooltip label={project.projectKey} side="right" enabled={showTips}>
                 <Link
                   href={project.href}
-                  title={nativeTitle(project.name)}
+                  title={nativeTitle(project.projectKey)}
                   aria-current={project.active ? "true" : undefined}
                   className={cn(
                     "flex size-[34px] items-center justify-center gap-2 rounded-md text-sm transition-colors hover:bg-accent rail-wide:h-[30px] rail-wide:w-full rail-wide:justify-start rail-wide:px-2.5",
@@ -151,7 +151,7 @@ export function Rail({
                     iconKey={project.iconKey}
                     className="size-4 shrink-0 rounded-full"
                   />
-                  <span className="min-w-0 truncate sr-only rail-wide:not-sr-only rail-wide:truncate">{project.name}</span>
+                  <span className="min-w-0 truncate sr-only rail-wide:not-sr-only rail-wide:truncate">{project.projectKey}</span>
                 </Link>
               </Tooltip>
             </li>

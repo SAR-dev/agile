@@ -60,7 +60,7 @@ describe("rail project list", () => {
       projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", starred: true, active: false }],
     });
     expect(screen.getByRole("navigation").getAttribute("data-rail")).toBe("compact");
-    expect(screen.getByRole("link", { name: "Alpha" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "AL" })).toBeTruthy();
   });
 
   it("lists only starred projects and the one in the URL", () => {
@@ -93,7 +93,7 @@ describe("rail project list", () => {
     expect(all.getAttribute("aria-current")).toBeNull();
     expect(all.className.split(" ")).toContain("max-md:bg-card");
     expect(all.className.split(" ")).not.toContain("bg-card");
-    expect(screen.getByRole("link", { name: "Alpha" }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("link", { name: "AL" }).getAttribute("aria-current")).toBe("true");
   });
 
   it("keeps Projects marked when the current project is not listed", () => {
