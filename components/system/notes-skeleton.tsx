@@ -12,6 +12,10 @@ export function NotesSkeleton({ label }: { label?: string }) {
       <div className="w-[280px] shrink-0 border-r border-border">
         <div className="flex items-center gap-2 border-b border-border px-3 py-2">
           <Skeleton className="h-4 w-24" />
+          <Skeleton className="ml-auto size-7 rounded-md" />
+        </div>
+        <div className="border-b border-border p-2">
+          <Skeleton className="h-8 w-full rounded-lg" />
         </div>
         <div className="flex flex-col gap-3 p-3">
           <Skeleton className="h-14 w-full" />

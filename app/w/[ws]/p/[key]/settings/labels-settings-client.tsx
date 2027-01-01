@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DEFAULT_LABEL_COLOR, type LabelColor, resolveLabelColor } from "@/lib/projects/constants";
+import { useUnsavedGuard } from "./use-unsaved-guard";
 
 type ProjectLabelView = { id: string; name: string; color?: string };
 
@@ -64,6 +65,7 @@ export function ProjectLabelsClient({ workspaceId, projectKey, labels: initialLa
   // state per keystroke, so failures restore from this snapshot.
   const savedLabelNamesRef = useRef(new Map(labels.map((label) => [label.id, label.name])));
   const [deletingLabel, setDeletingLabel] = useState<{ id: string; name: string } | null>(null);
+  useUnsavedGuard(labels.some((label) => label.name !== savedLabelNamesRef.current.get(label.id)));
 
   const renameLabel = async (id: string, value: string, color?: LabelColor) => {
     if (pending) return;

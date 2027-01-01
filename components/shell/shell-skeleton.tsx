@@ -56,7 +56,8 @@ export function ShellSkeleton() {
   // Null outside the app router (component tests): draw the usual rail and sidebar.
   const pathname = usePathname() ?? "/w/-";
   const frame = frameFor(pathname);
-  const isChat = pathname.includes("/chat");
+  // Anchored: a workspace or wiki space called "chat…" is not the chat route.
+  const isChat = /^\/w\/[^/]+\/(p\/[^/]+\/)?chat(\/|$)/.test(pathname);
   const isNotes = pathname.startsWith("/notes");
   const sidebarWidth = useSavedSidebar();
   const [railCollapsed] = useRailCollapsed();

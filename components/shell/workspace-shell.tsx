@@ -395,21 +395,25 @@ export function WorkspaceShell({
     ) : undefined;
   // The board belongs to no workspace, so its sidebar leads back to the app. `/` picks the right place per user.
   const feedbackHeader = () => (
-    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5">
+    <div className="flex w-full shrink-0 items-center gap-2 side-narrow:justify-center">
       <Link
         href="/"
         title={t("backToApp")}
-        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+        aria-label={t("backToApp")}
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
       >
-        <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-        <span className="truncate">{t("backToApp")}</span>
+        <ArrowLeft aria-hidden="true" className="size-4" />
       </Link>
-      <div className="px-2 text-base font-semibold">{t("feedback")}</div>
+      <div className="hidden truncate text-base font-semibold side-wide:block">{t("feedback")}</div>
     </div>
   );
   const projectHeader =
     sidebar?.titleKey && projectKey ? (
-      <ProjectCard name={projectNames[projectKey] ?? projectKey} current={currentProject} sprint={projectNav?.sprint} />
+      <ProjectCard
+        name={projectNames[projectKey] ?? projectKey}
+        current={currentProject}
+        sprint={projectNav ? (projectNav.sprint ?? null) : undefined}
+      />
     ) : undefined;
   const header = feedback ? feedbackHeader : adminHeader;
   const accountFooter = section === "account" && signedIn ? <AccountLogoutButton /> : undefined;

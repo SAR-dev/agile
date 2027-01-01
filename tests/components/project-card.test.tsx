@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectCard } from "@/components/shell/project-card";
 import en from "@/messages/en.json";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/w/acme/p/ENG/board", useRouter: () => ({ push: vi.fn() }) }));
 
-afterEach(() => cleanup());
+// Pin "today" so the dot assertions do not depend on the day the suite runs.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const current = { projectId: "p1", projectKey: "ENG", name: "Engineering", iconKey: null };
 const sprint = { name: "Sprint 7", startDate: "2026-12-28", endDate: "2027-01-10" };
@@ -43,6 +51,12 @@ describe("ProjectCard", () => {
   it("hides sprint progress when there is no active sprint", () => {
     const { container } = show({ sprint: null });
     expect(container.querySelectorAll("div[aria-hidden='true'] > span")).toHaveLength(0);
+    expect(screen.getByText(en.nav.project)).toBeTruthy();
+  });
+
+  it("holds the place while the project navigation loads", () => {
+    show({ sprint: undefined });
+    expect(screen.queryByText(en.nav.project)).toBeNull();
   });
 
   it("caps the dot row for sprints longer than 14 days", () => {

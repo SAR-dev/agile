@@ -28,7 +28,7 @@ export function PageHeader({ title, icon, meta, actions, singleRow = false, wide
     <div data-slot="page-header" className={cn("flex h-14 items-center border-b border-border", className)}>
       {singleRow ? (
         <div className={cn(inner, "flex-wrap md:flex-nowrap")}>
-          <div className="order-1 flex min-w-40 flex-1 items-center gap-3 md:min-w-0 md:flex-none">
+          <div className="order-1 flex min-w-40 flex-1 items-center gap-3 md:min-w-0 md:flex-initial">
             {icon ? <span className="shrink-0">{icon}</span> : null}
             <h1 className="min-w-0 text-2xl font-semibold break-words md:truncate" title={title}>
               {title}

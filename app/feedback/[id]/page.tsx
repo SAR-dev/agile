@@ -49,7 +49,7 @@ export default async function FeedbackPostPage({ params }: { params: Promise<{ i
       <ShellBreadcrumb items={[t("title"), post.title]} />
       <PageHeader
         title={post.title}
-        meta={byline(post.authorName, post.createdAt)}
+        singleRow
         actions={
           <Button asChild variant="ghost" size="sm">
             <Link href="/feedback">
@@ -72,6 +72,7 @@ export default async function FeedbackPostPage({ params }: { params: Promise<{ i
             <div className="flex items-start gap-3">
               <VoteButton postId={post.id} title={post.title} votes={post.votes} voted={post.voted} />
               <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <p className="text-xs text-muted-foreground">{byline(post.authorName, post.createdAt)}</p>
                 <LinkifiedText text={post.body} />
                 <PhotoGrid photos={post.photos} />
               </div>

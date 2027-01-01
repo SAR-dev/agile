@@ -44,7 +44,8 @@ function usesPageHeader(file: string, seen = new Set<string>(), depth = 0): bool
   if (seen.has(file) || depth > 2) return false;
   seen.add(file);
   const source = readFileSync(file, "utf8");
-  if (source.includes("PageHeader") || source.includes("ProjectPageHeader")) return true;
+  // A rendered element, not a mention in a comment or an unused import.
+  if (/<(Project)?PageHeader[\s/>]/.test(source)) return true;
   for (const match of source.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']/g)) {
     const resolved = resolveImport(match[1] as string, file);
     if (resolved && usesPageHeader(resolved, seen, depth + 1)) return true;

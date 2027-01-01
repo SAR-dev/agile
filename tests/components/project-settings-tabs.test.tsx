@@ -23,6 +23,17 @@ function DirtyProbe() {
   return <span>form</span>;
 }
 
+function TwoForms({ second }: { second: boolean }) {
+  return (
+    <NextIntlClientProvider locale="en" messages={en}>
+      <ProjectSettingsTabs workspaceSlug="acme" projectKey="ENG" active="general" tabs={[{ id: "members", label: "Members" }]}>
+        <DirtyProbe />
+        {second ? <DirtyProbe /> : null}
+      </ProjectSettingsTabs>
+    </NextIntlClientProvider>
+  );
+}
+
 describe("ProjectSettingsTabs", () => {
   it("links tabs by URL and marks the active one", () => {
     render(
@@ -68,5 +79,12 @@ describe("ProjectSettingsTabs", () => {
     expect(push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: en.projectSettings.leaveTab }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/w/acme/p/ENG/settings?tab=members"));
+  });
+
+  it("keeps guarding while one of two dirty forms is still unsaved", () => {
+    const view = render(<TwoForms second />);
+    view.rerender(<TwoForms second={false} />);
+    fireEvent.click(screen.getByRole("link", { name: "Members" }));
+    expect(screen.getByText(en.projectSettings.unsavedChangesTitle)).toBeTruthy();
   });
 });

@@ -1,28 +1,29 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-/** Shell-area loading files and the skeleton each must render (plan Phase 2). */
-const SHELL_LOADING: Record<string, string> = {
-  "app/account/loading.tsx": "PageSkeleton",
-  "app/admin/loading.tsx": "PageSkeleton",
-  "app/feedback/loading.tsx": "PageSkeleton",
+/** Segments drawn inside the shell. `app/w/loading.tsx` (the picker) is outside it. */
+const SHELL_AREAS = ["app/account", "app/admin", "app/feedback", "app/notes", "app/w/[ws]"];
+/** Column layouts, the only exceptions to `PageSkeleton`. */
+const EXCEPTIONS: Record<string, string> = {
   "app/notes/loading.tsx": "NotesSkeleton",
   "app/w/[ws]/chat/loading.tsx": "ChatSkeleton",
-  "app/w/[ws]/loading.tsx": "PageSkeleton",
-  "app/w/[ws]/meetings/[meetingId]/edit/loading.tsx": "PageSkeleton",
-  "app/w/[ws]/meetings/calendar/loading.tsx": "PageSkeleton",
-  "app/w/[ws]/meetings/new/loading.tsx": "PageSkeleton",
-  "app/w/[ws]/people/[userId]/loading.tsx": "PageSkeleton",
-  "app/w/[ws]/settings/ai/loading.tsx": "PageSkeleton",
 };
+
+const loadingFiles = SHELL_AREAS.flatMap((area) =>
+  readdirSync(path.join(process.cwd(), area), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name === "loading.tsx")
+    .map((entry) => path.relative(process.cwd(), path.join(entry.parentPath, entry.name))),
+);
 
 describe("shell loading skeletons", () => {
   it("renders PageSkeleton everywhere in the shell except Chat and Notes", () => {
-    for (const [file, component] of Object.entries(SHELL_LOADING)) {
+    expect(loadingFiles.length).toBeGreaterThan(Object.keys(EXCEPTIONS).length);
+    for (const file of loadingFiles) {
       const source = readFileSync(path.join(process.cwd(), file), "utf8");
-      expect(source, file).toContain(component);
-      if (component === "PageSkeleton") expect(source, file).not.toContain("MeetingFormSkeleton");
+      const component = EXCEPTIONS[file] ?? "PageSkeleton";
+      expect(source, file).toMatch(new RegExp(`<${component}[\\s/]`));
+      expect(source, file).not.toContain("<Skeleton");
     }
   });
 
