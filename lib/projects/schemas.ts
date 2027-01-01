@@ -150,8 +150,6 @@ export const updateReleaseSchema = fieldScope.extend({
   releaseDate: releaseDateSchema.optional(),
 });
 
-export const releaseTargetSchema = fieldScope.extend({ releaseId: z.uuid() });
-
 export const createComponentSchema = fieldScope.extend({
   name: z.string().trim().min(1).max(120),
   leadId: z.uuid().nullable().optional(),

@@ -268,7 +268,6 @@ export async function listBranchTargets(ctx: Ctx, workspaceId: string, projectId
   }));
 }
 
-/** Whether a GitLab base URL's host may use the private network under the operator allowlist. */
 export function gitlabBaseAllowsPrivate(baseUrl: string, hosts: readonly string[] = gitlabPrivateHosts): boolean {
   try {
     return hosts.some((host) => host.toLowerCase() === new URL(baseUrl).hostname.toLowerCase().replace(/\.$/, ""));

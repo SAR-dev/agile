@@ -113,12 +113,6 @@ export async function updateTheme(ctx: Ctx, theme: Theme): Promise<void> {
   await db.insert(userSettings).values({ userId: ctx.userId, theme }).onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
 }
 
-/** Whether the caller has an SSO identity linked (sign-in itself stays email-code based). */
-export async function getOidcLinkStatus(ctx: Ctx): Promise<{ linked: boolean }> {
-  const [user] = await db.select({ oidcSubject: users.oidcSubject }).from(users).where(eq(users.id, ctx.userId)).limit(1);
-  return { linked: Boolean(user?.oidcSubject) };
-}
-
 /** Removes the SSO link; email-code sign-in is unaffected (it never depended on it). */
 export async function unlinkOidcIdentity(ctx: Ctx): Promise<void> {
   await db.update(users).set({ oidcSubject: null }).where(eq(users.id, ctx.userId));

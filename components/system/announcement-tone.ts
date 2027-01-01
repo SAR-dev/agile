@@ -6,9 +6,3 @@ export function announcementToneClass(kind: AnnouncementKind): string {
   if (kind === "warning") return "bg-danger-subtle text-danger-strong";
   return "bg-primary-subtle text-primary-strong";
 }
-
-export const ANNOUNCEMENT_KIND_LABEL: Record<AnnouncementKind, string> = {
-  info: "Info",
-  warning: "Warning",
-  maintenance: "Maintenance",
-};

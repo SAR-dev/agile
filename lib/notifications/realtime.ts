@@ -35,10 +35,6 @@ export function subscribeNotifications(userId: string, subscriber: Subscriber): 
   };
 }
 
-export function notificationStreamSubscribers(userId: string): number {
-  return subscribers.get(userId)?.size ?? 0;
-}
-
 function dispatch(userId: string, event: NotificationStreamEvent): void {
   const set = subscribers.get(userId);
   if (!set) return;

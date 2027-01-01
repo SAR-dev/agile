@@ -25,13 +25,7 @@ import { buildPageFilters, toTicketListRow } from "@/lib/tickets/page-filters";
 import { parseTicketSort, TICKET_SORTS } from "@/lib/tickets/pagination";
 import { countTickets, listTicketsPage } from "@/lib/tickets/read-model";
 import { type RescheduleResult, rescheduleTicket } from "@/lib/tickets/reschedule";
-import {
-  deleteSavedFilter,
-  listSavedFilters,
-  type SavedFilterView,
-  saveSavedFilter,
-  setSavedFilterShared,
-} from "@/lib/tickets/saved-filters";
+import { deleteSavedFilter, type SavedFilterView, saveSavedFilter, setSavedFilterShared } from "@/lib/tickets/saved-filters";
 import {
   addChecklistItemSchema,
   addWorklogSchema,
@@ -47,7 +41,6 @@ import {
   deleteWorklogSchema,
   labelMutationSchema,
   linkTicketSchema,
-  listSavedFiltersSchema,
   moveChecklistItemSchema,
   moveTicketSchema,
   removeChecklistItemSchema,
@@ -238,14 +231,6 @@ export async function rescheduleTicketAction(input: unknown): Promise<ActionResu
     const result = await rescheduleTicket(ctx, data.workspaceId, data.key, data);
     refreshWorkspacePages();
     return result;
-  });
-}
-
-export async function listSavedFiltersAction(input: unknown): Promise<ActionResult<SavedFilterView[]>> {
-  return runAction(async () => {
-    const data = listSavedFiltersSchema.parse(input);
-    const ctx = await requireCtx();
-    return listSavedFilters(ctx, data.workspaceId, data.projectId);
   });
 }
 

@@ -5,7 +5,7 @@ import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import type { PageHit } from "@/lib/search/service";
 import { globalSearch } from "@/lib/search/service";
-import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
+import { discardDraft, getDraft, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
 import { addPageLabel, deletePageLabel, removePageLabel, renamePageLabel } from "@/lib/wiki/labels";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
@@ -202,14 +202,6 @@ export async function restoreVersionAction(input: unknown): Promise<ActionResult
     const result = await restoreVersion(ctx, data.workspaceId, data.spaceKey, data.pageId, data.versionNumber);
     refreshWorkspacePages();
     return result;
-  });
-}
-
-export async function listDraftsAction(input: unknown) {
-  return runAction(async () => {
-    const data = schemas.listDraftsSchema.parse(input);
-    const ctx = await requireCtx();
-    return listDrafts(ctx, data.workspaceId, data.spaceKey, data.pageId);
   });
 }
 
