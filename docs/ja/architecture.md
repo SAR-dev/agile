@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: 8ba256d1643bd19bf920a0d76e90c2a7e8e940b894e454594aa9af1d23947254
+source_hash: c485c4dda64246dcaed8fd8702f99078d43bfb0777eab5925e2b2db9fe12018f
 ---
 
 # アーキテクチャ
@@ -30,7 +30,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 | `app/actions/*` | Server Actions（Zod + `requireCtx` + `authorize` を 1 つの `defineAction` ラッパーで実行） |
 | `app/api/*` | Route Handlers: 認証、添付ファイル、アイコン、通知／SSE、連携、ジョブ、`/api/v1`、`/api/mock` |
 | `app/showcase`, `app/docs` | コンポーネントカタログと公開ドキュメントビューア |
-| `components/shell/*` | アプリシェル: `AppShell`、`Rail`、`Sidebar`、`Topbar`、`MobileNav`、`WorkspaceShell`、`nav-items.ts` |
+| `components/shell/*` | アプリシェル（デスクトップ専用）: `AppShell`、`Rail`、`Sidebar`、`Topbar`、`WorkspaceShell`、`nav-items.ts` |
 | `components/wiki/editor/*`, `components/wiki/editor-shell.tsx` | 共通 TipTap エディター、ケイパビリティプリセット、ツールバー、スラッシュ／バブルメニュー、カスタムノード |
 | `components/ui/*` | 手保守の shadcn スタイルプリミティブ（`ResizeHandle` と `useResizableWidth` を含む） |
 | `lib/*` | ドメインサービス（認証、権限、チケット、Wiki、スプリント、AI、検索、通知、ストレージ、メール、フィードバック、メモ） |

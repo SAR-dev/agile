@@ -144,7 +144,7 @@ export default async function AdminPage() {
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="pl-3">{t("action")}</TableHead>
                       <TableHead>{t("target")}</TableHead>
-                      <TableHead className="max-sm:hidden">{t("by")}</TableHead>
+                      <TableHead className="">{t("by")}</TableHead>
                       <TableHead className="pr-3 text-right">{t("when")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -155,7 +155,7 @@ export default async function AdminPage() {
                         <TableCell className="max-w-56 truncate text-muted-foreground">
                           {auditTarget(entry.targetType, entry.detail)}
                         </TableCell>
-                        <TableCell className="text-muted-foreground max-sm:hidden">{entry.actorName ?? t("cliActor")}</TableCell>
+                        <TableCell className="text-muted-foreground">{entry.actorName ?? t("cliActor")}</TableCell>
                         <TableCell className="pr-3 text-right text-xs text-muted-foreground">
                           {formatDateTime(entry.createdAt.toISOString(), locale)}
                         </TableCell>

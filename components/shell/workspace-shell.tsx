@@ -14,7 +14,6 @@ import { AccountLogoutButton } from "@/components/shell/account-logout-button";
 import { AppShell, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { CreateMenu } from "@/components/shell/create-menu";
-import { MobileNav } from "@/components/shell/mobile-nav";
 import { isProjectSection, railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
 import { ProjectCard } from "@/components/shell/project-card";
 import { Rail } from "@/components/shell/rail";
@@ -36,7 +35,6 @@ import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/l
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 import { openPalette } from "@/lib/shortcuts";
-import { cn } from "@/lib/utils";
 import { TimezoneAlert } from "./timezone-alert";
 
 export type { ShellWorkspace } from "@/components/shell/nav-items";
@@ -244,7 +242,7 @@ export function WorkspaceShell({
       .catch(() => undefined);
   }, [workspace.slug, onNotifications]);
 
-  const { starred, icons, projects: railProjects, names: projectNames, loaded: projectsLoaded } = useStarredNav(workspace.slug);
+  const { starred, icons, projects: railProjects, names: projectNames } = useStarredNav(workspace.slug);
 
   // The top-bar bell loads after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
@@ -377,37 +375,25 @@ export function WorkspaceShell({
   const feedback = section === "feedback";
   const merged = feedback;
   // System admins manage every workspace, so the title tile names the area and opens nothing.
-  const adminHeader = (variant: "sidebar" | "panel") =>
+  const adminHeader = () =>
     section === "admin" ? (
-      <div
-        title={workspace.name}
-        className={
-          variant === "sidebar"
-            ? "flex h-9 w-full shrink-0 items-center gap-2 rounded-xl bg-card px-2.5 shadow-sm side-narrow:size-8 side-narrow:justify-center side-narrow:px-0"
-            : "flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2.5"
-        }
-      >
+      <div title={workspace.name} className="flex h-9 w-full shrink-0 items-center gap-2 rounded-xl bg-card px-2.5 shadow-sm">
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <span className={variant === "sidebar" ? "truncate text-sm font-semibold side-narrow:sr-only" : "truncate text-sm font-semibold"}>
-          {workspace.name}
-        </span>
+        <span className="truncate text-sm font-semibold">{workspace.name}</span>
       </div>
     ) : undefined;
   // The board belongs to no workspace, so its sidebar leads back to the app. `/` picks the right place per user.
-  const feedbackHeader = (variant: "sidebar" | "panel") => (
-    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5 side-narrow:items-center">
+  const feedbackHeader = () => (
+    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5">
       <Link
         href="/"
         title={t("backToApp")}
-        className={cn(
-          "flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
-          variant === "sidebar" ? "h-9 side-narrow:size-8 side-narrow:justify-center side-narrow:px-0" : "h-10",
-        )}
+        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
       >
         <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-        <span className={variant === "sidebar" ? "truncate side-narrow:sr-only" : "truncate"}>{t("backToApp")}</span>
+        <span className="truncate">{t("backToApp")}</span>
       </Link>
-      {variant === "sidebar" ? <div className="px-2 text-base font-semibold side-narrow:hidden">{t("feedback")}</div> : null}
+      <div className="px-2 text-base font-semibold">{t("feedback")}</div>
     </div>
   );
   const projectHeader =
@@ -416,8 +402,7 @@ export function WorkspaceShell({
     ) : undefined;
   const header = feedback ? feedbackHeader : adminHeader;
   const accountFooter = section === "account" && signedIn ? <AccountLogoutButton /> : undefined;
-  const footer = (variant: "sidebar" | "panel") =>
-    accountFooter ?? (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
+  const footer = () => accountFooter ?? (merged && signedIn ? <UserMenu user={user} variant="sidebar" /> : undefined);
 
   return (
     <ShellContext.Provider value={store}>
@@ -447,20 +432,9 @@ export function WorkspaceShell({
               // Starred projects live in the rail; only starred wiki spaces stay in the context sidebar.
               starred={isProjectSection(section) ? [] : starredItems.filter((item) => !item.project)}
               tree={treeSlot}
-              footer={footer("sidebar")}
-              header={projectHeader ?? header("sidebar")}
+              footer={footer()}
+              header={projectHeader ?? header()}
               collapsed={docked}
-            />
-          ) : null
-        }
-        mobileNav={
-          sidebar ? (
-            <MobileNav
-              title={sidebar.title}
-              items={sidebar.items}
-              starred={starredItems}
-              footer={footer("panel")}
-              header={header("panel")}
             />
           ) : null
         }
@@ -491,33 +465,21 @@ export function WorkspaceShell({
               ) : null
             }
             actions={
-              feedback ? (
-                // Phones hide the sidebar, so the way back and the account menu sit in the top bar.
-                <div className="flex items-center gap-1 md:hidden">
-                  <Button asChild variant="ghost" size="icon">
-                    <Link href="/" aria-label={t("backToApp")}>
-                      <ArrowLeft aria-hidden="true" className="size-4" />
+              <>
+                {docsProjectKey ? (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href={`/w/${workspace.slug}/wiki`}>
+                      <LayoutGrid aria-hidden="true" className="size-4" />
+                      <span>{t("allSpaces")}</span>
                     </Link>
                   </Button>
-                  <UserMenu user={user} />
-                </div>
-              ) : (
-                <>
-                  {docsProjectKey ? (
-                    <Button asChild variant="secondary" size="sm" className="max-sm:size-8 max-sm:px-0">
-                      <Link href={`/w/${workspace.slug}/wiki`}>
-                        <LayoutGrid aria-hidden="true" className="size-4" />
-                        <span className="max-sm:sr-only">{t("allSpaces")}</span>
-                      </Link>
-                    </Button>
-                  ) : null}
-                  <div ref={setTopbarSlot} className="contents" />
-                  <NotificationBell
-                    data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
-                    live={workspace.slug ? liveState : undefined}
-                  />
-                </>
-              )
+                ) : null}
+                <div ref={setTopbarSlot} className="contents" />
+                <NotificationBell
+                  data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
+                  live={workspace.slug ? liveState : undefined}
+                />
+              </>
             }
           />
         }

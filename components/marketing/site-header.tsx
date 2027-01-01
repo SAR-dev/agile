@@ -19,7 +19,7 @@ export function SiteHeader() {
             {nav("docs")}
           </Link>
           <LanguageSwitcher />
-          <div className="hidden sm:block">
+          <div className="block">
             <ThemeSwitcher />
           </div>
           <Button asChild size="sm">

@@ -18,7 +18,6 @@ import { MeetingsCalendarClient } from "@/components/meetings/meetings-calendar-
 const days: MonthCalendarDay[] = [
   { date: "2026-12-16", entries: [{ id: "m1", label: "Sprint planning", kind: "meeting", timeLabel: "10:30 AM" }] },
   { date: "2026-12-17", entries: [{ id: "m2", label: "Old sync (Archived)", kind: "meeting", muted: true }] },
-  // The grid spills into January; the agenda lists the shown month only.
   { date: "2027-01-04", entries: [{ id: "m3", label: "January kickoff", kind: "meeting" }] },
 ];
 
@@ -76,14 +75,6 @@ describe("MeetingsCalendarClient", () => {
     renderCalendar();
     fireEvent.click(grid().getByRole("button", { name: "Sprint planning" }));
     expect(push).toHaveBeenCalledWith("/w/demo/meetings/m1");
-  });
-
-  it("shows the month's meetings in the agenda that phones get, without the neighbouring month's", () => {
-    renderCalendar();
-    const agenda = within(document.querySelector<HTMLElement>('[data-slot="agenda-calendar"]') as HTMLElement);
-    expect(agenda.getByText("Sprint planning")).toBeTruthy();
-    expect(agenda.getByText("Old sync (Archived)")).toBeTruthy();
-    expect(agenda.queryByText("January kickoff")).toBeNull();
   });
 
   it("dims archived chips", () => {
@@ -232,16 +223,6 @@ describe("MeetingsCalendarClient", () => {
       expect(push).toHaveBeenLastCalledWith("/w/demo/meetings/calendar?view=week&date=2026-12-09&kind=retro&project=ENG&archived=1");
       fireEvent.click(screen.getByRole("button", { name: "Today" }));
       expect(push).toHaveBeenLastCalledWith("/w/demo/meetings/calendar?view=week&date=2026-12-20&kind=retro&project=ENG&archived=1");
-    });
-
-    it("gives phones an agenda of the shown week, empty message included", () => {
-      renderWeek();
-      const agenda = within(document.querySelector<HTMLElement>('[data-slot="agenda-calendar"]') as HTMLElement);
-      expect(agenda.getByText("Standup")).toBeTruthy();
-      expect(agenda.getByText("Offsite")).toBeTruthy();
-      cleanup();
-      renderWeek({ days: [], weekDays: meetingWeekDays([], "2026-12-16", { locale: "en", timeZone: "UTC", archivedLabel: "Archived" }) });
-      expect(screen.getByText("No meetings this week.")).toBeTruthy();
     });
   });
 });

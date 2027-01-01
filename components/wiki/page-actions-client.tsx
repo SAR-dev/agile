@@ -97,8 +97,8 @@ type PageActionsClientProps = {
 };
 
 /** One size rule for the whole cluster: 28px on desktop, 32px on phones (the touch minimum for these controls). */
-const ACTION_ICON = "max-md:size-8";
-const ACTION_LABELED = "max-md:h-8";
+const ACTION_ICON = "";
+const ACTION_LABELED = "";
 
 export function PageActionsClient({
   workspaceSlug,
@@ -331,7 +331,7 @@ export function PageActionsClient({
         type="button"
         variant="secondary"
         size="icon-sm"
-        className={cn(ACTION_ICON, "max-md:hidden")}
+        className={cn(ACTION_ICON, "")}
         aria-label={t("fullWidth")}
         aria-pressed={fullWidth}
         onClick={onToggleFullWidth}

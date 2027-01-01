@@ -15,8 +15,7 @@ import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { now } from "../lib/time";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const isMobile = process.env.SCREENSHOT_VIEWPORT === "mobile";
-const outputDir = path.join(root, "screenshots", isMobile ? "mobile" : "desktop");
+const outputDir = path.join(root, "screenshots", "desktop");
 const port = Number(process.env.SCREENSHOT_PORT ?? 3100);
 /** Comma-separated substrings: only capture routes containing one (local review runs). */
 const only = (process.env.SCREENSHOT_ONLY ?? "")
@@ -101,6 +100,8 @@ export const ROUTES: readonly string[] = [
   "/w/demo/settings/tokens",
   "/w/demo/settings/webhooks",
   "/w/demo/settings/automations",
+  "/w/demo/settings/git",
+  "/w/demo/settings/workflows",
   "/w/demo/settings/storage",
   "/w/demo/settings/ai",
   "/admin",
@@ -263,10 +264,8 @@ async function main() {
     await waitForServer();
     const browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({
-      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      viewport: { width: 1280, height: 900 },
       deviceScaleFactor: 1,
-      isMobile,
-      hasTouch: isMobile,
     });
 
     const login = await context.request.post(`${baseUrl}/api/auth/verify-code`, {
@@ -277,10 +276,8 @@ async function main() {
 
     // System admins hold no workspace membership, so /admin/* needs its own session.
     const adminContext = await browser.newContext({
-      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      viewport: { width: 1280, height: 900 },
       deviceScaleFactor: 1,
-      isMobile,
-      hasTouch: isMobile,
     });
     const adminLogin = await adminContext.request.post(`${baseUrl}/api/auth/verify-code`, {
       data: { email: adminEmail, code: loginCode },
@@ -293,10 +290,8 @@ async function main() {
     // The marketing landing page only renders for signed-out visitors (signed-in
     // users are redirected to their workspaces), so capture "/" without a session.
     const landingContext = await browser.newContext({
-      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      viewport: { width: 1280, height: 900 },
       deviceScaleFactor: 1,
-      isMobile,
-      hasTouch: isMobile,
     });
     const landingPage = await landingContext.newPage();
     const results: { route: string; file: string; status: number }[] = [];

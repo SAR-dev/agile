@@ -265,11 +265,7 @@ function CreateTicketDialog({
           event.preventDefault();
           summaryRef.current?.focus();
         }}
-        className={cn(
-          "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl",
-          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:max-h-[92dvh] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-xl",
-          className,
-        )}
+        className={cn("flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col gap-0 overflow-hidden p-0", className)}
         onKeyDown={(event) => {
           if (isSubmitEnter(event) && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
@@ -352,7 +348,7 @@ function CreateTicketDialog({
           </fieldset>
         </div>
 
-        <DialogFooter className="shrink-0 border-t border-border px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <DialogFooter className="shrink-0 border-t border-border px-5 pt-3 pb-3">
           <Button variant="secondary" disabled={busy} onClick={() => changeOpen(false)}>
             {t("cancel")}
           </Button>

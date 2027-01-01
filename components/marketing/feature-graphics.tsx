@@ -112,7 +112,7 @@ export function BoardGraphic() {
         {BOARD_COLUMNS.map((col) => (
           <div
             key={col.status}
-            className={cn("min-w-0 flex-col gap-2 border-t-[3px] pt-1.5", col.status === "done" ? "hidden sm:flex" : "flex", col.bar)}
+            className={cn("min-w-0 flex-col gap-2 border-t-[3px] pt-1.5", col.status === "done" ? "flex" : "flex", col.bar)}
           >
             <div className="flex items-center gap-1.5 text-[11px]">
               <span className="font-semibold">{te(`ticketStatus.${col.status}`)}</span>

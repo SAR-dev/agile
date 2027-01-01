@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
@@ -75,10 +75,9 @@ describe("WorkspaceShell on wiki spaces", () => {
     expect(allSpacesButton()).toBeNull();
   });
 
-  it("puts Documentation in the account menu, not the rail", async () => {
+  it("keeps Documentation out of the rail and wiki sidebar; the account sidebar carries it", async () => {
     await renderAt("/w/acme/wiki");
     expect(screen.queryByRole("link", { name: "Docs" })).toBeNull();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Account: Alice" }), { key: "Enter" });
-    expect((await screen.findByRole("menuitem", { name: "Documentation" })).getAttribute("href")).toBe("/docs");
+    expect(screen.getByRole("link", { name: "Alice" }).getAttribute("href")).toBe("/account/profile");
   });
 });

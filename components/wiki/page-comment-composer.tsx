@@ -254,14 +254,7 @@ export function WikiCommentComposer({
               onQueryChange={setMentionQuery}
               onSelect={insertMention}
             >
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="max-md:size-10"
-                disabled={sending}
-                aria-label={t("mentionSomeone")}
-              >
+              <Button type="button" variant="ghost" size="icon-sm" className="" disabled={sending} aria-label={t("mentionSomeone")}>
                 <AtSign className="size-4" />
               </Button>
             </MentionPopover>

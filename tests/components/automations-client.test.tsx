@@ -132,7 +132,9 @@ describe("AutomationsClient editing", () => {
     const cards = screen.getAllByRole("button", { name: "Use" });
     fireEvent.click(cards[0] as HTMLElement);
     expect(screen.getByRole("tab", { name: en.workspace.automationsTitle }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByText(en.workspace.automationRecipeSelected.replace("{name}", en.workspace.automationRecipeAssignToCreator))).toBeTruthy();
+    expect(
+      screen.getByText(en.workspace.automationRecipeSelected.replace("{name}", en.workspace.automationRecipeAssignToCreator)),
+    ).toBeTruthy();
     expect(form().getByRole("button", { name: "Create rule" })).toBeTruthy();
   });
 });

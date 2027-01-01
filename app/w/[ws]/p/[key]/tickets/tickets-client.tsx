@@ -231,24 +231,20 @@ export function TicketsContent({
             }
           />
         ) : (
-          <>
-            <TicketsTable
-              groups={groups}
-              groupBy={groupBy}
-              colSpan={colSpan}
-              todayISO={today}
-              show={show}
-              selected={selected}
-              sortedIds={sorted.map((ticket) => ticket.id)}
-              onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((ticket) => ticket.id) : [])}
-              onToggleSelect={(id, checked) =>
-                setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))
-              }
-              workspaceSlug={workspaceSlug}
-              selectedKey={selectedKey}
-              onOpen={openTicket}
-            />
-          </>
+          <TicketsTable
+            groups={groups}
+            groupBy={groupBy}
+            colSpan={colSpan}
+            todayISO={today}
+            show={show}
+            selected={selected}
+            sortedIds={sorted.map((ticket) => ticket.id)}
+            onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((ticket) => ticket.id) : [])}
+            onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
+            workspaceSlug={workspaceSlug}
+            selectedKey={selectedKey}
+            onOpen={openTicket}
+          />
         )}
       </div>
       {totalTickets !== undefined && sorted.length > 0 ? (

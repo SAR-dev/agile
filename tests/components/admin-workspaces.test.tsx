@@ -54,11 +54,8 @@ describe("admin workspaces owners column", () => {
     );
 
     expect(screen.getByRole("columnheader", { name: "Owners" })).toBeTruthy();
-    // Desktop column and the mobile-only summary under the workspace name.
-    expect(screen.getAllByText("Ada Lovelace")).toHaveLength(2);
-    const mobile = container.querySelector("[data-mobile-owners]") as HTMLElement;
-    expect(mobile.textContent).toBe("Ada Lovelace");
-    expect(mobile.className).toContain("md:hidden");
+    expect(screen.getByText("Ada Lovelace")).toBeTruthy();
+    expect(container.querySelector("[data-mobile-owners]")).toBeNull();
     // The email rides as a tooltip, not as a second line in the row.
     expect(screen.queryByText("ada@example.test")).toBeNull();
     expect(screen.queryByText(en.admin.noOwner)).toBeNull();
@@ -72,8 +69,8 @@ describe("admin workspaces owners column", () => {
     const { container } = render(wrap(<AdminWorkspacesClient workspaces={[{ ...base, id: "3", slug: "old", name: "Old", owners }]} />));
 
     expect(screen.getByText("+1")).toBeTruthy();
-    expect(screen.getAllByText(en.admin.noOwner)).toHaveLength(2);
-    expect((container.querySelector("[data-mobile-owners]") as HTMLElement).textContent).toBe(en.admin.noOwner);
+    expect(screen.getByText(en.admin.noOwner)).toBeTruthy();
+    expect(container.querySelector("[data-mobile-owners]")).toBeNull();
   });
 
   it("flags a workspace with no owner instead of showing an empty cell", () => {
@@ -81,8 +78,8 @@ describe("admin workspaces owners column", () => {
       wrap(<AdminWorkspacesClient workspaces={[{ ...base, id: "2", slug: "ghost", name: "Ghost", owners: [] }]} />),
     );
 
-    expect(screen.getAllByText(en.admin.noOwner)).toHaveLength(2);
-    expect((container.querySelector("[data-mobile-owners]") as HTMLElement).textContent).toBe(en.admin.noOwner);
+    expect(screen.getByText(en.admin.noOwner)).toBeTruthy();
+    expect(container.querySelector("[data-mobile-owners]")).toBeNull();
   });
 
   it("lets a system admin appoint a new owner from the row menu", async () => {

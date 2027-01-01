@@ -25,7 +25,7 @@ The app is self-hosted in Docker Compose. Published ports bind to loopback: the 
 | `app/actions/*` | Server Actions (one `defineAction` wrapper with Zod + `requireCtx` + `authorize`) |
 | `app/api/*` | Route handlers: auth, attachments, icons, notifications/SSE, integrations, jobs, `/api/v1`, `/api/mock` |
 | `app/showcase`, `app/docs` | Component catalogue and public documentation viewer |
-| `components/shell/*` | App shell: `AppShell`, `Rail`, `Sidebar`, `Topbar`, `MobileNav`, `WorkspaceShell`, `nav-items.ts` |
+| `components/shell/*` | App shell (desktop only): `AppShell`, `Rail`, `Sidebar`, `Topbar`, `WorkspaceShell`, `nav-items.ts` |
 | `components/wiki/editor/*`, `components/wiki/editor-shell.tsx` | Shared TipTap editor, capability presets, toolbar, slash/bubble menus, custom nodes |
 | `components/ui/*` | Hand-maintained shadcn-style primitives, including `ResizeHandle` and `useResizableWidth` |
 | `lib/*` | Domain services (auth, permissions, tickets, wiki, sprints, AI, search, notifications, storage, email, feedback, notes) |

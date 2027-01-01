@@ -13,7 +13,7 @@ type Props = { value: string | null; onSelect: (emoji: ChatEmoji) => void };
 export function ProjectChatEmojiGrid({ value, onSelect }: Props) {
   const t = useTranslations("projectChat");
   const choice =
-    "flex size-8 items-center justify-center rounded-md text-base outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-pressed:bg-primary-subtle max-md:size-10";
+    "flex size-8 items-center justify-center rounded-md text-base outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-pressed:bg-primary-subtle";
   return (
     <fieldset className="flex flex-wrap gap-0.5">
       <legend className="sr-only">{t("emoji")}</legend>

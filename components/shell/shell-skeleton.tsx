@@ -7,7 +7,6 @@ import { sidebarFor } from "@/components/shell/nav-items";
 import { projectKeyFromPath, sectionFromPath } from "@/components/shell/shell-nav";
 import { RowSkeleton } from "@/components/system/skeleton-variants";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 
 const RAIL_ITEMS = ["a", "b", "c", "d", "e", "f", "g"];
 const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
@@ -96,7 +95,6 @@ export function ShellSkeleton() {
             </div>
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col">
-            {frame.sidebar ? <div aria-hidden="true" className="h-10 shrink-0 border-b border-border bg-sidebar md:hidden" /> : null}
             <main className="min-w-0 flex-1">
               <div className="flex w-full max-w-page flex-col gap-5 p-5">
                 <div className="flex flex-col gap-2 border-b border-border pb-3">

@@ -379,29 +379,21 @@
   }
 }
 
-/* Full-width rail rows: from 768px, only where no sidebar needs the room. */
-/* The context sidebar is an icon strip inside [data-collapsed]; below 768px the shell hides it. */
+/* Desktop-only shell variants: width is controlled by the docked-panel collapsed state, not the viewport. */
 @custom-variant side-narrow {
-  @media (width < 48rem) {
-    @slot;
-  }
   &:where([data-collapsed], [data-collapsed] *) {
     @slot;
   }
 }
 @custom-variant side-wide {
-  @media (width >= 48rem) {
-    &:where(:not([data-collapsed], [data-collapsed] *)) {
-      @slot;
-    }
+  &:where(:not([data-collapsed], [data-collapsed] *)) {
+    @slot;
   }
 }
 
 @custom-variant rail-wide {
-  @media (width >= 48rem) {
-    &:where([data-rail="full"], [data-rail="full"] *) {
-      @slot;
-    }
+  &:where([data-rail="full"], [data-rail="full"] *) {
+    @slot;
   }
 }
 

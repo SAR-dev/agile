@@ -47,7 +47,7 @@ describe("rail", () => {
   it("highlights the active Settings tile", () => {
     show("settings");
     expect(screen.getByRole("link", { name: "settings" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("link", { name: "settings" }).className).toContain("bg-card");
+    expect(screen.getByRole("link", { name: "settings" }).className).toContain("bg-primary");
   });
 
   it("offers AI chat as a tile only when enabled for the workspace", () => {
@@ -87,7 +87,7 @@ describe("rail", () => {
         <Rail items={railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC" }, "home", false)} collapsed />
       </NextIntlClientProvider>,
     );
-    expect(container.querySelector("nav")?.className).toContain("md:w-[52px]");
+    expect(container.querySelector("nav")?.className).toContain("w-[52px]");
     expect(screen.getByRole("link", { name: "home" }).querySelector("span")?.className).toContain("sr-only");
   });
 
@@ -100,13 +100,14 @@ describe("rail", () => {
         />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByRole("button", { name: en.nav.accountNamed.replace("{name}", "Alice") })).toBeTruthy();
+    const account = screen.getByRole("link", { name: "Alice" });
+    expect(account.getAttribute("href")).toBe("/account/profile");
     rerender(
       <NextIntlClientProvider locale="en" messages={en}>
         <Rail items={[]} signedIn={false} />
       </NextIntlClientProvider>,
     );
-    expect(screen.queryByRole("button", { name: en.nav.accountNamed.replace("{name}", "Alice") })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Alice" })).toBeNull();
     expect(container.querySelectorAll("nav a")).toHaveLength(0);
   });
 });

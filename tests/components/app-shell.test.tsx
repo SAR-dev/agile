@@ -33,7 +33,6 @@ describe("AppShell", () => {
           rail={<div data-testid="rail">Rail</div>}
           sidebar={<div data-testid="sidebar">Sidebar</div>}
           topbar={<Topbar breadcrumb={["Demo Engineering", "Board"]} />}
-          mobileNav={<div data-testid="mobile">Mobile</div>}
           dock={<div data-testid="dock">Dock</div>}
         >
           <div>Main content</div>
@@ -48,13 +47,12 @@ describe("AppShell", () => {
     expect(screen.getByRole("navigation", { name: en.nav.breadcrumb }).textContent).toContain("Board");
   });
 
-  it("hides sidebar, mobile nav, main and dock in full-screen mode", () => {
+  it("hides sidebar, main and dock in full-screen mode", () => {
     render(
       wrap(
         <AppShell
           sidebar={<div data-testid="sidebar">Sidebar</div>}
           topbar={<Topbar breadcrumb={["Demo Engineering", "Board"]} />}
-          mobileNav={<div data-testid="mobile">Mobile</div>}
           dock={<div data-testid="dock">Dock</div>}
           fullScreen
           fullScreenSlot={<div data-testid="fullscreen">Full screen</div>}
@@ -65,7 +63,7 @@ describe("AppShell", () => {
     );
     expect(screen.getByTestId("fullscreen")).toBeTruthy();
     expect(screen.getByRole("main").className).toContain("hidden");
-    expect(screen.getByTestId("mobile").parentElement?.className).toContain("hidden");
+    expect(screen.getByTestId("sidebar").parentElement?.className).toContain("hidden");
     expect(screen.getByTestId("dock").parentElement?.className).toContain("hidden");
   });
 });

@@ -163,7 +163,7 @@ export function TicketSearch({
         />
       ) : null}
       {visible.length > 0 ? (
-        <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground max-sm:hidden">
+        <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>
           {te("ticketSearchHintMove")}

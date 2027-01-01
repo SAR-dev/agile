@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
-import { AgendaCalendar } from "@/components/ui/agenda-calendar";
 import { Button } from "@/components/ui/button";
 import { MonthCalendar, type MonthCalendarDay } from "@/components/ui/month-calendar";
 import { monthOfISODate, parseMonthParam, shiftISODate, shiftMonth, weekBounds } from "@/lib/calendar/model";
@@ -104,8 +103,7 @@ export function MeetingsCalendarClient({
       )
     : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(monthDate);
   // The month's phone agenda lists the shown month only (the grid also carries the neighbouring months' days); the week's lists the week.
-  const agendaDays = (isWeek ? days : days.filter((day) => day.date.startsWith(month))).filter((day) => (day.entries?.length ?? 0) > 0);
-  const empty = agendaDays.length === 0;
+  const empty = (isWeek ? days : days.filter((day) => day.date.startsWith(month))).every((day) => (day.entries?.length ?? 0) === 0);
   const openMeeting = (id: string) => router.push(`/w/${ws}/meetings/${id}`);
   const newHref = `/w/${ws}/meetings/new${projectKey ? `?project=${projectKey}` : ""}`;
 
@@ -161,7 +159,7 @@ export function MeetingsCalendarClient({
 
       {view === "month" ? (
         // Phones get the agenda below instead of the grid.
-        <div className="hidden sm:block">
+        <div className="block">
           <MonthCalendar
             month={monthDate}
             today={today}
@@ -173,17 +171,11 @@ export function MeetingsCalendarClient({
           />
         </div>
       ) : (
-        <div className="hidden sm:block">
+        <div className="block">
           <MeetingsWeekView days={weekDays ?? []} today={today} timeZone={timeZone} onSelect={openMeeting} />
         </div>
       )}
-      {empty ? (
-        <p className={cn("text-sm text-muted-foreground", isWeek && "sm:hidden")}>{t(isWeek ? "calendarEmptyWeek" : "calendarEmpty")}</p>
-      ) : (
-        <div className="sm:hidden">
-          <AgendaCalendar days={agendaDays} onSelect={openMeeting} />
-        </div>
-      )}
+      {empty ? <p className="text-sm text-muted-foreground">{t(isWeek ? "calendarEmptyWeek" : "calendarEmpty")}</p> : null}
     </div>
   );
 }

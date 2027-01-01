@@ -56,9 +56,6 @@ export function FeedbackList({
                     {post.title}
                   </Link>
                   <KindBadge kind={post.kind} />
-                  <span className="sm:hidden">
-                    <StatusBadge status={post.status} />
-                  </span>
                 </div>
                 <p className="line-clamp-1 [overflow-wrap:anywhere] text-neutral-strong">{post.excerpt}</p>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -77,7 +74,7 @@ export function FeedbackList({
                   ) : null}
                 </div>
               </div>
-              <span className="hidden sm:block">
+              <span className="block">
                 <StatusBadge status={post.status} />
               </span>
             </li>

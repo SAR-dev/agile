@@ -89,7 +89,7 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
                     </TableHead>
                     <TableHead>{t("nameColumn")}</TableHead>
                     <TableHead className="w-24">{t("keyColumn")}</TableHead>
-                    <TableHead className="hidden md:table-cell">{t("descriptionColumn")}</TableHead>
+                    <TableHead className="table-cell">{t("descriptionColumn")}</TableHead>
                     <TableHead className="w-20">{t("pagesColumn")}</TableHead>
                     <TableHead className="w-28">{t("updatedColumn")}</TableHead>
                   </TableRow>
@@ -244,7 +244,7 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("titleColumn")}</TableHead>
-                    <TableHead className="hidden md:table-cell">{t("excerptColumn")}</TableHead>
+                    <TableHead className="table-cell">{t("excerptColumn")}</TableHead>
                     <TableHead className="w-24">{t("spaceColumn")}</TableHead>
                     <TableHead className="w-40">{t("authorColumn")}</TableHead>
                     <TableHead className="w-28">{t("updatedColumn")}</TableHead>

@@ -21,14 +21,13 @@ import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import { postJson } from "@/lib/client/api";
 import { cn } from "@/lib/utils";
 
-/** Trigger layout for each place the menu sits: the rail, the admin sidebar, or the phone menu panel. */
+/** Trigger layout for each place the menu sits: the rail or the sidebar. */
 const TRIGGER = {
   rail: "size-9 justify-center rounded-full hover:bg-card/70",
   sidebar: "h-[30px] w-full gap-2 rounded-md px-2.5 hover:bg-accent side-narrow:size-8 side-narrow:justify-center side-narrow:px-0",
-  panel: "h-10 w-full gap-3 rounded-md px-2.5 hover:bg-accent",
 };
-const NAME = { rail: "sr-only", sidebar: "side-narrow:sr-only", panel: "" };
-const AVATAR = { rail: "", sidebar: "md:size-5 md:text-[9px]", panel: "md:size-5 md:text-[9px]" };
+const NAME = { rail: "sr-only", sidebar: "side-narrow:sr-only" };
+const AVATAR = { rail: "", sidebar: "size-5 text-[9px]" };
 
 /**
  * Top-bar account menu (section 8): the avatar opens Profile, Account settings,
@@ -104,7 +103,7 @@ export function UserMenu({
           </button>
         </DropdownMenuTrigger>
       </Tooltip>
-      <DropdownMenuContent align="start" side={variant === "panel" ? "top" : "right"} className="w-56">
+      <DropdownMenuContent align="start" side="right" className="w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5 normal-case">
           <span className="truncate text-sm font-medium text-foreground">{user.name}</span>
           {user.email ? <span className="truncate text-xs font-normal text-muted-foreground lowercase">{user.email}</span> : null}

@@ -189,18 +189,6 @@ export function ArchitectureDiagram() {
         </svg>
       </div>
 
-      {/* Phones: the same picture as a stacked list. */}
-      <ol className="flex flex-col rounded-lg border border-border bg-card p-2 md:hidden">
-        {activePath?.nodes.map((id, index) => (
-          <li key={id} className="flex items-center gap-2 border-b border-border/50 py-1.5 text-sm last:border-0">
-            <span aria-hidden="true" className="w-5 text-center text-xs text-muted-foreground">
-              {index + 1}
-            </span>
-            <span className="font-medium">{t(`architectureDiagram.nodes.${id}`)}</span>
-          </li>
-        ))}
-      </ol>
-
       <p className="text-sm text-muted-foreground">{t.rich(`architectureDiagram.paths.${pathId}.caption`, RICH)}</p>
     </div>
   );

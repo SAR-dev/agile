@@ -166,11 +166,7 @@ export function Topbar({
     <header className="sticky top-[var(--banner-height)] z-30 flex h-11 shrink-0 items-center gap-2 bg-rail px-3 md:gap-3 md:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         {brand ? (
-          <Link
-            href={brand.href}
-            title={t("home")}
-            className="max-w-40 shrink-0 truncate rounded-sm text-base font-semibold max-sm:sr-only"
-          >
+          <Link href={brand.href} title={t("home")} className="max-w-40 shrink-0 truncate rounded-sm text-base font-semibold">
             {brand.label}
             <NavProgress />
           </Link>
@@ -179,7 +175,7 @@ export function Topbar({
           {breadcrumb.map((part, i) => (
             <span
               key={breadcrumb.slice(0, i + 1).join("/")}
-              className={cn("flex min-w-0 items-center gap-1.5", i === last ? "font-semibold text-foreground" : "max-sm:sr-only")}
+              className={cn("flex min-w-0 items-center gap-1.5", i === last ? "font-semibold text-foreground" : "")}
             >
               {breadcrumbProject && part === breadcrumbProject.projectKey ? (
                 <ProjectIcon {...breadcrumbProject} className="size-4" />
@@ -215,7 +211,7 @@ export function Topbar({
           <kbd className="shrink-0 font-mono text-[11px]">{t("commandKey")}</kbd>
         </button>
       ) : null}
-      <div className="flex shrink-0 items-center justify-end gap-2 md:flex-1">
+      <div className="flex shrink-0 flex-1 items-center justify-end gap-2">
         {createMenu}
         {actions}
       </div>
@@ -226,12 +222,11 @@ export function Topbar({
 /** Sticky columns start under the 44px top bar. */
 const BELOW_TOPBAR = "top-[calc(44px+var(--banner-height))] h-[calc(100dvh-44px-var(--banner-height))]";
 
-/** Full shell: topbar over (rail | sidebar | content). Phone layouts collapse the sidebar (see docs/architecture.md). */
+/** Full desktop shell: topbar over (rail | sidebar | content). */
 export function AppShell({
   rail,
   sidebar,
   topbar,
-  mobileNav,
   dock,
   fullScreen = false,
   fullScreenSlot,
@@ -246,8 +241,6 @@ export function AppShell({
   rail?: React.ReactNode;
   sidebar?: React.ReactNode;
   topbar: React.ReactNode;
-  /** Phone-only section tabs shown under the top bar while the sidebar is hidden. */
-  mobileNav?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useTranslations("nav");
@@ -264,9 +257,8 @@ export function AppShell({
         {rail ? <div className={cn("sticky shrink-0 self-start", BELOW_TOPBAR)}>{rail}</div> : null}
         {/* The light panel sits inside the chrome with one rounded corner. */}
         <div className="flex min-w-0 flex-1 rounded-tl-2xl border-t border-l border-border bg-background">
-          {sidebar ? <div className={cn("sticky hidden self-start", BELOW_TOPBAR, !fullScreen && "md:flex")}>{sidebar}</div> : null}
+          {sidebar ? <div className={cn("sticky flex self-start", BELOW_TOPBAR, fullScreen && "hidden")}>{sidebar}</div> : null}
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className={fullScreen ? "hidden" : "contents"}>{mobileNav}</div>
             {fullScreenSlot}
             <main id="main" tabIndex={-1} className={cn("min-w-0 flex-1 outline-none", fullScreen && "hidden")}>
               {children}
