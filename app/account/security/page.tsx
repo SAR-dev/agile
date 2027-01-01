@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { oidcConfig } from "@/lib/auth/oidc";
@@ -29,13 +29,13 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     return (
       <>
         <ShellBreadcrumb items={[nav("account"), nav("security")]} />
-        <div className="flex flex-col gap-5 p-5">
-          <PageHeader title={nav("security")} meta={t("securityMeta")} />
+        <PageHeader title={nav("security")} meta={t("securityMeta")} />
+        <PageBody>
           <p className="text-sm text-muted-foreground">{t("signInToManage")}</p>
           <Button asChild className="w-fit">
             <Link href="/login">{auth("signIn")}</Link>
           </Button>
-        </div>
+        </PageBody>
       </>
     );
   }
@@ -78,8 +78,8 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <ShellBreadcrumb items={[nav("account"), nav("security")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader title={nav("security")} meta={t("securityMeta")} />
+      <PageHeader title={nav("security")} meta={t("securityMeta")} />
+      <PageBody>
         {error === "oidc_failed" ? (
           <p role="alert" className="text-sm text-destructive">
             {auth("oidcFailed")}
@@ -93,7 +93,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
           oidcLinked={Boolean(user?.oidcSubject)}
           oidcProviderHost={oidcProviderHost}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

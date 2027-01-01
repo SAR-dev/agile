@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isSubmitEnter } from "@/lib/client/enter-submit";
 
 type Props = {
   open: boolean;
@@ -65,7 +66,7 @@ export function SnapshotBaselineDialog({ open, onOpenChange, workspaceId, projec
             placeholder={t("baselineNamePlaceholder")}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && name.trim()) void createSnapshot();
+              if (isSubmitEnter(event) && name.trim()) void createSnapshot();
             }}
           />
         </div>

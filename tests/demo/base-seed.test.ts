@@ -38,6 +38,9 @@ const EXPECTED_BASE = {
   statuses: 3,
   user_settings: 4,
   users: 4,
+  workflows: 1,
+  workflow_statuses: 3,
+  workflow_transitions: 3,
   workspaces: 1,
 };
 

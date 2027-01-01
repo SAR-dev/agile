@@ -155,9 +155,18 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("TicketRelationsSection", () => {
-  it("shows the parent trail for a subtask", () => {
-    ui({ ticket: ticket({ parentKey: "ENG-0" }), parent: { title: "Epic work" } });
+  it("shows the parent trail for a subtask, and a picker for editors", () => {
+    ui({ ticket: ticket({ parentKey: "ENG-0", parentId: "p1" }), parent: { title: "Epic work" } });
     expect(screen.getByRole("link", { name: /Epic work/ }).getAttribute("href")).toBe("/w/demo/tickets/ENG-0");
+    cleanup();
+
+    ui({
+      ticket: ticket({ parentKey: "ENG-0", parentId: "p1" }),
+      parent: { title: "Epic work" },
+      parents: [{ id: "p1", projectKey: "ENG", number: 0, title: "Epic work", type: "epic", typeColor: "#a855f7", typeName: "Epic" }],
+      canEdit: true,
+    });
+    expect(screen.getByRole("button", { name: /^Parent:/i })).toBeTruthy();
   });
 
   it("lists children and opens one in the sheet", async () => {

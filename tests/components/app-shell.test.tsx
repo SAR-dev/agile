@@ -33,7 +33,6 @@ describe("AppShell", () => {
           rail={<div data-testid="rail">Rail</div>}
           sidebar={<div data-testid="sidebar">Sidebar</div>}
           topbar={<Topbar breadcrumb={["Demo Engineering", "Board"]} />}
-          mobileNav={<div data-testid="mobile">Mobile</div>}
           dock={<div data-testid="dock">Dock</div>}
         >
           <div>Main content</div>
@@ -48,13 +47,12 @@ describe("AppShell", () => {
     expect(screen.getByRole("navigation", { name: en.nav.breadcrumb }).textContent).toContain("Board");
   });
 
-  it("hides sidebar, mobile nav, main and dock in full-screen mode", () => {
+  it("hides sidebar, main and dock in full-screen mode", () => {
     render(
       wrap(
         <AppShell
           sidebar={<div data-testid="sidebar">Sidebar</div>}
           topbar={<Topbar breadcrumb={["Demo Engineering", "Board"]} />}
-          mobileNav={<div data-testid="mobile">Mobile</div>}
           dock={<div data-testid="dock">Dock</div>}
           fullScreen
           fullScreenSlot={<div data-testid="fullscreen">Full screen</div>}
@@ -65,7 +63,7 @@ describe("AppShell", () => {
     );
     expect(screen.getByTestId("fullscreen")).toBeTruthy();
     expect(screen.getByRole("main").className).toContain("hidden");
-    expect(screen.getByTestId("mobile").parentElement?.className).toContain("hidden");
+    expect(screen.getByTestId("sidebar").parentElement?.className).toContain("hidden");
     expect(screen.getByTestId("dock").parentElement?.className).toContain("hidden");
   });
 });
@@ -78,13 +76,24 @@ describe("Topbar", () => {
     expect(screen.getByTestId("extra")).toBeTruthy();
   });
 
-  it("wires search, shows the create menu slot and marks compact mode", () => {
+  it("wires search and shows the create menu slot without shrinking the search width", () => {
     const onSearch = vi.fn();
-    render(wrap(<Topbar breadcrumb={["Board"]} onSearch={onSearch} createMenu={<button type="button">New thing</button>} compact />));
-    fireEvent.click(screen.getByRole("button", { name: en.nav.searchOrJump }));
+    render(wrap(<Topbar breadcrumb={["Board"]} onSearch={onSearch} createMenu={<button type="button">New thing</button>} />));
+    const search = screen.getByRole("button", { name: en.nav.searchOrJump });
+    fireEvent.click(search);
     expect(screen.getByRole("button", { name: "New thing" })).toBeTruthy();
     expect(onSearch).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: en.nav.searchOrJump }).getAttribute("data-compact")).toBe("true");
+    expect(search.className).toContain("w-56");
+    expect(search.getAttribute("data-compact")).toBeNull();
+  });
+
+  it("shows the workspace brand link and keyboard hint on a wide top bar", () => {
+    render(
+      wrap(<Topbar breadcrumb={["Demo Engineering", "Board"]} brand={{ label: "Demo Engineering", href: "/w/demo" }} onSearch={vi.fn()} />),
+    );
+    expect(screen.getByRole("link", { name: "Demo Engineering" }).getAttribute("href")).toBe("/w/demo");
+    expect(screen.getByText(en.nav.commandKey)).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: en.nav.breadcrumb }).textContent).toContain("Board");
   });
 });
 
@@ -109,19 +118,18 @@ describe("Sidebar", () => {
     );
     expect(screen.getByRole("complementary", { name: "Demo Engineering" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Overview" })).toBeTruthy();
+    expect(screen.getByText(en.nav.groupWork)).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Alerts" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Alerts" }).className).toContain("bg-primary");
     expect(screen.getByText("Tree")).toBeTruthy();
     expect(screen.getByText("Starred project")).toBeTruthy();
     expect(screen.getByTestId("footer")).toBeTruthy();
   });
 
-  it("toggles the admin sidebar collapse and remembers it", () => {
-    render(wrap(<Sidebar title="Admin" items={items} collapsible />));
-    const toggle = screen.getByRole("button", { name: en.nav.collapseRail });
-    fireEvent.click(toggle);
-    expect(screen.getByRole("button", { name: en.nav.expandRail })).toBeTruthy();
-    expect(window.localStorage.getItem("layout:admin-sidebar-collapsed")).toBe("1");
-    expect(screen.getByRole("complementary", { name: "Admin" }).parentElement?.getAttribute("data-collapsed")).toBe("true");
+  it("has no sidebar collapse toggle", () => {
+    render(wrap(<Sidebar title="Admin" items={items} />));
+    expect(screen.queryByRole("button", { name: en.nav.collapseRail })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.nav.expandRail })).toBeNull();
   });
 });

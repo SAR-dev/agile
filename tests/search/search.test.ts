@@ -487,6 +487,43 @@ describe("projectNavAction", () => {
     expect(denied).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
+  it("returns the active sprint for the sidebar's project card", async () => {
+    const { owner, workspace, project } = await setup();
+    const { projectNavAction } = await import("@/app/actions/project-nav");
+    const { createSprint, startSprint } = await import("@/lib/sprints/lifecycle");
+    await login(owner);
+
+    const none = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
+    expect(none.ok && none.data.sprint).toBeNull();
+
+    const sprint = await createSprint(
+      {
+        userId: owner.id,
+        memberships: new Map([[workspace.id, "owner"]]),
+        projectRoles: new Map(),
+        restrictedProjects: new Set(),
+        systemRole: "user",
+      },
+      workspace.id,
+      project.key,
+      { name: "Card sprint", startDate: "2026-12-28", endDate: "2027-01-10" },
+    );
+    await startSprint(
+      {
+        userId: owner.id,
+        memberships: new Map([[workspace.id, "owner"]]),
+        projectRoles: new Map(),
+        restrictedProjects: new Set(),
+        systemRole: "user",
+      },
+      workspace.id,
+      project.key,
+      sprint.id,
+    );
+    const active = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
+    expect(active.ok && active.data.sprint).toEqual({ name: "Card sprint", startDate: "2026-12-28", endDate: "2027-01-10" });
+  });
+
   it("rejects invalid input and an unauthenticated caller", async () => {
     const { owner, workspace, project } = await setup();
     const { projectNavAction } = await import("@/app/actions/project-nav");

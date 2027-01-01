@@ -44,7 +44,7 @@ export function ClosedThreadsSummary({
         aria-expanded={open}
         aria-controls={regionId}
         onClick={onToggle}
-        className="flex w-fit items-center gap-1 rounded-md py-1 pr-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 max-md:min-h-11"
+        className="flex w-fit items-center gap-1 rounded-md py-1 pr-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <ChevronRight className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} aria-hidden="true" />
         {t("closedThreadsCount", { count })}

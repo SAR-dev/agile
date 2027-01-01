@@ -14,7 +14,7 @@ const projectScope = z.object({
 });
 
 export const createProjectSchema = projectScope.extend({
-  name: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(15),
   description: z.string().max(2000).optional(),
   leadId: z.uuid().nullable().optional(),
   /** Start from a project template's structure (D5). */
@@ -53,7 +53,7 @@ export const deleteProjectTemplateSchema = z.object({
 });
 
 export const updateProjectSchema = projectScope.extend({
-  name: z.string().min(1).max(120).optional(),
+  name: z.string().trim().min(1).max(15).optional(),
   description: z.string().max(2000).nullable().optional(),
   leadId: z.uuid().nullable().optional(),
   cycleEnabled: z.boolean().optional(),

@@ -213,7 +213,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 **For:** Workspace owner
 
 1. **API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.
-2. **Notifications and webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.
+2. **Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.
    - **Inbound endpoints** (**Settings → Git → Advanced**) connect a git host by hand. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.
    - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. Board cards show the most urgent PR/MR status: failed checks first, then requested changes, open, draft and merged. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.
    - **Two-way sync** (same page, owners only): connect GitHub (server-wide GitHub App installation) or GitLab (project/group token), then map each repository to a project. For GitHub, the server operator must first grant your installation ID to the workspace (`GITHUB_APP_INSTALLATIONS`). Tickets in that project gain a **Create branch in Git** button (the copy-branch command stays as fallback), each newly linked PR/MR gets one comment with just the ticket key and link, and **Backfill PRs** imports open and recently closed PRs without firing automations.
@@ -243,7 +243,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Project lead
 
-1. Open **Project settings** (/w/demo/p/DEMO/settings) to edit the name, key, lead, triage assignees, and archive state.
+1. Open **Project settings** (/w/demo/p/DEMO/settings). Settings are organised into tabs — General (name, key, lead), Members, Workflow (workflow per type, cycle automation, triage), Fields, Labels & components, Releases, Templates, Docs, and Danger zone (archive) — kept in the URL (`?tab=members`), so a tab can be linked and reloaded. Edit the name, key, lead, triage assignees, and archive state from the matching tab; leaving a tab with unsaved changes asks first.
 2. List members and grant **lead**, **member**, or **viewer** roles; flip **Restricted project** to limit access to listed people.
 3. Removing the last listed person does not reopen a restricted project; turn the switch off explicitly to open it.
 
@@ -438,9 +438,9 @@ Agile has two workspace roles and a separate system-admin role.
 ## Finding your way around
 
 - `/w` lists the workspaces you belong to; `/w/<ws>` opens a workspace overview and `/w/<ws>/projects` its projects.
-- The left rail keeps Workspaces, Home, Projects, Meetings, Reports, Wiki, Settings, AI chat and your account one click away. The sidebar shows the section's pages and your starred entries (project sidebars leave these to the rail).
-- Below **Projects**, the rail lists only the projects you have starred (from the Projects list) and the project you are currently in. The list shows on screens 768px and wider. If you have not starred any project, the rail says so (a star icon when collapsed) and links to the Projects list. The middle of the rail scrolls; the workspace menu at the top and the items at the bottom stay in place.
-- The top bar holds the breadcrumb, search, `+ Create`, notifications and sign out.
+- The left sidenav lists Home, Projects, Wiki, Reports, Day plan, AI chat (when enabled), Meetings, Notes and Settings as icon-and-label rows, followed by your starred (favourite) projects and the project you are in under **Projects** with their full names. Inside a project only its own row is highlighted. It starts folded to icons, with names in tooltips; the button at the top left opens it and your choice is remembered. It also folds while an AI chat panel is docked. The avatar at the foot links to your profile; the account area's sidebar then groups Account, Switch workspace (your workspaces with the current one ticked, then **All workspaces**) and Help (**Feedback**, **Documentation**), with **Log out** at the bottom. The context sidebar shows the section's pages.
+- Inside a project, the card at the top of the sidebar shows the project's full name and icon (no white card background), plus which day of the active sprint it is (one dot per day, up to 14).
+- The top bar holds the workspace name (links to its home), the breadcrumb, the search button, `+ Create` and notifications.
 - `⌘K` opens the command palette for tickets, pages and actions. Press `C` to create work, `/` to focus search, `M` to write a comment, and `?` for shortcut help.
 
 ## Working with tickets
@@ -481,7 +481,7 @@ Project settings cover the project name and key, icon, restricted-access switch 
 
 ## Wiki
 
-- **Project docs:** a space linked to a project (**Project settings**, project lead or workspace owner) is that project’s Docs. Its pages show the project sidebar to people who can view the project, with **All spaces** leading back to the wiki. A space belongs to one project at a time: unlink it before linking it elsewhere. The rail’s **Documentation** item is the app’s own help guides, not your wiki.
+- **Project docs:** a space linked to a project (**Project settings**, project lead or workspace owner) is that project’s Docs. Its pages show the project sidebar to people who can view the project, with **All spaces** leading back to the wiki. A space belongs to one project at a time: unlink it before linking it elsewhere. The account menu’s **Documentation** item is the app’s own help guides, not your wiki.
 - **Spaces and pages:** spaces have their own access levels; pages form a hierarchy shown in the sidebar tree. Page-level permissions add finer control.
 - **Edit and publish:** editing autosaves a private draft. Publishing merges non-overlapping changes with the current version and shows conflict panels when the same block changed on both sides. Every publish creates a version you can inspect or restore.
 - **Collaboration:** inline comments, reactions, labels, backlinks, ticket references and page templates. Closed and pinned comment threads work as on tickets.

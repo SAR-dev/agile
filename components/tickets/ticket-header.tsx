@@ -53,6 +53,7 @@ export function TicketHeader({
   gitBranchTargets = [],
   parents = [],
   canEdit = false,
+  readOnlyTitle = false,
   className,
 }: {
   ws: string;
@@ -74,6 +75,8 @@ export function TicketHeader({
   /** Candidates for the parent picker, including the current parent. */
   parents?: ParentOption[];
   canEdit?: boolean;
+  /** Side panel shows a plain title; the full page offers inline editing. */
+  readOnlyTitle?: boolean;
   className?: string;
 }) {
   const t = useTranslations("tickets");
@@ -269,21 +272,13 @@ export function TicketHeader({
         {/* The side panel shows this trail in its own header row. */}
         {!panel && ticket.parentKey ? (
           <nav aria-label={t("parent")} className="flex basis-full items-center gap-1.5 font-mono text-xs text-muted-foreground">
-            <ParentTrail
-              ws={ws}
-              workspaceId={workspaceId}
-              ticketKey={ticketKey}
-              parentKey={ticket.parentKey}
-              parents={parents}
-              canEdit={canEdit}
-            />
-            <span>{ticketKey}</span>
+            <ParentTrail ws={ws} ticketKey={ticketKey} parentKey={ticket.parentKey} parents={parents} />
           </nav>
         ) : null}
         <TypeDot type={ticket.type} color={ticket.typeColor} label={ticket.typeName} />
         {panel || ticket.parentKey ? null : <TicketKey projectKey={ticket.projectKey} number={ticket.number} />}
         <BlockedBadge count={ticket.blocked ? 1 : 0} />
-        <InlineTitle value={ticket.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />
+        <InlineTitle value={ticket.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading readOnly={readOnlyTitle} />
         {panel && actionsSlot ? createPortal(actions, actionsSlot) : actions}
       </header>
       <MoveTicketDialog

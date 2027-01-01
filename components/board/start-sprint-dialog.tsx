@@ -131,6 +131,7 @@ function StartSprintDialog({
                 <Label htmlFor="sprint-name">{t("name")}</Label>
                 <Input
                   id="sprint-name"
+                  autoFocus
                   value={form.name}
                   aria-invalid={fieldErrors.name ? true : undefined}
                   aria-describedby={fieldErrors.name ? "sprint-name-error" : undefined}

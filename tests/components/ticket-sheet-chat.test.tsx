@@ -19,6 +19,10 @@ vi.mock("@/app/actions/tickets", () => ({
   })),
 }));
 vi.mock("@/components/tickets/ticket-view", () => ({ TicketView: () => <div>Full ticket body</div> }));
+vi.mock("@/components/shell/workspace-shell", () => ({
+  useShellDock: () => ({ available: true, ticketDocked: true }),
+  ShellDock: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock("@/app/actions/project-chat", () => ({
   latestSubjectChatAction: (input: unknown) => latest(input),
   subjectContextAction: vi.fn(async () => ({
@@ -35,6 +39,7 @@ vi.mock("@/app/actions/project-chat", () => ({
   removeChatSubjectAction: vi.fn(async () => ({ ok: true, data: null })),
 }));
 
+import { getTicketViewAction } from "@/app/actions/tickets";
 import { TicketSheet } from "@/components/tickets/ticket-sheet";
 
 afterEach(() => cleanup());
@@ -46,6 +51,7 @@ describe("Ask AI in the ticket side panel", () => {
         <TicketSheet workspaceId="ws-1" ticketKey="ENG-1" open onOpenChange={vi.fn()} />
       </NextIntlClientProvider>,
     );
+    expect(getTicketViewAction).toHaveBeenCalledWith({ workspaceId: "ws-1", key: "ENG-1", mode: "panel" });
     fireEvent.click(await screen.findByRole("button", { name: en.projectChat.askAi }));
     expect(latest).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", subject: { kind: "ticket", id: "t1" } });
 

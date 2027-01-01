@@ -181,14 +181,13 @@ describe("ProjectChatPanel docked on a wide screen", () => {
 
     expect(await screen.findByRole("region", { name: "AI chat" })).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "AI chat" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
-    // The project on screen is picked, and history covers the whole workspace.
-    expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("ENG");
-    expect(await screen.findByText("No project")).toBeTruthy();
-    // Opening a chat of no project moves the picker there.
-    fireEvent.click(screen.getByRole("button", { name: /^Old question/ }));
+    expect(screen.queryByRole("button", { name: "Collapse sidebar" })).toBeNull();
+    // No project selector; history search is always visible.
+    expect(screen.queryByRole("combobox", { name: "Project" })).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Search chats" })).toBeTruthy();
+    // Opening a chat of no project keeps the history visible.
+    fireEvent.click(await screen.findByRole("button", { name: /^Old question/ }));
     expect(await screen.findByRole("region", { name: "AI chat" })).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("No project");
     // The page is hidden, not removed.
     expect(screen.getByText("page body").closest("main")?.classList.contains("hidden")).toBe(true);
 

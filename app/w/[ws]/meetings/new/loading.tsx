@@ -1,6 +1,6 @@
-import { MeetingFormSkeleton } from "@/components/meetings/meeting-form-skeleton";
+import { PageSkeleton } from "@/components/system/page-skeleton";
 
-/** Fallback while the form page streams in; the shell is already on screen from the layout. */
+/** Shell page fallback: the shared `PageSkeleton` geometry, nothing else. */
 export default function MeetingFormLoading() {
-  return <MeetingFormSkeleton />;
+  return <PageSkeleton />;
 }

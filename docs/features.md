@@ -5,7 +5,7 @@ A concise, code-verified map of what Agile provides today. For step-by-step usag
 ## 1. Access & navigation
 
 - **Invitation-only membership:** no public sign-up or self-service workspace creation; passwordless sign-in by 6-digit email code or single-use magic link, optional OIDC SSO and TOTP 2FA with recovery codes, session view/revocation and Postgres-backed rate limits.
-- **Persistent app shell:** collapsible rail, contextual sidebars, top bar with breadcrumbs, language/theme switchers and notification bell, plus mobile navigation; remembers the last workspace and project.
+- **Persistent app shell:** collapsible rail, contextual sidebars, top bar with breadcrumbs, language/theme switchers and notification bell, ; desktop only — mobile will be a separate application; remembers the last workspace and project.
 - **Home views, Dashboard and Project Overview:** assigned to me, watching, mentions, active sprints, recent/starred/activity/saved views; sprint progress, "needs attention", my work, next release, upcoming meetings and linked docs.
 - **Search and shortcuts:** full-text and Japanese trigram search with ticket-key lookup and `key:`/`status:`/`assignee:`/`label:`-style filters; `⌘K` command palette, `/`, `C`, `E`, `M`, `?` and `G` chords, keyboard card dragging and starring of projects, spaces and pages.
 

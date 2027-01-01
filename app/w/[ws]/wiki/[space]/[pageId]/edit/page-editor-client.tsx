@@ -5,8 +5,18 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { getDraftAction, pageLinkResolveAction } from "@/app/actions/wiki-pages";
+import { archivePageAction, getDraftAction, pageLinkResolveAction } from "@/app/actions/wiki-pages";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { PagePicker } from "@/components/wiki/editor/page-picker";
 import type { TicketChipData } from "@/components/wiki/editor/ticket-node";
@@ -62,6 +72,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const { workspaceSlug, workspaceId, spaceKey, pageId } = props;
   const router = useRouter();
   const t = useTranslations("wikiPage");
+  const terr = useTranslations("errors");
   const tai = useTranslations("ai");
   const tc = useTranslations("common");
   const searchMembers = useMemberSearch(workspaceId);
@@ -116,6 +127,8 @@ export function PageEditorClient(props: PageEditorClientProps) {
     if (conflict && !publishing) setPublishOpen(false);
   }, [conflict, publishing]);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+  const [archiveOpen, setArchiveOpen] = React.useState(false);
+  const [archiving, setArchiving] = React.useState(false);
   const [closeConfirmOpen, setCloseConfirmOpen] = React.useState(false);
   const {
     insertOpen,
@@ -178,6 +191,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
             onInsertTemplate={() => setInsertOpen(true)}
             onSaveTemplate={() => setSaveTemplateOpen(true)}
             onDiscard={() => setDiscardOpen(true)}
+            onArchive={() => setArchiveOpen(true)}
             onPublish={() => setPublishOpen(true)}
             onDone={() => {
               if (saveState === "saved") {
@@ -289,6 +303,42 @@ export function PageEditorClient(props: PageEditorClientProps) {
         onDiscard={() => void discardDraft()}
         discarding={discarding}
       />
+
+      <AlertDialog open={archiveOpen} onOpenChange={(open) => !archiving && setArchiveOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("archiveTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("archiveBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={archiving}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={archiving}
+              aria-busy={archiving || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (archiving) return;
+                setArchiving(true);
+                void archivePageAction({ workspaceId: props.workspaceId, pageId: props.pageId })
+                  .then((result) => {
+                    if (!result.ok) {
+                      toast.error(result.error.message);
+                      return;
+                    }
+                    setArchiveOpen(false);
+                    toast.success(t("pageArchived"));
+                    window.clearTimeout(timer.current);
+                    router.push(base);
+                  })
+                  .catch(() => toast.error(terr("unexpected")))
+                  .finally(() => setArchiving(false));
+              }}
+            >
+              {t("archive")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

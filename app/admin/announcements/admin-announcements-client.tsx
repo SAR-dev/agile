@@ -285,7 +285,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
           </fieldset>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-2 border-border max-lg:border-t max-lg:pt-4 lg:border-l lg:pl-5">
+        <div className="flex min-w-0 flex-col gap-2 border-border lg:border-l lg:pl-5">
           <span className="text-xs font-medium">{t("preview")}</span>
           <div aria-hidden="true" className="overflow-hidden rounded-lg border border-border bg-background">
             <div className={cn("px-4 py-2 text-center text-sm break-words", announcementToneClass(kind))}>
@@ -318,7 +318,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
                   <TableHead className="pl-3">{t("message")}</TableHead>
                   <TableHead>{t("style")}</TableHead>
                   <TableHead>{t("announcementStatus")}</TableHead>
-                  <TableHead className="max-lg:hidden">{t("published")}</TableHead>
+                  <TableHead className="">{t("published")}</TableHead>
                   <TableHead className="pr-3 text-right">
                     <span className="sr-only">{t("actions")}</span>
                   </TableHead>
@@ -337,7 +337,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
                     <TableCell>
                       <Lozenge tone={STATUS[row.status].tone}>{t(STATUS[row.status].label)}</Lozenge>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground max-lg:hidden">{row.createdAt}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{row.createdAt}</TableCell>
                     <TableCell className="pr-3">
                       <div className="flex justify-end gap-1.5">
                         <Button

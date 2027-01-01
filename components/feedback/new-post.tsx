@@ -72,10 +72,7 @@ function NewPostForm({ limits, onClose }: { limits: PhotoLimits; onClose: () => 
         if (!next) close();
       }}
     >
-      <DialogContent
-        showClose={false}
-        className="max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-w-xl"
-      >
+      <DialogContent showClose={false} className="sm:max-w-xl">
         <form onSubmit={submit} aria-label={t("newPost")} className="flex flex-col gap-4">
           <DialogTitle>{t("newPost")}</DialogTitle>
           <DialogDescription>{t("privacyNotice")}</DialogDescription>

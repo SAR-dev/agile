@@ -14,7 +14,7 @@ Warm Paper is the only visual system: this skill wins on color, font, radius and
 - Warm paper neutrals; color is for status, priority, type, and the single primary action. Everything else is a neutral.
 - Dense but breathable: 13px text, 28-32px controls, 8px radius, borders over shadows (shadows only on floating layers: popover, menu, dialog, toast).
 - Keyboard first: visible focus ring, shortcut hints in mono (`⌘K`, `C`, `G B`).
-- Responsive on mobile, not mobile-friendly. The layout has to fit and stay usable at 390px (nothing overflows sideways), but this is not a mobile product: no touch-only flows, oversized tap targets or mobile-first interactions. Desktop is the design target; a phone just has to render it sensibly.
+- Desktop only. This is the desktop product; mobile will be a separate application. No phone layouts, touch-only flows or mobile-first interactions.
 - Pages are built from existing components. If something is missing, add it to `components/ui` and to `/showcase` before using it in a page.
 
 ## Tokens (all live in `app/globals.css`; use token classes, never raw hex)
@@ -72,30 +72,66 @@ Rules:
 
 ## App shell
 
-Light rail (`bg-rail`; 52px icon-only by default, expandable to 180px with labelled rows from 768px via the collapse/expand toggle at the bottom of the rail, remembered in `localStorage`): workspace tile (primary, named after the workspace), Workspaces, Home (also active on the dashboard), Projects, Meetings, Reports, Wiki, Settings, then in the bottom group the workspace switcher and the account avatar; icons `strokeWidth` 1.5. Notifications (bell) and Search live in the top bar, not the rail. Admin has no rail: the sidebar (and the phone section menu) starts with a static System admin title tile (no workspace menu) and ends with the account menu and the collapse/expand toggle; from 768px the admin sidebar can be collapsed to the 52px icon strip like the rail, the choice is remembered in `localStorage`; with no workspace (guest or none yet) it has no workspace links. 220px sidebar (`bg-sidebar`, user-resizable 180 to 400px from 768px with `ResizeHandle` and `useResizableWidth` from `components/ui/resize-handle.tsx`; the full ticket page uses the same pair for its details column, 240 to 480px, and has no outer padding so column borders meet the shell): area title with mono key, nav items 30px with an icon at every width (collapses to a 52px icon strip while a panel is docked or the user collapses the admin column, with the label in `sr-only` and `title`), active item `bg-primary-subtle` + 600 weight, `STARRED` label at 11px. Rail and sidebar entries are defined once in `components/shell/nav-items.ts` (`railItems`, `sidebarFor`): each item carries its `icon`, so add new entries there, never a string-keyed icon map and never a first-letter fallback. 44px top bar: breadcrumb (last part 600), search button opening the command palette, primary `+ Create`, bell, sign out. The feedback board (`/feedback`) also has no rail: its sidebar has Back to app at the top, the type filter, and the account menu at the foot. Under 768px the sidebar is hidden (`hidden md:flex`) and `MobileNav` shows its items plus starred entries as scrolling tabs, each with the same icon as the sidebar; the board scrolls horizontally, with no scrollbar and edge arrows (`components/board/board-scroller.tsx`).
+The top bar (44px, full width) and the rail are one warm edge (`bg-rail`); the page sits inside it with a bordered `rounded-tl-2xl` corner. Top bar: workspace name (link to its home), breadcrumb (last part 600), centred search opening the command palette, `+ Create`, bell. Sidenav (52px icon strip by default and while an AI chat panel is docked; 180px icon + label rows when opened): one row per global area (Home, Projects, Wiki, Reports, Day plan, AI chat, Meetings, Notes, Settings), starred projects under a **Starred** label with their full names, and the avatar at the foot linking to `/account/profile`. The active row is solid `bg-primary text-primary-foreground`. Clicking the avatar opens the account area, whose context sidebar groups Account, Switch workspace (current ticked) and Help (Feedback, Documentation), with Log out at the bottom. Admin has the same sidenav and a sidebar grouped Manage, Monitor, System. The feedback board has no rail.
 
-The shell is rendered once by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` and `app/admin/layout.tsx` through `WorkspaceShell`, so the rail, sidebar, top bar, bell and command palette survive navigation. Admin pages use the `admin` section with Overview/Users/Workspaces/Activity/Health/Audit/Announcements/Image processing/Video processing/Virus scanning.
+Sidebar (`bg-sidebar`, 220px, resizable 180 to 400px; narrows to a 52px icon strip while a panel is docked): the header is `h-14` with a bottom border, level with the page header (see **Page structure** below) — in a project it is `ProjectCard` (the active sprint as one dot per day, no project name), elsewhere the area title. The active item is solid `bg-primary text-primary-foreground`. Entries are defined once in `components/shell/nav-items.ts` and `project-nav-items.ts` (groups Work, Plan, Team and insights): each carries its `icon`. Desktop only: no phone nav.
+
+The shell is rendered once by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` and `app/admin/layout.tsx` through `WorkspaceShell`, so it survives navigation. Anything sticky below the top bar uses `top-[calc(44px+var(--banner-height))]`.
 
 ## Navigation and loading
 
-- **Pages are content only.** Never render a frame inside a page: start it with `<ShellBreadcrumb items={[workspace.name, project.key, "Board"]} />` and put the content in its own `p-5` wrapper. Section, project key, space key and settings item are derived from the URL in `components/shell/shell-nav.ts`; the breadcrumb carries what the URL cannot know (page, sprint and space titles).
+- **Pages are content only.** Never render a frame inside a page and never give a page its own `p-5` wrapper, max width or `mx-auto`: start it with `<ShellBreadcrumb items={[workspace.name, project.key, "Board"]} />`, then `PageHeader` and `PageBody` (see **Page structure** below; only Reading and Full height pages may skip them). Section, project key, space key and settings item are derived from the URL in `components/shell/shell-nav.ts`; the breadcrumb carries what the URL cannot know (page, sprint and space titles).
 - **Links, not loads.** Navigate with `<Link>` (the shell's nav items already are). Never a raw `<a href>` and never `router.push` for plain navigation — a full document load remounts the shell. Nav links mount `NavProgress`, the 2px top bar shown while that route is pending.
 - **`not-found.tsx` lives in the workspace and account segments** (shell-preserving). Login, auth, invite, docs and showcase intentionally have no local error/not-found boundary: failures there use the root navbar + 500 page by design.
-- **Every streaming segment has `loading.tsx`.** Build it from `components/system/skeleton-variants.tsx` inside the standard page wrapper, with `aria-busy` and an `sr-only` "Loading…". It sits inside the shell, so only the page area is replaced. The layouts that render the shell wrap their lookups in `Suspense` with `ShellSkeleton` as the fallback, because a `loading.tsx` never covers its own segment's layout: any new shell layout needs the same wrapper or a first load shows no nav.
+- **Every streaming segment has `loading.tsx`.** Inside the shell it renders `PageSkeleton` (`components/system/page-skeleton.tsx`) and nothing else — the same `h-14` header and `max-w-page` body as the real page, with `aria-busy` and an `sr-only` "Loading…". Chat and Notes are the only exceptions, with column-shaped `ChatSkeleton`/`NotesSkeleton`. It sits inside the shell, so only the page area is replaced. The layouts that render the shell wrap their lookups in `Suspense` with `ShellSkeleton` as the fallback, because a `loading.tsx` never covers its own segment's layout: any new shell layout needs the same wrapper or a first load shows no nav. `ShellSkeleton` picks its page area by path (Chat/Notes skeletons there, `PageSkeletonBody` elsewhere) so a first load and a later navigation look the same. Client-side waits inside a page already on screen keep a plain `Skeleton` block of the final size; they never draw a second page layout.
 - **Overlay motion is CSS only.** Dialog, sheet, popover, dropdown and tooltip use `overlay-in` / `overlay-out` (120ms fade) and side sheets use `sheet-in` / `sheet-out`; the keyframes and `@utility` rules live in `app/globals.css`. No `animate-in` classes (the plugin is not installed) and nothing longer than 120ms.
 - **Lightbox stays dark in both themes.** The shared image `Lightbox` (attachments, comments, descriptions) is full-viewport on the `--lightbox` token backdrop with `--lightbox-foreground` chrome, fit/zoom controls, click-to-zoom drag-pan, side arrows and download-original. Always dark via tokens — never `dark:` classes or raw hex — because photos need a neutral surround.
 - **Reduced motion wins.** `app/globals.css` ends with a `prefers-reduced-motion` block that neutralises every animation and transition; keep new motion inside those utilities so it is covered.
-- **Page geometry.** Page padding is `p-5`. List and form pages use `mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5`; workspace settings forms use `max-w-4xl`; board, backlog, ticket detail and the wiki reading views run full width. Card padding: `p-4` for a section card with a heading, `p-3` for compact tiles (stat tile, mini card), `p-2` for a dense list inside a card.
+### Page structure
+
+Every page is `ShellBreadcrumb` → `PageHeader` → optional tabs or toolbar → `PageBody`. Use `PageHeader` + `PageBody` from `components/shell/page-header.tsx`: the header divider spans the whole content area, while title/meta/actions and the body sit in a left-aligned box capped by `--page-max-width` (`1200px`, `max-w-page`, no `mx-auto`).
+
+```
+top bar 44px
+rail │ sidebar        │ page header   h-14  ─┐ same line
+     │ sidebar header │ tabs or toolbar      │
+     │   h-14        ─┘ page body           │
+     │ items          │
+```
+
+**Sidebar**
+
+1. Order: header, items (grouped), optional extra block (page tree), footer.
+2. The header is always `h-14` with a bottom border, level with the page header. It shows the area title; in a project, the sprint progress, or "Project" when no sprint is active.
+3. Items are 30px, each with an icon. The active item is solid primary.
+4. The sidebar holds places to go. Filters belong in the page toolbar. Facets of one page are tabs. Existing `?view=` lists (Home, Reports, Notifications) count as places.
+5. Some areas have no sidebar, and stay that way: Projects, Day plan, Meetings, Search and people profiles. A new area without a sidebar is added to that list.
+
+**Page body**
+
+| Page type | Width | Used for |
+|---|---|---|
+| Standard | `max-w-page` | Overview, lists, home, admin |
+| Data | `wide` | Board, backlog, tickets, roadmap, calendar, reports |
+| Settings and forms | `max-w-page`, section cards `max-w-2xl` | All settings, account, create and edit forms |
+| Reading | Own frame (`WikiPageFrame`, ticket detail) | Wiki page and editor, ticket |
+| Full height | Fills the viewport | Chat, notes |
+
+- Only Reading and Full height pages may skip `PageHeader` or `PageBody`.
+- No page sets its own max width or `mx-auto` outside these types.
+- Header actions sit on the right; one primary action at most.
+- A page with tabs keeps the title fixed and changes only the body.
+- Card padding: `p-4` for a section card with a heading, `p-3` for compact tiles (stat tile, mini card), `p-2` for a dense list inside a card.
 - **Empty, loading, error:** one `EmptyState` per empty section (a popover or palette result list may stay plain text), `Spinner` plus text for an inline wait, and a shared `InfoBox` for read-only and scope notices — do not hand-write the muted box.
 
 ## Patterns
 
-- **Page header:** title `text-2xl font-semibold`, meta in muted text on the same baseline, actions right-aligned (`Button variant="secondary"`). Pages with a dense meta line and many actions (the wiki page) pass `singleRow`: one row from `md` up, and below `md` the title and actions share row one with the meta on row two. All actions in such a cluster share one size (`size="sm"` / `icon-sm`, 32px on phones).
+- **Page header:** title `text-2xl font-semibold`, meta in muted text on the same baseline, actions right-aligned (`Button variant="secondary"`). Pages with a dense meta line and many actions (the wiki page) pass `singleRow` to keep title, meta and actions on one row. All actions in such a cluster share one size (`size="sm"` / `icon-sm`).
 - **Filter bar:** the search `Input` stays inline; every other list filter lives behind one **Filters** button (`FilterSheet` in `components/ui/filter-sheet.tsx`) that opens a right-side sheet with labelled fields and a fixed Clear all / Apply footer. Applied filters show below the toolbar as removable `ActiveFilterChips` (and as the count on the button), never as a row of pills. Sort, group, columns, saved views and view switches stay in the toolbar; the sheet is a draft until Apply. Fields inside the sheet are real form controls (select, checkbox/toggle, date input) under a `Label` - no chip rows.
 - **Board column:** a 3px top border in the status `bar` color, name (600), count and points in muted text, cards 10px apart, dashed `+ Create` button at the bottom, no column background.
 - **Ticket card:** about 68px; title max two lines; row of type dot, key, epic lozenge, optional Blocked lozenge, then priority icon, points, assignee avatar.
 - **List/table:** `Table` with 11px header labels, 32px rows, hairline separators, hover `bg-accent/60`.
-- **Ticket panel (`TicketSheet`):** from 768px a resizable column in the shell dock (`ShellDock kind="ticket"`): the page stays usable, the sidebar and rail are icon-only, and a docked AI chat is hidden until it closes. Below 768px a full-width `Sheet`. The field list sits to the right only when the panel itself is wide enough (container query).
+- **Ticket panel (`TicketSheet`):** from 768px a resizable column in the shell dock (`ShellDock kind="ticket"`): the page stays usable, the sidebar and rail keep their state, and a docked AI chat is hidden until it closes. Below 768px a full-width `Sheet`. The field list sits to the right only when the panel itself is wide enough (container query).
 - **Time-state lozenge and grouped list row (meetings):** a meeting's state reads as a `Lozenge` (Upcoming `todo`, Today `progress`, Past and Archived `neutral`) next to the title. A meeting list row is one `<Link>` at least 44px high: time column, truncating title, type lozenge, then small muted icons (live link, files), an overlapping avatar stack with `+N`, and a 4px action-item progress bar with `done/total`; avatars and the bar hide below `sm`. Upcoming rows sit under quiet uppercase day headings (Today, Tomorrow, then the date). Kind, project and archived filters live in the shared `MeetingsFilters` sheet; the applied ones show as chips.
 - **People picker card (meetings):** `MeetingAttendeesCard` is a card, not chips in an input: a 32px search box on top opens a `Popover` result list (checkmark = already added, picking toggles and keeps the list open), and the people added are listed beneath with a remove button and a count. Forms that pair fields with such a card (`MeetingForm`) lay themselves out from their own width with a container query (`@container` on the form, `@3xl:` for two columns), so the same form is one column in a dialog or on a phone.
 - **Forms:** label above field (`text-xs font-medium`), inline error text in `text-destructive text-xs`, single primary button right-aligned in the footer.

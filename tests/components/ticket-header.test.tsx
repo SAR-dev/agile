@@ -83,17 +83,15 @@ describe("TicketHeader", () => {
     expect(screen.getByText("Ship the thing")).toBeTruthy();
   });
 
-  it("changes the parent from the trail, for editors only", async () => {
-    mocks.update.mockResolvedValue({ ok: true, data: {} });
+  it("renders the parent and own keys as identical clickable links with no edit button", () => {
     const parents = [1, 2].map((number) => ({ id: `p${number}`, projectKey: "ENG", number, title: `Epic ${number}` }));
-    ui({ ticket: ticket({ parentKey: "ENG-1" }), parents });
-    expect(screen.queryByRole("button", { name: en.tickets.changeParent })).toBeNull();
-    cleanup();
-
     ui({ ticket: ticket({ parentKey: "ENG-1" }), parents, canEdit: true });
-    fireEvent.click(screen.getByRole("button", { name: en.tickets.changeParent }));
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Epic 2/ }));
-    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ workspaceId: "w1", key: "ENG-7", parentId: "p2" }));
+    const parent = screen.getByRole("link", { name: "ENG-1" });
+    const own = screen.getByRole("link", { name: "ENG-7" });
+    expect(parent.getAttribute("href")).toBe("/w/demo/tickets/ENG-1");
+    expect(own.getAttribute("href")).toBe("/w/demo/tickets/ENG-7");
+    expect(parent.className).toBe(own.className);
+    expect(screen.queryByRole("button", { name: en.tickets.changeParent })).toBeNull();
   });
 
   it("copies the ticket link and key", async () => {

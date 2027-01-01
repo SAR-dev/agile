@@ -159,7 +159,7 @@ export function TicketSearchResults({
                 <span className="min-w-0 flex-1 truncate" title={ticket.title}>
                   <MatchedTitle title={ticket.title} term={term} />
                 </span>
-                {ticket.typeName ? <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">{ticket.typeName}</span> : null}
+                {ticket.typeName ? <span className="shrink-0 text-xs text-muted-foreground">{ticket.typeName}</span> : null}
                 <StatusLozenge category={ticket.category} label={ticket.statusName} />
                 {selectedId !== undefined ? (
                   <Check aria-hidden="true" className={cn("size-4 shrink-0 text-primary", !selected && "invisible")} />

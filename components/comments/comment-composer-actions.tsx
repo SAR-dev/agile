@@ -64,7 +64,7 @@ export function CommentComposerActions({
           {length}/{counterMax}
         </span>
       ) : null}
-      <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={onCancel} className="max-md:h-10">
+      <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={onCancel} className="">
         {t("cancel")}
       </Button>
       <Button
@@ -73,7 +73,7 @@ export function CommentComposerActions({
         disabled={!canSubmit || sending}
         aria-busy={sending || undefined}
         onClick={onSubmit}
-        className="max-md:h-10 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+        className="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
       >
         {sending ? <Spinner className="size-3.5" /> : null}
         {submitLabel}

@@ -7,7 +7,11 @@
  */
 :root {
   --banner-height: 0px;
+  --page-max-width: var(--light-page-max-width);
   --radius: 0.5rem;
+
+  --light-page-max-width: 1200px;
+  --dark-page-max-width: 1200px;
 
   --light-background: #fbfaf7;
   --light-foreground: #2b2622;
@@ -228,6 +232,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --page-max-width: var(--dark-page-max-width);
   --background: var(--dark-background);
   --foreground: var(--dark-foreground);
   --card: var(--dark-card);
@@ -304,6 +309,7 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
+    --page-max-width: var(--dark-page-max-width);
     --background: var(--dark-background);
     --foreground: var(--dark-foreground);
     --card: var(--dark-card);
@@ -378,33 +384,26 @@
   }
 }
 
-/* Full-width rail rows: from 768px, only where no sidebar needs the room. */
-/* The context sidebar is an icon strip inside [data-collapsed]; below 768px the shell hides it. */
+/* Desktop-only shell variants: width is controlled by the docked-panel collapsed state, not the viewport. */
 @custom-variant side-narrow {
-  @media (width < 48rem) {
-    @slot;
-  }
   &:where([data-collapsed], [data-collapsed] *) {
     @slot;
   }
 }
 @custom-variant side-wide {
-  @media (width >= 48rem) {
-    &:where(:not([data-collapsed], [data-collapsed] *)) {
-      @slot;
-    }
+  &:where(:not([data-collapsed], [data-collapsed] *)) {
+    @slot;
   }
 }
 
 @custom-variant rail-wide {
-  @media (width >= 48rem) {
-    &:where([data-rail="full"], [data-rail="full"] *) {
-      @slot;
-    }
+  &:where([data-rail="full"], [data-rail="full"] *) {
+    @slot;
   }
 }
 
 @theme inline {
+  --container-page: var(--page-max-width);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

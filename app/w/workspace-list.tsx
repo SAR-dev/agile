@@ -54,12 +54,8 @@ function Row({ workspace }: { workspace: PickerWorkspace }) {
             {activeSprints > 0 ? <Lozenge tone="progress">{t("activeSprintCount", { count: activeSprints })}</Lozenge> : null}
           </span>
           <span className="block truncate font-mono text-xs text-muted-foreground">{workspace.slug}</span>
-          <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums sm:hidden">
-            <span>{t("projectCount", { count: projects })}</span>
-            <span>{t("memberCount", { count: members })}</span>
-          </span>
         </span>
-        <span className="hidden shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:flex">
+        <span className="flex shrink-0 text-right text-xs text-muted-foreground tabular-nums">
           <span className="w-24">{t("projectCount", { count: projects })}</span>
           <span className="w-24">{t("memberCount", { count: members })}</span>
         </span>

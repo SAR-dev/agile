@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -31,8 +31,8 @@ export default async function WorkflowsSettingsPage({ params }: { params: Promis
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("workflows")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("workflows")} meta={t("hint")} />
+      <PageHeader title={nav("workflows")} meta={t("hint")} />
+      <PageBody>
         {workspace.role !== "owner" ? <ReadOnlyNotice reasonKey="readOnlyReasonWorkflows" /> : null}
         <WorkflowsClient
           workspaceId={workspace.id}
@@ -44,7 +44,7 @@ export default async function WorkflowsSettingsPage({ params }: { params: Promis
           people={members.filter((member) => member.deactivatedAt === null).map((member) => ({ id: member.id, name: member.name }))}
           canManage={workspace.role === "owner"}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

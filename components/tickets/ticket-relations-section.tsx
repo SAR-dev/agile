@@ -6,13 +6,21 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createTicketAction, createTicketLinkAction, removeTicketLinkAction, searchLinkableTicketsAction } from "@/app/actions/tickets";
+import {
+  createTicketAction,
+  createTicketLinkAction,
+  removeTicketLinkAction,
+  searchLinkableTicketsAction,
+  updateTicketAction,
+} from "@/app/actions/tickets";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { CollapsibleSection } from "@/components/disclosure/collapsible-section";
 import { type ChildTicket, ChildTickets } from "@/components/tickets/child-tickets";
 import { CreateTicketDialog } from "@/components/tickets/create-ticket-dialog";
 import { LinkTicketForm } from "@/components/tickets/link-ticket-form";
 import { LinkedTickets, type LinkGroup, type TicketRelation } from "@/components/tickets/linked-tickets";
+import { ParentPicker } from "@/components/tickets/pickers/entity-pickers";
+import type { ParentOption } from "@/components/tickets/pickers/types";
 import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
 import type { TicketDetail } from "@/lib/tickets/types";
 import { formatTicketKey } from "@/lib/utils";
@@ -27,11 +35,15 @@ export function TicketRelationsSection({
   workspaceId,
   ticket,
   parent,
+  parents = [],
+  canEdit = false,
 }: {
   ws: string;
   workspaceId: string;
   ticket: TicketDetail;
   parent?: { title: string };
+  parents?: ParentOption[];
+  canEdit?: boolean;
 }) {
   const t = useTranslations("tickets");
   const terr = useTranslations("errors");
@@ -40,6 +52,21 @@ export function TicketRelationsSection({
   const key = formatTicketKey(ticket.projectKey, ticket.number);
   const [childDialogOpen, setChildDialogOpen] = React.useState(false);
   const [childTitle, setChildTitle] = React.useState("");
+  const [parentBusy, setParentBusy] = React.useState(false);
+
+  const changeParent = async (parentId: string) => {
+    if (parentBusy || parentId === (ticket.parentId ?? "")) return;
+    setParentBusy(true);
+    try {
+      const result = await updateTicketAction({ workspaceId, key, parentId: parentId || null });
+      if (!result.ok) toast.error(result.error.message);
+      else refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setParentBusy(false);
+    }
+  };
 
   const children: ChildTicket[] = ticket.children.map((child) => ({
     id: child.id,
@@ -109,10 +136,19 @@ export function TicketRelationsSection({
         <div data-slot="parent-ticket" className="flex min-h-8 basis-full items-center gap-2 px-1 text-sm">
           <CornerLeftUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="shrink-0 font-medium">{t("parent")}</span>
-          <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="flex min-w-0 items-center gap-2 hover:underline">
-            <span className="shrink-0 font-mono text-xs text-muted-foreground">{ticket.parentKey}</span>
-            <span className="truncate">{parent.title}</span>
-          </Link>
+          {canEdit ? (
+            <ParentPicker
+              className="min-w-0 flex-1"
+              parents={parents}
+              value={ticket.parentId ?? ""}
+              onValueChange={(value) => void changeParent(value)}
+            />
+          ) : (
+            <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="flex min-w-0 items-center gap-2 hover:underline">
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">{ticket.parentKey}</span>
+              <span className="truncate">{parent.title}</span>
+            </Link>
+          )}
         </div>
       ) : null}
       <CollapsibleSection

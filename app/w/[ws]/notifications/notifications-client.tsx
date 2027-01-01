@@ -15,7 +15,7 @@ import {
 import { DayGroupHeader } from "@/components/notifications/day-group-header";
 import { NotificationItem } from "@/components/notifications/notification-item";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { type NotificationFilter, notificationFilterFromParam } from "@/components/shell/shell-nav";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -441,7 +441,7 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
   const showPrioritySections = (tab === "all" || tab === "unread") && highRows.length > 0 && normalRows.length > 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+    <>
       <PageHeader
         title={t("title")}
         meta={t("meta", { count: remaining })}
@@ -462,31 +462,33 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
           </>
         }
       />
-      {visible.length === 0 ? (
-        <EmptyState
-          icon={<Bell />}
-          title={t("allCaughtUp")}
-          className="mt-1"
-          action={
-            <Button variant="link" asChild>
-              <Link href="/account/notifications">{t("manageSettings")}</Link>
-            </Button>
-          }
-        />
-      ) : showPrioritySections ? (
-        <div className="flex flex-col gap-5">
-          <section className="flex flex-col gap-2">
-            <h2 className="px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("groupPriority")}</h2>
-            <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(highRows)}</div>
-          </section>
-          <section className="flex flex-col gap-2">
-            <h2 className="px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("groupOther")}</h2>
-            <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(normalRows)}</div>
-          </section>
-        </div>
-      ) : (
-        <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(visible)}</div>
-      )}
-    </div>
+      <PageBody>
+        {visible.length === 0 ? (
+          <EmptyState
+            icon={<Bell />}
+            title={t("allCaughtUp")}
+            className="mt-1"
+            action={
+              <Button variant="link" asChild>
+                <Link href="/account/notifications">{t("manageSettings")}</Link>
+              </Button>
+            }
+          />
+        ) : showPrioritySections ? (
+          <div className="flex flex-col gap-5">
+            <section className="flex flex-col gap-2">
+              <h2 className="px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("groupPriority")}</h2>
+              <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(highRows)}</div>
+            </section>
+            <section className="flex flex-col gap-2">
+              <h2 className="px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("groupOther")}</h2>
+              <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(normalRows)}</div>
+            </section>
+          </div>
+        ) : (
+          <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(visible)}</div>
+        )}
+      </PageBody>
+    </>
   );
 }

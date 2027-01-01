@@ -109,13 +109,13 @@ export function PendingInvitesTable({
                       type="button"
                       variant="secondary"
                       size="sm"
-                      className="max-sm:size-7 max-sm:px-0"
+                      className=""
                       aria-label={t("resendInvitationTo", { email: invite.email })}
                       disabled={busyId === invite.id}
                       onClick={() => void resend(invite.id)}
                     >
                       <RotateCw className="size-4" />
-                      <span className="max-sm:sr-only">{t("resend")}</span>
+                      <span className="">{t("resend")}</span>
                     </Button>
                   )}
                   <Button

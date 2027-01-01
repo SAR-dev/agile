@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { isShowcaseGroupId, SHOWCASE_GROUPS, type ShowcaseGroupId } from "./groups";
 
@@ -114,81 +113,57 @@ export function ShowcaseNav({ contentId }: { contentId: string }) {
   };
   const groups = buildGroups(items, labels);
 
-  if (items.length === 0) return <div className="lg:w-[200px]" aria-hidden="true" />;
+  if (items.length === 0) return <div className="w-[200px]" aria-hidden="true" />;
 
   return (
-    <>
-      <div className="sticky top-0 z-20 -mx-5 flex gap-2 border-b border-border bg-background/95 px-5 py-2 backdrop-blur lg:hidden">
-        <Select value={activeId} onValueChange={goTo}>
-          <SelectTrigger aria-label={t("jumpToSection")} className="w-full">
-            <SelectValue placeholder={t("jumpToSection")} />
-          </SelectTrigger>
-          <SelectContent className="max-h-[60dvh]">
+    <aside className="w-[200px] shrink-0">
+      <div className="sticky top-6 flex max-h-[calc(100dvh-3rem)] flex-col gap-3">
+        <nav aria-label={t("onThisPage")} className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+          <ul className="flex flex-col gap-4">
             {groups.map((group) => (
-              <SelectGroup key={group.id}>
-                <SelectLabel>{group.label}</SelectLabel>
-                {group.items.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.title}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
+              <li key={group.id}>
+                <p id={`showcase-nav-${group.id}`} className="mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                  {group.label}
+                </p>
+                <ul aria-labelledby={`showcase-nav-${group.id}`} className="flex flex-col border-l border-border">
+                  {group.items.map((item) => {
+                    const active = item.id === activeId;
+                    return (
+                      <li key={item.id}>
+                        <a
+                          href={`#${item.id}`}
+                          aria-current={active ? "location" : undefined}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            goTo(item.id);
+                            setActiveId(item.id);
+                          }}
+                          className={cn(
+                            "-ml-px block border-l-2 py-1 pr-1 pl-3 text-xs leading-snug outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30",
+                            active
+                              ? "border-primary font-medium text-foreground"
+                              : "border-transparent text-muted-foreground hover:border-border-strong hover:text-foreground",
+                          )}
+                        >
+                          {item.title}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
             ))}
-          </SelectContent>
-        </Select>
+          </ul>
+        </nav>
       </div>
-      <aside className="hidden lg:block">
-        <div className="sticky top-6 flex max-h-[calc(100dvh-3rem)] flex-col gap-3">
-          <nav aria-label={t("onThisPage")} className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
-            <ul className="flex flex-col gap-4">
-              {groups.map((group) => (
-                <li key={group.id}>
-                  <p
-                    id={`showcase-nav-${group.id}`}
-                    className="mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-                  >
-                    {group.label}
-                  </p>
-                  <ul aria-labelledby={`showcase-nav-${group.id}`} className="flex flex-col border-l border-border">
-                    {group.items.map((item) => {
-                      const active = item.id === activeId;
-                      return (
-                        <li key={item.id}>
-                          <a
-                            href={`#${item.id}`}
-                            aria-current={active ? "location" : undefined}
-                            onClick={(event) => {
-                              event.preventDefault();
-                              goTo(item.id);
-                              setActiveId(item.id);
-                            }}
-                            className={cn(
-                              "-ml-px block border-l-2 py-1 pr-1 pl-3 text-xs leading-snug outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30",
-                              active
-                                ? "border-primary font-medium text-foreground"
-                                : "border-transparent text-muted-foreground hover:border-border-strong hover:text-foreground",
-                            )}
-                          >
-                            {item.title}
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-      </aside>
-    </>
+    </aside>
   );
 }
 
-/** Two-column page frame (section index + content) that collapses to one column below `lg`. */
+/** Two-column page frame (section index + content). */
 export function ShowcaseLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-[1120px] px-5 pb-12 lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10">
+    <div className="mx-auto grid w-full max-w-[1120px] grid-cols-[200px_minmax(0,1fr)] gap-10 px-5 pb-12">
       <ShowcaseNav contentId="showcase-content" />
       <div id="showcase-content" className="min-w-0 pt-8">
         {children}

@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { listAdminUsers } from "@/lib/admin/service";
 import { requireAdminPage } from "../_guard";
@@ -19,11 +19,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("users")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={nav("users")}
-          meta={needle ? t("accountsMatch", { visible: visible.length, total: rows.length }) : t("accounts", { count: rows.length })}
-        />
+      <PageHeader
+        title={nav("users")}
+        meta={needle ? t("accountsMatch", { visible: visible.length, total: rows.length }) : t("accounts", { count: rows.length })}
+      />
+      <PageBody>
         <AdminUsersClient
           query={q}
           currentUserId={ctx.userId}
@@ -39,7 +39,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             workspaces: workspaceCounts.get(row.id) ?? 0,
           }))}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

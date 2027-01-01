@@ -56,7 +56,7 @@ function EpicRow({
         </button>
         <TypeDot type="epic" />
         <TicketKey projectKey={projectKey} number={number} />
-        <span className="min-w-0 flex-1 truncate font-medium max-sm:order-last max-sm:basis-full max-sm:pl-8">{title}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
         {partialHistory ? <Lozenge className="hidden shrink-0 sm:inline-flex">{tp("partialHistory")}</Lozenge> : null}
         <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
           {t("ticketCount", { count: ticketCount ?? 0 })}
@@ -71,7 +71,7 @@ function EpicRow({
         >
           <div className="h-full rounded-full bg-status-done-bar" style={{ width: `${percent}%` }} />
         </div>
-        <span className="w-9 shrink-0 text-right max-sm:ml-auto text-xs text-muted-foreground">{percent}%</span>
+        <span className="w-9 shrink-0 text-right text-xs text-muted-foreground">{percent}%</span>
         <span className="w-14 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground">{t("epicPoints", { done, total })}</span>
       </div>
       {expanded && children ? <div className="ml-5 border-l border-border pl-3">{children}</div> : null}

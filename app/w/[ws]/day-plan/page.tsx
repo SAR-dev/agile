@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { DayPlanClient } from "@/components/day-plan/day-plan-client";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { dayPlanNoticeSeen } from "@/lib/day-plan/notice";
 import { dailyReport, rangeReport } from "@/lib/day-plan/reports";
@@ -49,8 +49,8 @@ export default async function DayPlanPage({
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("dayPlan")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("title")} meta={t("meta")} />
+      <PageHeader title={t("title")} meta={t("meta")} />
+      <PageBody>
         <DayPlanClient
           key={`${workspace.id}:${report.userId}:${report.timeZone}`}
           workspaceId={workspace.id}
@@ -63,7 +63,7 @@ export default async function DayPlanPage({
           initialView={initialView}
           initialTeam={team}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

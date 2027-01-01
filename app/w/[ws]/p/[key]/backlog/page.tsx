@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ProjectIcon } from "@/components/projects/project-icon";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -160,23 +160,26 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("backlog")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader
-          icon={<ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} className="size-6" />}
-          title={nav("backlog")}
-          meta={t("meta", {
-            tickets: unscheduledRows.length,
-            points: unscheduledRows.reduce((sum, ticket) => sum + (ticket.points ?? 0), 0),
-          })}
-          actions={
-            <BacklogActions
-              workspaceId={workspace.id}
-              projectKey={project.key}
-              sprints={sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state }))}
-              incompleteCount={incomplete}
-            />
-          }
-        />
+      <ProjectPageHeader
+        section="backlog"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
+        wide
+        meta={t("meta", {
+          tickets: unscheduledRows.length,
+          points: unscheduledRows.reduce((sum, ticket) => sum + (ticket.points ?? 0), 0),
+        })}
+        actions={
+          <BacklogActions
+            workspaceId={workspace.id}
+            projectKey={project.key}
+            sprints={sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state }))}
+            incompleteCount={incomplete}
+          />
+        }
+      />
+      <PageBody wide>
         <BacklogContent
           workspaceId={workspace.id}
           projectId={project.id}
@@ -205,7 +208,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
             params: saved.params,
           }))}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

@@ -6,6 +6,7 @@ import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { canUseAiChat } from "@/lib/ai/availability";
 import { findUserById, getUserTimeZone } from "@/lib/auth/user";
+import { lastVisitedWorkspaceId } from "@/lib/navigation/last-visited";
 import { getCtx } from "@/lib/permissions/ctx";
 import { avatarSrc } from "@/lib/profile/avatar";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -15,7 +16,7 @@ export const instant = false;
 
 /**
  * Profile, security and notification preferences live outside `/w/[ws]` but get the
- * same rail and sidebar. The workspace tile points at the caller's first workspace
+ * same rail and sidebar. The rail points at the caller's last visited workspace
  * (or the workspace picker when they have none) — signed-out visitors still reach
  * the security page's "sign in" state.
  */
@@ -34,7 +35,8 @@ async function AccountShellLoader({ children }: { children: React.ReactNode }) {
     ctx ? findUserById(ctx.userId) : Promise.resolve(null),
     ctx ? workspaceService.listForUser(ctx) : Promise.resolve([]),
   ]);
-  const first = workspaces[0];
+  const remembered = ctx ? await lastVisitedWorkspaceId(ctx) : null;
+  const first = workspaces.find((workspace) => workspace.id === remembered) ?? workspaces[0];
   const timeZone = ctx ? await getUserTimeZone(ctx.userId) : undefined;
   const aiChat = ctx && first ? await canUseAiChat(ctx, first.id) : false;
   const workspace = first

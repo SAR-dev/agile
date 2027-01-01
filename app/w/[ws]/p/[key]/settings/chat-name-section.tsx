@@ -9,6 +9,7 @@ import { Section } from "@/components/system/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_CHAT_NAME } from "@/lib/ai/chat-name";
+import { useUnsavedGuard } from "./use-unsaved-guard";
 
 type Props = { workspaceId: string; projectKey: string; initial: string };
 
@@ -17,7 +18,9 @@ export function ChatNameSection({ workspaceId, projectKey, initial }: Props) {
   const t = useTranslations("projectSettings");
   const router = useRouter();
   const [name, setName] = useState(initial);
+  const [saved, setSaved] = useState(initial);
   const [busy, setBusy] = useState(false);
+  useUnsavedGuard(name !== saved);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -26,6 +29,7 @@ export function ChatNameSection({ workspaceId, projectKey, initial }: Props) {
       const result = await setProjectChatNameAction({ workspaceId, key: projectKey, name });
       if (!result.ok) return void toast.error(result.error.message);
       setName(result.data.name ?? "");
+      setSaved(result.data.name ?? "");
       toast.success(t("chatNameSaved"));
       router.refresh();
     } finally {

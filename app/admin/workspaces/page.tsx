@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { listAdminWorkspaces } from "@/lib/admin/service";
 import { requireAdminPage } from "../_guard";
@@ -23,8 +23,8 @@ export default async function AdminWorkspacesPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("workspaces")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("workspaces")} meta={t("workspacesTotal", { count: rows.length })} />
+      <PageHeader title={nav("workspaces")} meta={t("workspacesTotal", { count: rows.length })} />
+      <PageBody>
         <AdminWorkspacesClient
           workspaces={rows.map((workspace) => ({
             id: workspace.id,
@@ -42,7 +42,7 @@ export default async function AdminWorkspacesPage() {
             storageBytes: Number(storageBytes.get(workspace.id) ?? 0),
           }))}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

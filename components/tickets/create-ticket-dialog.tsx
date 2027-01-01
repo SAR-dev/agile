@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Priority } from "@/components/ui/ticket-meta";
 import type { ActionResult } from "@/lib/action-result";
+import { isSubmitEnter } from "@/lib/client/enter-submit";
 import { cn, formatTicketKey } from "@/lib/utils";
 import { clearDraft, type NewTicketDraft } from "./create-ticket-draft";
 import { CreateTicketFields } from "./create-ticket-fields";
@@ -264,13 +265,9 @@ function CreateTicketDialog({
           event.preventDefault();
           summaryRef.current?.focus();
         }}
-        className={cn(
-          "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl",
-          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:max-h-[92dvh] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-xl",
-          className,
-        )}
+        className={cn("flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col gap-0 overflow-hidden p-0", className)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+          if (isSubmitEnter(event) && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
             void create();
           }
@@ -351,7 +348,7 @@ function CreateTicketDialog({
           </fieldset>
         </div>
 
-        <DialogFooter className="shrink-0 border-t border-border px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <DialogFooter className="shrink-0 border-t border-border px-5 pt-3 pb-3">
           <Button variant="secondary" disabled={busy} onClick={() => changeOpen(false)}>
             {t("cancel")}
           </Button>

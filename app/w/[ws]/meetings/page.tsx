@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { MeetingsClient } from "@/components/meetings/meetings-client";
 import { MeetingsViewSwitch } from "@/components/meetings/meetings-view-switch";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getUserTimeZone } from "@/lib/auth/user";
 import { todayISO } from "@/lib/format/date";
@@ -54,18 +54,18 @@ export default async function MeetingsPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("meetings")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={nav("meetings")}
-          meta={projectKey}
-          actions={
-            <MeetingsViewSwitch
-              ws={workspace.slug}
-              active="list"
-              filters={{ q: search, kind, project: projectKey, archived: showArchived }}
-            />
-          }
-        />
+      <PageHeader
+        title={nav("meetings")}
+        meta={projectKey}
+        actions={
+          <MeetingsViewSwitch
+            ws={workspace.slug}
+            active="list"
+            filters={{ q: search, kind, project: projectKey, archived: showArchived }}
+          />
+        }
+      />
+      <PageBody>
         <MeetingsClient
           ws={workspace.slug}
           workspaceId={workspace.id}
@@ -81,7 +81,7 @@ export default async function MeetingsPage({ params, searchParams }: Props) {
           search={search}
           kind={kind}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

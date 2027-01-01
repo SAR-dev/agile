@@ -30,7 +30,13 @@ export function BlockPlusMenu({ editor, label }: { editor: Editor; label: string
     setSketchInsertLabel(te("sketchInsert"));
   }, [te]);
   return (
-    <BubbleMenu editor={editor} pluginKey="blockPlusMenu" shouldShow={shouldShowPlus} options={PLUS_OPTIONS} className="z-50">
+    <BubbleMenu
+      editor={editor}
+      pluginKey="blockPlusMenu"
+      shouldShow={shouldShowPlus}
+      options={PLUS_OPTIONS}
+      className="z-50 rounded-md border border-border bg-popover shadow-md"
+    >
       <Button
         type="button"
         variant="ghost"
@@ -39,7 +45,7 @@ export function BlockPlusMenu({ editor, label }: { editor: Editor; label: string
         title={label}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => editor.chain().focus().insertContent("/").run()}
-        className="text-muted-foreground hover:text-foreground"
+        className="bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         <Plus className="size-4" />
       </Button>

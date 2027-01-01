@@ -78,6 +78,16 @@ export async function rememberedPath(ctx: Ctx): Promise<string | null> {
   return `/w/${workspace.slug}`;
 }
 
+/** The last workspace the signed-in user browsed, when they still belong to it; null otherwise. */
+export async function lastVisitedWorkspaceId(ctx: Ctx): Promise<string | null> {
+  const [row] = await db
+    .select({ lastWorkspaceId: userSettings.lastWorkspaceId })
+    .from(userSettings)
+    .where(eq(userSettings.userId, ctx.userId))
+    .limit(1);
+  return row?.lastWorkspaceId && ctx.memberships.has(row.lastWorkspaceId) ? row.lastWorkspaceId : null;
+}
+
 /**
  * Where a sign-in lands: system admins keep `/admin`, everyone else goes to their remembered
  * project/workspace or the picker. Used by the code and magic-link exchanges.

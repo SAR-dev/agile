@@ -140,7 +140,6 @@ function MonthCalendar({
     return firstWithEntries ?? `${monthPrefix}-01`;
   }, [selected, monthPrefix, todayISO, byDate]);
   const tabISO = focusISO && gridISO.has(focusISO) ? focusISO : agendaISO;
-  const agendaEntries = byDate.get(agendaISO) ?? [];
 
   const shift = (delta: number) => {
     const next = new Date(Date.UTC(shown.getUTCFullYear(), shown.getUTCMonth() + delta, 1));
@@ -239,7 +238,7 @@ function MonthCalendar({
                 "relative flex min-h-12 flex-col items-center gap-0.5 rounded-md border border-border/60 p-1 sm:min-h-16 sm:items-stretch",
                 !inMonth && "bg-muted/60",
                 isToday && "border-primary bg-primary-subtle/40",
-                isAgenda && "max-sm:ring-2 max-sm:ring-primary/50",
+                isAgenda && "",
               )}
             >
               <button
@@ -262,12 +261,6 @@ function MonthCalendar({
               >
                 {date.getUTCDate()}
               </button>
-              {entries.length > 0 ? (
-                <span aria-hidden="true" className="flex items-center gap-0.5 text-[11px] text-foreground sm:hidden">
-                  <span className="size-1.5 rounded-full bg-primary" />
-                  {entries.length > 1 ? entries.length : null}
-                </span>
-              ) : null}
               {shownEntries.map((entry) => {
                 const isSpan = Boolean(entry.startDate && entry.endDate && entry.startDate !== entry.endDate);
                 const isContinuation = Boolean(entry.startDate && entry.startDate < iso);
@@ -315,29 +308,6 @@ function MonthCalendar({
             </div>
           );
         })}
-      </div>
-      <div data-slot="month-calendar-agenda" className="flex flex-col gap-1 border-t border-border pt-2 sm:hidden">
-        <p className="px-1 text-xs font-semibold">{dayFormat.format(new Date(`${agendaISO}T00:00:00Z`))}</p>
-        {agendaEntries.length === 0 ? (
-          <p className="px-1 text-sm text-muted-foreground">{t("agendaEmpty")}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {agendaEntries.map((entry) => (
-              <li key={entry.id}>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onSelectEntry?.(entry.id)}
-                  className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md bg-secondary px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-                >
-                  {entry.projectKey && entry.number != null ? <TicketKey projectKey={entry.projectKey} number={entry.number} /> : null}
-                  {entry.overdue ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" /> : null}
-                  <span className="min-w-0 truncate">{entry.label}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </div>
   );

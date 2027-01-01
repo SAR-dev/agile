@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { CapacityMeter } from "@/components/board/capacity-meter";
 import { CumulativeFlowChart, VelocityChart } from "@/components/board/lazy-charts";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { StatusCategory } from "@/components/ui/lozenge";
@@ -48,12 +49,16 @@ export default async function SprintsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("sprints")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={nav("sprints")}
-          meta={t("sprintCount", { count: sprints.length })}
-          actions={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
-        />
+      <ProjectPageHeader
+        section="sprints"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
+        wide
+        meta={t("sprintCount", { count: sprints.length })}
+        actions={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
+      />
+      <PageBody wide>
         {sprints.length === 0 ? (
           <EmptyState title={t("noSprints")} action={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />} />
         ) : (
@@ -127,7 +132,7 @@ export default async function SprintsPage({ params }: Props) {
           </TabsList>
           <TabsContent value="velocity" className="flex flex-col gap-3">
             {capacitySprint ? (
-              <div className="max-w-md">
+              <div className="mt-2">
                 <CapacityMeter committed={capacitySprint.pointsCommitted} velocity={velocityAverage} />
               </div>
             ) : null}
@@ -147,7 +152,7 @@ export default async function SprintsPage({ params }: Props) {
             )}
           </TabsContent>
         </Tabs>
-      </div>
+      </PageBody>
     </>
   );
 }

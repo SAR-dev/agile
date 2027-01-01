@@ -106,7 +106,7 @@ function BacklogRowFace({
         <Link
           href={href}
           data-slot="backlog-row-title"
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm max-sm:order-last max-sm:basis-full max-sm:pl-8 text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
           onClick={(event) => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
@@ -120,13 +120,12 @@ function BacklogRowFace({
         <button
           type="button"
           onClick={(event) => onOpen?.(event.currentTarget)}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm max-sm:order-last max-sm:basis-full max-sm:pl-8 text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <TicketKey projectKey={projectKey} number={number} />
           <span className="min-w-0 truncate">{title}</span>
         </button>
       )}
-      <span aria-hidden="true" className="flex-1 sm:hidden" />
       {pending ? (
         <span className="flex items-center gap-x-2 text-[11px]">
           <span className="rounded bg-primary px-1.5 py-0.5 font-semibold text-primary-foreground">{t("notSaved")}</span>

@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { MeetingsCalendarClient } from "@/components/meetings/meetings-calendar-client";
 import { MeetingsViewSwitch } from "@/components/meetings/meetings-view-switch";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getUserTimeZone } from "@/lib/auth/user";
 import { monthKey } from "@/lib/calendar/model";
@@ -67,18 +67,18 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("meetings"), t("viewCalendar")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={nav("meetings")}
-          meta={projectKey}
-          actions={
-            <MeetingsViewSwitch
-              ws={workspace.slug}
-              active="calendar"
-              filters={{ q: state.query, kind: state.kind, project: projectKey, archived: state.includeArchived }}
-            />
-          }
-        />
+      <PageHeader
+        title={nav("meetings")}
+        meta={projectKey}
+        actions={
+          <MeetingsViewSwitch
+            ws={workspace.slug}
+            active="calendar"
+            filters={{ q: state.query, kind: state.kind, project: projectKey, archived: state.includeArchived }}
+          />
+        }
+      />
+      <PageBody>
         <div>
           <p className="max-w-2xl text-sm text-muted-foreground">{t("calendarHint")}</p>
           <div className="mt-3">
@@ -101,7 +101,7 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
             />
           </div>
         </div>
-      </div>
+      </PageBody>
     </>
   );
 }

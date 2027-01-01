@@ -117,10 +117,13 @@ export function ProjectChatHistoryRow({ item, onDeleted, onError }: Props) {
   }
 
   return (
-    <li className="group/row relative">
+    <li
+      data-selected={item.id === chat.id ? "true" : undefined}
+      className="group/row relative rounded-md data-[selected=true]:bg-primary-subtle data-[selected=true]:ring-1 data-[selected=true]:ring-primary/30"
+    >
       <button
         type="button"
-        className="w-full min-w-0 rounded-md py-1.5 pr-8 pl-2 text-left group-hover/row:bg-accent aria-[current=true]:bg-primary-subtle"
+        className="w-full min-w-0 rounded-md py-1.5 pr-8 pl-2 text-left group-hover/row:bg-accent aria-[current=true]:font-semibold aria-[current=true]:text-primary-strong"
         aria-current={item.id === chat.id ? "true" : undefined}
         // The project and date are one hover away, so each row stays on one line.
         title={[

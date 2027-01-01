@@ -484,6 +484,13 @@
       "when": 1798801370005,
       "tag": "0068_delivery_repository",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798824584098,
+      "tag": "0069_project_name_max15",
+      "breakpoints": true
     }
   ]
 }

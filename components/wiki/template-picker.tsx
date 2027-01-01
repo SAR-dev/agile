@@ -79,9 +79,6 @@ export function TemplatePicker({
             className="pl-8"
           />
         </div>
-        <Button type="button" variant="secondary" onClick={() => onSelect?.("blank")}>
-          {t("blankPage")}
-        </Button>
         {onSaveAsTemplate ? (
           <Button type="button" variant="ghost" onClick={onSaveAsTemplate}>
             {tw("saveAsTemplate")}
@@ -130,6 +127,22 @@ export function TemplatePicker({
             </button>
           );
         })}
+        {onSelect ? (
+          <button
+            type="button"
+            aria-pressed={selectedId === "blank"}
+            onClick={() => onSelect("blank")}
+            className={cn(
+              "flex items-start gap-2 rounded-lg border border-border p-3 text-left transition-colors hover:bg-accent",
+              selectedId === "blank" && "border-primary bg-primary-subtle",
+            )}
+          >
+            <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{t("blankPage")}</span>
+            </span>
+          </button>
+        ) : null}
         {visible.length === 0 ? <p className="text-sm text-muted-foreground">{t("noTemplatesMatch", { query })}</p> : null}
       </div>
     </div>

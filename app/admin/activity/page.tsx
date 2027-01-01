@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -41,9 +41,8 @@ export default async function AdminActivityPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("activity")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("activity")} meta={t("activityHint")} />
-
+      <PageHeader title={nav("activity")} meta={t("activityHint")} />
+      <PageBody>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatTile
             label={t("activeUsers30d")}
@@ -101,10 +100,10 @@ export default async function AdminActivityPage() {
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="pl-3">{t("user")}</TableHead>
-                    <TableHead className="max-md:hidden">{t("signedIn")}</TableHead>
+                    <TableHead className="">{t("signedIn")}</TableHead>
                     <TableHead>{t("lastSeen")}</TableHead>
-                    <TableHead className="max-lg:hidden">{t("device")}</TableHead>
-                    <TableHead className="pr-3 text-right max-md:hidden">{t("ipAddress")}</TableHead>
+                    <TableHead className="">{t("device")}</TableHead>
+                    <TableHead className="pr-3 text-right">{t("ipAddress")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -114,14 +113,10 @@ export default async function AdminActivityPage() {
                         <div>{session.userName}</div>
                         <div className="text-xs text-muted-foreground">{session.userEmail}</div>
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-md:hidden">{fmt(session.createdAt)}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{fmt(session.createdAt)}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">{fmt(session.lastSeenAt)}</TableCell>
-                      <TableCell className="max-w-48 truncate text-xs text-muted-foreground max-lg:hidden">
-                        {session.userAgent ?? "—"}
-                      </TableCell>
-                      <TableCell className="pr-3 text-right font-mono text-xs text-muted-foreground max-md:hidden">
-                        {session.ip ?? "—"}
-                      </TableCell>
+                      <TableCell className="max-w-48 truncate text-xs text-muted-foreground">{session.userAgent ?? "—"}</TableCell>
+                      <TableCell className="pr-3 text-right font-mono text-xs text-muted-foreground">{session.ip ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -144,8 +139,8 @@ export default async function AdminActivityPage() {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="pl-3">{t("page")}</TableHead>
-                      <TableHead className="max-md:hidden">{t("space")}</TableHead>
-                      <TableHead className="max-lg:hidden">{t("workspace")}</TableHead>
+                      <TableHead className="">{t("space")}</TableHead>
+                      <TableHead className="">{t("workspace")}</TableHead>
                       <TableHead className="pr-3 text-right">{t("views")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -153,10 +148,10 @@ export default async function AdminActivityPage() {
                     {wiki.topPages.map((page) => (
                       <TableRow key={`${page.spaceKey}:${page.title}`}>
                         <TableCell className="max-w-64 truncate pl-3">{page.title}</TableCell>
-                        <TableCell className="text-muted-foreground max-md:hidden">
+                        <TableCell className="text-muted-foreground">
                           {page.spaceKey} · {page.spaceName}
                         </TableCell>
-                        <TableCell className="text-muted-foreground max-lg:hidden">{page.workspaceName}</TableCell>
+                        <TableCell className="text-muted-foreground">{page.workspaceName}</TableCell>
                         <TableCell className="pr-3 text-right tabular-nums">{page.views}</TableCell>
                       </TableRow>
                     ))}
@@ -175,7 +170,7 @@ export default async function AdminActivityPage() {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="pl-3">{t("space")}</TableHead>
-                      <TableHead className="max-md:hidden">{t("workspace")}</TableHead>
+                      <TableHead className="">{t("workspace")}</TableHead>
                       <TableHead className="pr-3 text-right">{t("views")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -185,7 +180,7 @@ export default async function AdminActivityPage() {
                         <TableCell className="pl-3">
                           {space.spaceKey} · {space.spaceName}
                         </TableCell>
-                        <TableCell className="text-muted-foreground max-md:hidden">{space.workspaceName}</TableCell>
+                        <TableCell className="text-muted-foreground">{space.workspaceName}</TableCell>
                         <TableCell className="pr-3 text-right tabular-nums">{space.views}</TableCell>
                       </TableRow>
                     ))}
@@ -204,8 +199,8 @@ export default async function AdminActivityPage() {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="pl-3">{t("page")}</TableHead>
-                      <TableHead className="max-md:hidden">{t("space")}</TableHead>
-                      <TableHead className="max-lg:hidden">{t("workspace")}</TableHead>
+                      <TableHead className="">{t("space")}</TableHead>
+                      <TableHead className="">{t("workspace")}</TableHead>
                       <TableHead className="pr-3 text-right">{t("updated")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -213,8 +208,8 @@ export default async function AdminActivityPage() {
                     {wiki.neverViewedPages.map((page) => (
                       <TableRow key={`${page.spaceKey}:${page.title}`}>
                         <TableCell className="max-w-64 truncate pl-3">{page.title}</TableCell>
-                        <TableCell className="text-muted-foreground max-md:hidden">{page.spaceKey}</TableCell>
-                        <TableCell className="text-muted-foreground max-lg:hidden">{page.workspaceName}</TableCell>
+                        <TableCell className="text-muted-foreground">{page.spaceKey}</TableCell>
+                        <TableCell className="text-muted-foreground">{page.workspaceName}</TableCell>
                         <TableCell className="pr-3 text-right text-xs text-muted-foreground">{fmt(page.updatedAt)}</TableCell>
                       </TableRow>
                     ))}
@@ -328,18 +323,18 @@ export default async function AdminActivityPage() {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="pl-3">{t("file")}</TableHead>
-                      <TableHead className="max-md:hidden">{t("workspace")}</TableHead>
+                      <TableHead className="">{t("workspace")}</TableHead>
                       <TableHead>{t("size")}</TableHead>
-                      <TableHead className="pr-3 text-right max-lg:hidden">{t("when")}</TableHead>
+                      <TableHead className="pr-3 text-right">{t("when")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {storage.largest.map((file) => (
                       <TableRow key={file.id}>
                         <TableCell className="max-w-64 truncate pl-3">{file.filename}</TableCell>
-                        <TableCell className="text-muted-foreground max-md:hidden">{file.workspaceName}</TableCell>
+                        <TableCell className="text-muted-foreground">{file.workspaceName}</TableCell>
                         <TableCell className="tabular-nums">{formatBytes(file.sizeBytes)}</TableCell>
-                        <TableCell className="pr-3 text-right text-xs text-muted-foreground max-lg:hidden">{fmt(file.createdAt)}</TableCell>
+                        <TableCell className="pr-3 text-right text-xs text-muted-foreground">{fmt(file.createdAt)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -362,8 +357,8 @@ export default async function AdminActivityPage() {
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="pl-3">{t("token")}</TableHead>
-                    <TableHead className="max-lg:hidden">{t("workspace")}</TableHead>
-                    <TableHead className="max-md:hidden">{t("createdBy")}</TableHead>
+                    <TableHead className="">{t("workspace")}</TableHead>
+                    <TableHead className="">{t("createdBy")}</TableHead>
                     <TableHead className="pr-3 text-right">{t("lastUsed")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -374,8 +369,8 @@ export default async function AdminActivityPage() {
                         <div>{token.name}</div>
                         <div className="font-mono text-xs text-muted-foreground">{token.tokenPrefix}…</div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground max-lg:hidden">{token.workspaceName}</TableCell>
-                      <TableCell className="text-muted-foreground max-md:hidden">
+                      <TableCell className="text-muted-foreground">{token.workspaceName}</TableCell>
+                      <TableCell className="text-muted-foreground">
                         <div>{token.creatorName}</div>
                         <div className="text-xs">{token.creatorEmail}</div>
                       </TableCell>
@@ -389,7 +384,7 @@ export default async function AdminActivityPage() {
             </div>
           )}
         </section>
-      </div>
+      </PageBody>
     </>
   );
 }

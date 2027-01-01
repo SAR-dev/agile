@@ -435,12 +435,14 @@ export const CHAPTERS = [
         "**API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.",
         "**Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.\n   - **Inbound endpoints** (same page) connect a git host. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.\n   - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.",
         "**Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history. Project leads can also use this page for rules on the projects they lead.",
+        "**Git** (/w/demo/settings/git) connects repositories for two-way sync, and **Workflows** (/w/demo/settings/workflows) defines which status transitions are allowed.",
         "**Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.",
       ],
       ja: [
         "**API トークン** (/w/demo/settings/tokens): 読み取り・書き込みスコープ付きトークンを発行（一度だけ表示、90日で失効）し、必要なくなったら即座に失効させます。",
         "**Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。\n   - **受信エンドポイント**（同じページ）で Git ホストを接続します。エンドポイントの **Setup and recent deliveries** を開くと有効化すべきイベントと直近 20 件の配信結果が確認できます。シークレットが間違っていた配信は一覧に表示されません。その場合は Git ホスト側のログを確認してください。\n   - リンクされたブランチ、コミット、プルリクエストはチケットの **Development** パネルに表示されます。CI の結果は GitHub と GitLab から読み取られます。誤ったチケットにリンクされている場合は、チケットを編集できる人なら誰でもリンクを削除できます。以降のイベントで再びリンクされることはありません。",
         "**自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。プロジェクトリードもこの画面で、担当するプロジェクトのルールを管理できます。",
+        "**Git** (/w/demo/settings/git) でリポジトリを接続して双方向同期を行い、**ワークフロー** (/w/demo/settings/workflows) で許可するステータス遷移を定義します。",
         "**ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で下書き・要約・プロジェクトチャット用の任意の AI サーバーを設定します。",
       ],
     },
@@ -448,6 +450,8 @@ export const CHAPTERS = [
       "/w/demo/settings/tokens",
       "/w/demo/settings/webhooks",
       "/w/demo/settings/automations",
+      "/w/demo/settings/git",
+      "/w/demo/settings/workflows",
       "/w/demo/settings/storage",
       "/w/demo/settings/ai",
     ],
@@ -468,12 +472,12 @@ export const CHAPTERS = [
     },
     steps: {
       en: [
-        "Open **Project settings** (/w/demo/p/DEMO/settings) to edit the name, key, lead, triage assignees, and archive state.",
+        "Open **Project settings** (/w/demo/p/DEMO/settings). Settings are organised into tabs — General (name, key, lead), Members, Workflow (workflow per type, cycle automation, triage), Fields, Labels & components, Releases, Templates, Docs, and Danger zone (archive) — kept in the URL (`?tab=members`), so a tab can be linked and reloaded. Edit the name, key, lead, triage assignees, and archive state from the matching tab; leaving a tab with unsaved changes asks first.",
         "List members and grant **lead**, **member**, or **viewer** roles; flip **Restricted project** to limit access to listed people.",
         "Removing the last listed person does not reopen a restricted project; turn the switch off explicitly to open it.",
       ],
       ja: [
-        "**プロジェクト設定** (/w/demo/p/DEMO/settings) で名前・キー・リード・トリアージ担当者・アーカイブを管理します。",
+        "**プロジェクト設定** (/w/demo/p/DEMO/settings) を開きます。設定はタブ（一般、メンバー、ワークフロー、フィールド、ラベルとコンポーネント、リリース、テンプレート、ドキュメント、危険な操作）に分かれていて、URL（`?tab=members`）に保持されるため、タブへのリンクや再読み込みができます。名前・キー・リード・トリアージ担当者・アーカイブは対応するタブで管理し、未保存の変更があるタブを離れるときは確認が表示されます。",
         "メンバーを登録して **リード**・**メンバー**・**閲覧者** の役割を与え、**制限付きプロジェクト** スイッチでアクセスを制限できます。",
         "最後の登録者を削除しても制限は解除されません。公開するにはスイッチを明示的にオフにします。",
       ],

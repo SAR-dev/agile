@@ -54,16 +54,17 @@ test("pages outside the app shell carry the site navbar, and its brand returns t
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("the top-bar sign-out button ends the session", async ({ context, page, baseURL }) => {
+test("the account sidebar's log out button ends the session", async ({ context, page, baseURL }) => {
   await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
   await page.goto("/w/demo");
 
-  // The workspace shell signs out from the rail's account menu ("Log out").
+  // The sidenav avatar links to the account area, whose sidebar ends with "Log out".
   await page
-    .getByRole("button", { name: /^Account: / })
+    .getByRole("link", { name: /Demo Owner/ })
     .first()
     .click();
-  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/account\/profile/);
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
   // The session is really gone: a workspace page now redirects back to sign-in.
@@ -71,18 +72,10 @@ test("the top-bar sign-out button ends the session", async ({ context, page, bas
   await expect(page).toHaveURL(/\/login/);
 });
 
-test("the workspace menu links back to the workspace home and the top bar does not repeat the workspace", async ({
-  context,
-  page,
-  baseURL,
-}) => {
+test("the top-bar workspace name links back to the workspace home", async ({ context, page, baseURL }) => {
   await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
   await page.goto("/w/demo/projects");
-  // The top bar starts at the page: no workspace crumb linking home.
-  await expect(page.getByRole("banner").locator('a[href="/w/demo"]')).toHaveCount(0);
-  // Rail tile (top-left) opens the workspace menu; the current workspace leads home.
-  await page.getByRole("button", { name: /^Workspace menu:/ }).click();
-  await page.getByRole("menuitem", { name: /Demo/i }).first().click();
+  await page.getByRole("banner").locator('a[href="/w/demo"]').click();
   await expect(page).toHaveURL(/\/w\/demo(\/|$)/);
 });
 

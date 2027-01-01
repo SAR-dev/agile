@@ -152,8 +152,8 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-3">{t("user")}</TableHead>
                 <TableHead>{t("status")}</TableHead>
-                <TableHead className="max-md:hidden">{t("twoFactor")}</TableHead>
-                <TableHead className="text-right max-md:hidden">{nav("workspaces")}</TableHead>
+                <TableHead className="">{t("twoFactor")}</TableHead>
+                <TableHead className="text-right">{nav("workspaces")}</TableHead>
                 <TableHead className="pr-3 text-right">
                   <span className="sr-only">{t("actions")}</span>
                 </TableHead>
@@ -187,8 +187,8 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                         {user.systemRole === "admin" ? <Lozenge>{nav("systemAdmin")}</Lozenge> : null}
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-md:hidden">{user.totpEnabled ? t("on") : t("off")}</TableCell>
-                    <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{user.workspaces}</TableCell>
+                    <TableCell className="text-muted-foreground">{user.totpEnabled ? t("on") : t("off")}</TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums">{user.workspaces}</TableCell>
                     <TableCell className="pr-3">
                       <div className="flex items-center justify-end gap-1.5">
                         <Button

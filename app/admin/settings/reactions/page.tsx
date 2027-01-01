@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { listReactionTargets } from "@/lib/admin/service";
 import { requireAdminPage } from "../../_guard";
@@ -18,15 +18,15 @@ export default async function AdminReactionsPage({ searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("reactionSettings")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("reactionSettings")} meta={t("reactionMeta")} />
+      <PageHeader title={nav("reactionSettings")} meta={t("reactionMeta")} />
+      <PageBody>
         <AdminReactionsClient
           workspaces={workspaces.map((row) => ({ slug: row.slug, name: row.name }))}
           selectedSlug={selected?.slug ?? null}
           workspaceId={selected?.id ?? null}
           projects={projects}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

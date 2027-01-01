@@ -187,11 +187,11 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-3">{t("workspace")}</TableHead>
-                <TableHead className="min-w-36 max-md:hidden">{t("owners")}</TableHead>
-                <TableHead className="text-right max-md:hidden">{t("members")}</TableHead>
-                <TableHead className="text-right max-lg:hidden">{t("projects")}</TableHead>
-                <TableHead className="text-right max-lg:hidden">{t("tickets")}</TableHead>
-                <TableHead className="min-w-40 max-sm:hidden">{t("attachments")}</TableHead>
+                <TableHead className="min-w-36">{t("owners")}</TableHead>
+                <TableHead className="text-right">{t("members")}</TableHead>
+                <TableHead className="text-right">{t("projects")}</TableHead>
+                <TableHead className="text-right">{t("tickets")}</TableHead>
+                <TableHead className="min-w-40">{t("attachments")}</TableHead>
                 <TableHead className="pr-3 text-right">
                   <span className="sr-only">{t("actions")}</span>
                 </TableHead>
@@ -215,25 +215,14 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                     ) : (
                       <span className="font-mono text-xs text-muted-foreground">{workspace.slug}</span>
                     )}
-                    {/* Below md the Owners column is hidden; keep the owner (or the warning) visible under the slug. */}
-                    <div className="mt-0.5 flex items-center gap-1 text-xs md:hidden" data-mobile-owners>
-                      {workspace.owners[0]?.status === "active" ? (
-                        <span className="truncate text-muted-foreground">
-                          {workspace.owners[0].name}
-                          {workspace.owners.length > 1 ? ` +${workspace.owners.length - 1}` : ""}
-                        </span>
-                      ) : (
-                        <span className="text-destructive">{t("noOwner")}</span>
-                      )}
-                    </div>
                   </TableCell>
-                  <TableCell className="max-md:hidden">
+                  <TableCell className="">
                     <OwnersCell owners={workspace.owners} />
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{workspace.members}</TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.projects}</TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.tickets}</TableCell>
-                  <TableCell className="max-sm:hidden">
+                  <TableCell className="text-right text-muted-foreground tabular-nums">{workspace.members}</TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums">{workspace.projects}</TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums">{workspace.tickets}</TableCell>
+                  <TableCell className="">
                     <div className="flex flex-col gap-1">
                       <span className="text-xs text-muted-foreground">
                         {workspace.quotaBytes

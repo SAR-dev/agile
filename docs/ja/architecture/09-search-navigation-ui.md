@@ -1,6 +1,6 @@
 ---
 source: architecture/09-search-navigation-ui.md
-source_hash: cebd7298073edaf07b444afd6bf058dc52720f2b07cbd6fef6c6877d8b32b614
+source_hash: 2704519d0c0f2c48469d4e84434dc9dc142e952e4bbb628fd95b4b7c4f88c20f
 ---
 
 # 09 — 検索、ナビゲーション、UI
@@ -53,7 +53,7 @@ sequenceDiagram
 
 ## シェル、レイアウト、デザインシステム
 
-`WorkspaceShell`（`components/shell/workspace-shell.tsx`）は `app/w/[ws]/layout.tsx`、`app/account/layout.tsx`、`app/admin/layout.tsx`、`app/notes/layout.tsx` によって描画され、レール、サイドバー、トップバー、通知ベル、コマンドパレットが **画面遷移をまたいで維持** されます。`components/shell/nav-items.ts` がレールとサイドバーの全項目（ラベルキー、アイコン、アクティブ判定ルール）を唯一管理します。文字列キーのアイコンマップや先頭文字のフォールバックは作らないでください。
+`WorkspaceShell`（`components/shell/workspace-shell.tsx`）は `app/w/[ws]/layout.tsx`、`app/account/layout.tsx`、`app/admin/layout.tsx`、`app/notes/layout.tsx` によって描画され、レール、サイドバー、トップバー、通知ベル、コマンドパレットが **画面遷移をまたいで維持** されます。デスクトップ専用シェルです。`components/shell/nav-items.ts` がレールとサイドバーの全項目（ラベルキー、アイコン、アクティブ判定ルール）を唯一管理します。文字列キーのアイコンマップや先頭文字のフォールバックは作らないでください。
 
 ```mermaid
 flowchart LR

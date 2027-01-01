@@ -162,7 +162,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, projectName, subje
                 const target = event.target as HTMLElement;
                 if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) close();
               }}
-              className="sticky top-[var(--banner-height)] flex w-80 lg:w-[var(--chat-width)] h-[calc(100dvh-var(--banner-height))] shrink-0 flex-col self-start border-l border-border bg-card"
+              className="sticky top-[calc(44px+var(--banner-height))] flex w-80 lg:w-[var(--chat-width)] h-[calc(100dvh-44px-var(--banner-height))] shrink-0 flex-col self-start border-l border-border bg-card"
             >
               <ResizeHandle label={t("resizePanel")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 hidden lg:flex" />
               <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">

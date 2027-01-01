@@ -9,7 +9,8 @@ import * as React from "react";
  */
 type LeaveGuard = (href: string, proceed: () => void) => boolean;
 
-let guard: LeaveGuard | null = null;
+/** Newest last: several forms can hold unsaved work at once, and each releases only its own. */
+const guards: LeaveGuard[] = [];
 const listeners = new Set<() => void>();
 const notify = () => {
   for (const listener of listeners) listener();
@@ -22,16 +23,17 @@ const subscribe = (listener: () => void) => {
 };
 
 export function setLeaveGuard(next: LeaveGuard): () => void {
-  guard = next;
+  guards.push(next);
   notify();
   return () => {
-    if (guard === next) guard = null;
+    const index = guards.lastIndexOf(next);
+    if (index >= 0) guards.splice(index, 1);
     notify();
   };
 }
 
 export function guardedNavigate(href: string, proceed: () => void): void {
-  if (!guard?.(href, proceed)) proceed();
+  if (!guards.at(-1)?.(href, proceed)) proceed();
 }
 
 /** `router.push` behind the guard: a page with unsaved work may hold the navigation. */
@@ -44,7 +46,7 @@ export function useGuardedNavigate() {
 export function useHasUnsavedWork(): boolean {
   return React.useSyncExternalStore(
     subscribe,
-    () => guard !== null,
+    () => guards.length > 0,
     () => false,
   );
 }

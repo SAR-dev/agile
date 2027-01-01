@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal, Trash2 } from "lucide-react";
+import { Archive, MoreHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,7 @@ type EditorToolbarProps = {
   onInsertTemplate: () => void;
   onSaveTemplate: () => void;
   onDiscard: () => void;
+  onArchive: () => void;
   onPublish: () => void;
 };
 
@@ -36,6 +37,7 @@ export function EditorToolbar({
   onInsertTemplate,
   onSaveTemplate,
   onDiscard,
+  onArchive,
   onPublish,
 }: EditorToolbarProps) {
   const t = useTranslations("wikiPage");
@@ -43,7 +45,7 @@ export function EditorToolbar({
   return (
     <>
       <div className="mr-auto flex min-w-0 items-center gap-2 md:mr-0">
-        <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} className="min-w-0 truncate" />
+        <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} />
         <span className="text-xs whitespace-nowrap text-muted-foreground">{t("versionShort", { version })}</span>
       </div>
       <DropdownMenu>
@@ -58,6 +60,9 @@ export function EditorToolbar({
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onDiscard}>
             <Trash2 className="size-4" /> {t("discardDraft")}
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={onArchive}>
+            <Archive className="size-4" /> {t("archivePage")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

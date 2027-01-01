@@ -42,7 +42,7 @@ function wrap(node: React.ReactNode) {
   );
 }
 
-/** The desktop sidebar (`aside nav`); the mobile jump select is a separate element. */
+/** The showcase section index (`aside nav`). */
 const sideNav = (container: HTMLElement) => container.querySelector("aside nav") as HTMLElement;
 
 function Fixture() {

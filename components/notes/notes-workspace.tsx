@@ -434,8 +434,8 @@ export function NotesWorkspace({
     <div className="flex h-[calc(100dvh-var(--banner-height)-44px)] min-h-0 w-full">
       <div
         className={cn(
-          "relative flex h-full w-full shrink-0 flex-col border-r border-border bg-sidebar md:w-[var(--sidebar-width)]",
-          selected && showEditor && "hidden md:flex",
+          "relative flex h-full w-[var(--sidebar-width)] shrink-0 flex-col border-r border-border bg-sidebar",
+          selected && showEditor && "flex",
         )}
         style={{ "--sidebar-width": `${listPanel.width}px` } as React.CSSProperties}
       >
@@ -497,25 +497,13 @@ export function NotesWorkspace({
             </Button>
           ) : null}
         </div>
-        <ResizeHandle label={t("resizeList")} edge="right" panel={listPanel} className="absolute inset-y-0 -right-1 z-40 hidden md:flex" />
+        <ResizeHandle label={t("resizeList")} edge="right" panel={listPanel} className="absolute inset-y-0 -right-1 z-40 flex" />
       </div>
 
-      <div className={cn("flex min-w-0 flex-1 flex-col", !(selected && showEditor) && "hidden md:flex")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col", !(selected && showEditor) && "flex")}>
         {selected ? (
           <>
             <div className="flex items-center gap-2 border-b border-border px-5 py-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="md:hidden"
-                onClick={() => {
-                  setShowEditor(false);
-                  setUrl(null);
-                }}
-              >
-                {t("title")}
-              </Button>
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t(dirty ? "unsaved" : "privateNotice")}</span>
               {mode === "read" ? (
                 <Button type="button" size="sm" onClick={() => setMode("edit")}>

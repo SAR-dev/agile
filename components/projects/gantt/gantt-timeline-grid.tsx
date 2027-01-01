@@ -293,9 +293,7 @@ export function GanttTimelineGrid({
                         onOpen(row.keyLabel, event.currentTarget);
                       }}
                     >
-                      <span className="shrink-0 font-mono font-normal whitespace-nowrap text-muted-foreground max-sm:sr-only">
-                        {row.keyLabel}
-                      </span>
+                      <span className="shrink-0 font-mono font-normal whitespace-nowrap text-muted-foreground">{row.keyLabel}</span>
                       <span className="truncate">{row.label}</span>
                     </Link>
                     {warning ? (
@@ -323,19 +321,14 @@ export function GanttTimelineGrid({
                       </span>
                     ) : null}
                     {ticket ? (
-                      <span className="shrink-0 font-normal max-md:hidden">
+                      <span className="shrink-0 font-normal">
                         <StatusLozenge category={ticket.category as StatusCategory} label={ticket.statusName} />
                       </span>
                     ) : null}
                     {ticket?.assignee ? (
-                      <UserAvatar
-                        id={ticket.assignee.id}
-                        name={ticket.assignee.name}
-                        src={ticket.assignee.avatarUrl}
-                        className="size-5 max-sm:hidden"
-                      />
+                      <UserAvatar id={ticket.assignee.id} name={ticket.assignee.name} src={ticket.assignee.avatarUrl} className="size-5" />
                     ) : (
-                      <span className="size-5 shrink-0 max-sm:hidden" />
+                      <span className="size-5 shrink-0" />
                     )}
                   </div>
                 );
@@ -481,7 +474,7 @@ export function GanttTimelineGrid({
           label={t("resizeTree")}
           edge="right"
           panel={panel}
-          className="absolute inset-y-0 z-20 flex max-sm:hidden"
+          className="absolute inset-y-0 z-20 flex"
           style={{ left: `calc(${treeWidth} - 4px)` }}
         />
       </div>

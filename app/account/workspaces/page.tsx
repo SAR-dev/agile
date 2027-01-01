@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -30,10 +30,10 @@ export default async function AccountWorkspacesPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("account"), nav("workspaces")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("workspaces")} meta={t("workspaceCount", { count: workspaces.length })} />
+      <PageHeader title={nav("workspaces")} meta={t("workspaceCount", { count: workspaces.length })} />
+      <PageBody>
         <WorkspacesPanel workspaces={workspaces} canLeave />
-      </div>
+      </PageBody>
     </>
   );
 }

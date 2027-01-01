@@ -8,7 +8,7 @@ export default function RootLoading() {
   return (
     <AreaLoading>
       <PublicLoading>
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+        <div className="flex w-full max-w-page flex-col gap-5 p-5">
           <div className="flex flex-col gap-2">
             <Skeleton className="h-7 w-52" />
             <Skeleton className="h-3 w-72 max-w-full" />

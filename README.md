@@ -29,6 +29,8 @@ See [`docs/features.md`](docs/features.md) for the full list.
 
 ## Screenshots
 
+The app is desktop-only; mobile will be a separate application.
+
 | Board | Ticket |
 | --- | --- |
 | ![Sprint board](docs/screenshots/07-board.png) | ![Ticket detail](docs/screenshots/06-ticket-detail.png) |

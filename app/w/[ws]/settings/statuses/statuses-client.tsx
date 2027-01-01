@@ -11,6 +11,7 @@ import {
   updateStatusAction,
 } from "@/app/actions/workspaces";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusLozenge } from "@/components/ui/lozenge";
@@ -35,6 +36,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
   const te = useTranslations("enums");
   const [rows, setRows] = React.useState(initial);
   const [name, setName] = React.useState("");
+  const [createOpen, setCreateOpen] = React.useState(false);
   const [category, setCategory] = React.useState<StatusCategory>("todo");
   const [color, setColor] = React.useState<StatusColor>("todo");
   const { pending: busy, run: runAction } = useActionFeedback();
@@ -59,6 +61,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
     if (!result.ok) return;
     setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
     setName("");
+    setCreateOpen(false);
   };
 
   const saveField = async (row: StatusView, patch: { name?: string; category?: StatusCategory; color?: StatusColor }): Promise<boolean> => {
@@ -206,52 +209,65 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
           </TableBody>
         </Table>
         {canManage ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void create();
-            }}
-          >
-            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-status-name">{t("statusName")}</Label>
-                <Input id="new-status-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-status-category">{t("statusCategory")}</Label>
-                <Select value={category} onValueChange={(value) => setCategory(value as StatusCategory)}>
-                  <SelectTrigger id="new-status-category" className="w-36">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CATEGORIES.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {categoryLabel(value)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-status-color">{t("statusColor")}</Label>
-                <Select value={color} onValueChange={(value) => setColor(value as StatusColor)}>
-                  <SelectTrigger id="new-status-color" className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {COLORS.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {colorLabel(value)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-                <Plus className="size-4" /> {t("addStatus")}
-              </Button>
-            </fieldset>
-          </form>
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-4" /> {t("addStatus")}
+            </Button>
+            <DialogContent className="sm:max-w-md">
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void create();
+                }}
+                className="contents"
+              >
+                <DialogHeader>
+                  <DialogTitle>{t("addStatus")}</DialogTitle>
+                </DialogHeader>
+                <fieldset disabled={busy} className="m-0 grid min-w-0 gap-3 border-0 p-0">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-status-name">{t("statusName")}</Label>
+                    <Input id="new-status-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-status-category">{t("statusCategory")}</Label>
+                    <Select value={category} onValueChange={(value) => setCategory(value as StatusCategory)}>
+                      <SelectTrigger id="new-status-category" className="w-36">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CATEGORIES.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {categoryLabel(value)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-status-color">{t("statusColor")}</Label>
+                    <Select value={color} onValueChange={(value) => setColor(value as StatusColor)}>
+                      <SelectTrigger id="new-status-color" className="w-32">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {COLORS.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {colorLabel(value)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <DialogFooter>
+                    <Button type="submit" disabled={busy || !name.trim()}>
+                      {t("addStatus")}
+                    </Button>
+                  </DialogFooter>
+                </fieldset>
+              </form>
+            </DialogContent>
+          </Dialog>
         ) : null}
       </section>
     </div>

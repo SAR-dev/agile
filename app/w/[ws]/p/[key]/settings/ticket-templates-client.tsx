@@ -366,89 +366,97 @@ export function TicketTemplatesClient({
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editingId ? t("editTicketTemplate") : t("addTicketTemplate")}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="ticket-template-name">{t("ticketTemplateName")}</Label>
-              <Input id="ticket-template-name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="ticket-template-type">{t("ticketTemplateType")}</Label>
-              <Select value={typeId} onValueChange={setTypeId}>
-                <SelectTrigger id="ticket-template-type" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {types.map((type) => (
-                    <SelectItem key={type.id} value={type.id}>
-                      {type.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="ticket-template-title">{t("ticketTemplateTitleField")}</Label>
-              <Input id="ticket-template-title" value={title} maxLength={255} onChange={(event) => setTitle(event.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="ticket-template-description">{t("ticketTemplateDescription")}</Label>
-              <Textarea
-                id="ticket-template-description"
-                rows={4}
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="ticket-template-checklist">{t("ticketTemplateChecklist")}</Label>
-              <Textarea
-                id="ticket-template-checklist"
-                rows={4}
-                value={checklistText}
-                placeholder={t("ticketTemplateChecklistPlaceholder")}
-                onChange={(event) => setChecklistText(event.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">{t("ticketTemplateChecklistHint")}</p>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="ticket-template-subtasks">{t("ticketTemplateSubtasks")}</Label>
-              <Textarea
-                id="ticket-template-subtasks"
-                rows={3}
-                value={subtasksText}
-                onChange={(event) => setSubtasksText(event.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">{t("ticketTemplateSubtasksHint")}</p>
-            </div>
-            {fields.map((field) => (
-              <div key={field.id} className="grid gap-1.5">
-                <Label>{field.label}</Label>
-                <CustomFieldInput
-                  field={field}
-                  value={customValues[field.id] ?? null}
-                  people={people}
-                  onChange={(value) => setCustomValues((prev) => ({ ...prev, [field.id]: value }))}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+            className="contents"
+          >
+            <DialogHeader>
+              <DialogTitle>{editingId ? t("editTicketTemplate") : t("addTicketTemplate")}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="ticket-template-name">{t("ticketTemplateName")}</Label>
+                <Input id="ticket-template-name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="ticket-template-type">{t("ticketTemplateType")}</Label>
+                <Select value={typeId} onValueChange={setTypeId}>
+                  <SelectTrigger id="ticket-template-type" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {types.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>
+                        {type.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="ticket-template-title">{t("ticketTemplateTitleField")}</Label>
+                <Input id="ticket-template-title" value={title} maxLength={255} onChange={(event) => setTitle(event.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="ticket-template-description">{t("ticketTemplateDescription")}</Label>
+                <Textarea
+                  id="ticket-template-description"
+                  rows={4}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
                 />
               </div>
-            ))}
-            <div className="flex items-center gap-2">
-              <Checkbox id="ticket-template-default" checked={isDefault} onCheckedChange={(checked) => setIsDefault(checked === true)} />
-              <Label htmlFor="ticket-template-default" className="font-normal">
-                {t("ticketTemplateDefaultForType")}
-              </Label>
+              <div className="grid gap-1.5">
+                <Label htmlFor="ticket-template-checklist">{t("ticketTemplateChecklist")}</Label>
+                <Textarea
+                  id="ticket-template-checklist"
+                  rows={4}
+                  value={checklistText}
+                  placeholder={t("ticketTemplateChecklistPlaceholder")}
+                  onChange={(event) => setChecklistText(event.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">{t("ticketTemplateChecklistHint")}</p>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="ticket-template-subtasks">{t("ticketTemplateSubtasks")}</Label>
+                <Textarea
+                  id="ticket-template-subtasks"
+                  rows={3}
+                  value={subtasksText}
+                  onChange={(event) => setSubtasksText(event.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">{t("ticketTemplateSubtasksHint")}</p>
+              </div>
+              {fields.map((field) => (
+                <div key={field.id} className="grid gap-1.5">
+                  <Label>{field.label}</Label>
+                  <CustomFieldInput
+                    field={field}
+                    value={customValues[field.id] ?? null}
+                    people={people}
+                    onChange={(value) => setCustomValues((prev) => ({ ...prev, [field.id]: value }))}
+                  />
+                </div>
+              ))}
+              <div className="flex items-center gap-2">
+                <Checkbox id="ticket-template-default" checked={isDefault} onCheckedChange={(checked) => setIsDefault(checked === true)} />
+                <Label htmlFor="ticket-template-default" className="font-normal">
+                  {t("ticketTemplateDefaultForType")}
+                </Label>
+              </div>
             </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button type="button" disabled={busy || !name.trim() || !typeId} onClick={() => void submit()}>
-              {editingId ? t("ticketTemplateSave") : t("addTicketTemplate")}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                {t("cancel")}
+              </Button>
+              <Button type="submit" disabled={busy || !name.trim() || !typeId}>
+                {editingId ? t("ticketTemplateSave") : t("addTicketTemplate")}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -518,18 +526,26 @@ export function TicketTemplatesClient({
         }}
       >
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{repeatFor ? t("repeatTemplateFor", { name: repeatFor.name }) : t("repeatTemplate")}</DialogTitle>
-          </DialogHeader>
-          <ScheduleInput value={schedule} onChange={setSchedule} disabled={repeatBusy} />
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={repeatBusy} onClick={() => setRepeatFor(null)}>
-              {t("cancel")}
-            </Button>
-            <Button type="button" disabled={repeatBusy} onClick={() => void submitRepeat()}>
-              {t("createRecurring")}
-            </Button>
-          </DialogFooter>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitRepeat();
+            }}
+            className="contents"
+          >
+            <DialogHeader>
+              <DialogTitle>{repeatFor ? t("repeatTemplateFor", { name: repeatFor.name }) : t("repeatTemplate")}</DialogTitle>
+            </DialogHeader>
+            <ScheduleInput value={schedule} onChange={setSchedule} disabled={repeatBusy} />
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={repeatBusy} onClick={() => setRepeatFor(null)}>
+                {t("cancel")}
+              </Button>
+              <Button type="submit" disabled={repeatBusy}>
+                {t("createRecurring")}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </section>

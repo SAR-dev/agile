@@ -9,8 +9,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 async function archiveProject(page: Page, key: string) {
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
-  await page.getByRole("tab", { name: "Danger zone" }).click();
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=danger`);
   await page.getByRole("button", { name: "Archive project" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Archive", exact: true }).click();
   await expect(page.getByText("Project archived")).toBeVisible();
@@ -38,7 +37,7 @@ test("LP1: an archived project can be restored with its tickets", async ({ page 
   await gotoReady(page, `/w/demo/p/${key}/backlog`);
   await expect(page.getByText(summary)).toBeVisible();
   await gotoReady(page, `/w/demo/p/${key}/settings`);
-  await expect(page.getByRole("tab", { name: "Danger zone" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Danger zone" })).toBeVisible();
 });
 
 test("LP2: a plain member cannot restore an archived project", async ({ browser, page, baseURL }) => {

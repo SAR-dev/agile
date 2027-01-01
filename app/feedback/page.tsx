@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { FeedbackList } from "@/components/feedback/feedback-list";
 import { FeedbackToolbar } from "@/components/feedback/feedback-toolbar";
 import { NewPost } from "@/components/feedback/new-post";
+import { PageBody } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getPhotoLimits } from "@/lib/feedback/photos";
 import { listPosts } from "@/lib/feedback/posts";
@@ -28,15 +29,15 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <ShellBreadcrumb items={[t("title")]} />
-      <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4 p-5">
-        <NewPost title={t("title")} meta={t("meta")} limits={limits} />
+      <NewPost title={t("title")} meta={t("meta")} limits={limits} />
+      <PageBody>
         <FeedbackToolbar query={query} />
         <FeedbackList items={list.items} hasMore={list.hasMore} query={query} locale={locale} timeZone={timezone} />
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <Lock aria-hidden="true" className="size-3.5 shrink-0" />
           {t("privacyNotice")}
         </p>
-      </div>
+      </PageBody>
     </>
   );
 }

@@ -6,6 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { createWorkflowAction, deleteWorkflowAction } from "@/app/actions/workflows";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -32,6 +33,7 @@ export function WorkflowsClient(props: WorkflowsClientProps) {
   const router = useRouter();
   const [selectedId, setSelectedId] = React.useState(workflows[0]?.id ?? "");
   const [newName, setNewName] = React.useState("");
+  const [createOpen, setCreateOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const selected = workflows.find((workflow) => workflow.id === selectedId) ?? workflows[0];
 
@@ -49,6 +51,7 @@ export function WorkflowsClient(props: WorkflowsClientProps) {
     setBusy(false);
     if (!result.ok) return void toast.error(result.error.message);
     setNewName("");
+    setCreateOpen(false);
     setSelectedId(result.data.id);
     toast.success(t("created"));
     router.refresh();
@@ -83,15 +86,34 @@ export function WorkflowsClient(props: WorkflowsClientProps) {
           </Select>
         </div>
         {canManage ? (
-          <form className="flex w-full max-w-sm items-end gap-2" onSubmit={(event) => void create(event)}>
-            <div className="grid min-w-0 flex-1 gap-1.5">
-              <Label htmlFor="workflow-new">{t("newName")}</Label>
-              <Input id="workflow-new" value={newName} maxLength={80} onChange={(event) => setNewName(event.target.value)} />
-            </div>
-            <Button type="submit" variant="secondary" disabled={busy || !newName.trim()}>
-              {t("create")}
-            </Button>
-          </form>
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <DialogTrigger asChild>
+              <Button type="button" variant="secondary" className="ml-auto">
+                {t("create")}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-sm">
+              <form
+                onSubmit={(event) => {
+                  void create(event);
+                }}
+                className="contents"
+              >
+                <DialogHeader>
+                  <DialogTitle>{t("create")}</DialogTitle>
+                </DialogHeader>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="workflow-new">{t("newName")}</Label>
+                  <Input id="workflow-new" autoFocus value={newName} maxLength={80} onChange={(event) => setNewName(event.target.value)} />
+                </div>
+                <DialogFooter>
+                  <Button type="submit" disabled={busy || !newName.trim()}>
+                    {t("create")}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         ) : null}
       </section>
       {selected ? (

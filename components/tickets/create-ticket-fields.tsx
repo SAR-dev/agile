@@ -6,6 +6,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Priority } from "@/components/ui/ticket-meta";
+import { isSubmitEnter } from "@/lib/client/enter-submit";
 import { CustomFieldInput } from "./custom-field-input";
 import { AssigneePicker, ParentPicker, SprintPicker } from "./pickers/entity-pickers";
 import { EstimatePicker } from "./pickers/enum-pickers";
@@ -171,7 +172,7 @@ export function CreateTicketFields(props: CreateTicketFieldsProps) {
           value={title}
           onChange={(event) => onTitleChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") {
+            if (isSubmitEnter(event)) {
               event.preventDefault();
               // Ctrl/Cmd+Enter is also handled on the dialog; stop here so a
               // single shortcut cannot fire two creation requests.

@@ -276,16 +276,14 @@ export function EditorBubbleMenu({
                     editor.commands.focus();
                   }}
                 >
-                  {labels.align ? (
-                    <>
-                      {ALIGNMENTS.map(([align, Icon]) => (
+                  {labels.align
+                    ? ALIGNMENTS.map(([align, Icon]) => (
                         <DropdownMenuItem key={align} onSelect={() => editor.chain().focus().setTextAlign(align).run()}>
                           <Icon className="size-4" /> {labels.align?.[align]}
                           {currentAlign === align ? <Check className="ml-auto size-4" /> : null}
                         </DropdownMenuItem>
-                      ))}
-                    </>
-                  ) : null}
+                      ))
+                    : null}
                   {labels.align && labels.highlight ? <DropdownMenuSeparator /> : null}
                   {labels.highlight ? (
                     <>

@@ -48,14 +48,14 @@ sequenceDiagram
 
 ## Shell, layout and design system
 
-`WorkspaceShell` (`components/shell/workspace-shell.tsx`) is rendered by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx`, `app/admin/layout.tsx` and `app/notes/layout.tsx` so the rail, sidebar, top bar, notification bell and command palette **survive navigation**. `components/shell/nav-items.ts` is the single owner of every rail and sidebar entry (label key, icon, active rule) — never a string-keyed icon map or first-letter fallback.
+`WorkspaceShell` (`components/shell/workspace-shell.tsx`) is rendered by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx`, `app/admin/layout.tsx` and `app/notes/layout.tsx` so the rail, sidebar, top bar, notification bell and command palette **survive navigation**. `components/shell/nav-items.ts` and `components/shell/project-nav-items.ts` are the single owners of every rail and sidebar entry (label key, icon, group, active rule) — never a string-keyed icon map or first-letter fallback. The top bar sits on `bg-rail`; below it, past one straight divider, a single panel holds the sidenav, context sidebar and content. The desktop-only sidenav (180px; 52px icon strip while a panel is docked) shows one icon-and-label row per global area (Home, Projects, Wiki, Reports, Day plan, AI chat when enabled, Meetings, Notes, Settings), starred projects and the current project under a **Projects** label with their full names (the Projects area row is not active inside a project), and an avatar link to `/account/profile` at the foot. The account sidebar groups Account, Switch workspace and Help with Log out at the bottom; `app/account/layout.tsx` picks the last visited workspace. In a project the context sidebar starts with `ProjectCard` (project full name and icon without a card background, plus one dot per active-sprint day from `lib/sprints/day.ts`); it has no collapse toggle and narrows to a 52px icon strip only while a panel is docked. `PageHeader` + `PageBody` provide a full-width divider and a left-aligned `--page-max-width: 1200px` content box, with `wide` on full-width data pages (board, roadmap, backlog, tickets, sprints, epics, releases, calendar, baselines, reports).
 
 ```mermaid
 flowchart LR
     subgraph Persistent["AppShell (layout)"]
-        Rail["Rail<br/>(projects, search, wiki,<br/>meetings, day plan)"]
-        Sidebar["Sidebar<br/>(project nav / page tree slot)"]
-        Topbar["Topbar<br/>(breadcrumb slot, language,<br/>theme, bell, account menu)"]
+        Rail["Sidenav (180px)<br/>(global rows, starred and current projects,<br/>avatar → account area)"]
+        Sidebar["Sidebar<br/>(ProjectCard / area title,<br/>grouped nav / account / page tree)"]
+        Topbar["Topbar<br/>(workspace name, breadcrumb,<br/>search, Create, bell)"]
         Palette["CommandCenter (⌘K)"]
     end
     subgraph Area["Route content"]

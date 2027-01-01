@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -20,12 +20,11 @@ export default async function AdminHealthPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("health")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={t("systemHealth")}
-          meta={health.lastAdminAction ? t("lastAdminAction", { label: auditActionLabel(health.lastAdminAction) }) : t("noAdminActions")}
-        />
-
+      <PageHeader
+        title={t("systemHealth")}
+        meta={health.lastAdminAction ? t("lastAdminAction", { label: auditActionLabel(health.lastAdminAction) }) : t("noAdminActions")}
+      />
+      <PageBody>
         <section aria-labelledby="services-heading" className="flex flex-col gap-2">
           <h2 id="services-heading" className="text-lg font-semibold">
             {t("services")}
@@ -97,7 +96,7 @@ export default async function AdminHealthPage() {
             </div>
           )}
         </section>
-      </div>
+      </PageBody>
     </>
   );
 }

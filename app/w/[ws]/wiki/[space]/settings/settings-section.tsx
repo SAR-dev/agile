@@ -21,7 +21,7 @@ export function SettingsSection({ id, title, action, tone = "default", flush = f
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className={cn("overflow-hidden rounded-lg border bg-card", tone === "danger" ? "border-destructive/40" : "border-border")}
+      className={cn("max-w-2xl overflow-hidden rounded-lg border bg-card", tone === "danger" ? "border-destructive/40" : "border-border")}
     >
       <div
         className={cn(

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createPageAction, toggleSpaceWatchAction } from "@/app/actions/wiki-pages";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { WatchButton } from "@/components/tickets/watch-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -127,129 +127,137 @@ export function SpaceOverviewClient({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[984px] p-5">
-      <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <PageHeader
-          title={spaceName}
-          meta={t("meta", { key: spaceKey, count: visible.length })}
-          actions={
-            <>
-              <WatchButton
-                target="space"
-                size="default"
-                watching={watching}
-                count={watchCount}
-                disabled={watchBusy}
-                onToggle={() => {
-                  if (watchBusy) return;
-                  const next = !watching;
-                  setWatchBusy(true);
-                  setWatching(next);
-                  void toggleSpaceWatchAction({ workspaceId, spaceKey })
-                    .then((result) => {
-                      if (!result.ok) {
-                        setWatching(!next);
-                        toast.error(result.error.message);
-                        return;
-                      }
-                      setWatching(result.data.watching);
-                      setWatchCount(result.data.count);
-                      toast.success(result.data.watching ? t("watchingSpace") : t("stoppedWatchingSpace"));
-                    })
-                    .catch(() => {
+    <>
+      <PageHeader
+        title={spaceName}
+        meta={t("meta", { key: spaceKey, count: visible.length })}
+        actions={
+          <>
+            <WatchButton
+              target="space"
+              size="default"
+              watching={watching}
+              count={watchCount}
+              disabled={watchBusy}
+              onToggle={() => {
+                if (watchBusy) return;
+                const next = !watching;
+                setWatchBusy(true);
+                setWatching(next);
+                void toggleSpaceWatchAction({ workspaceId, spaceKey })
+                  .then((result) => {
+                    if (!result.ok) {
                       setWatching(!next);
-                      toast.error(terr("unexpected"));
-                    })
-                    .finally(() => setWatchBusy(false));
-                }}
-              />
-              <Button asChild variant="secondary">
-                <Link href={`${base}/labels`}>{t("labels")}</Link>
-              </Button>
-              <Button asChild variant="secondary">
-                <Link href={`${base}/pages`}>{t("allPages")}</Link>
-              </Button>
-              {canManage ? (
-                <>
-                  <Button asChild variant="secondary">
-                    <Link href={`${base}/review`}>{t("reviewQueue")}</Link>
-                  </Button>
-                  <Button asChild variant="secondary">
-                    <Link href={`${base}/settings`}>{t("spaceSettings")}</Link>
-                  </Button>
-                </>
-              ) : null}
-              {canEdit ? (
-                <Dialog
-                  open={createOpen}
-                  onOpenChange={(open) => {
-                    if (!open && creating) return;
-                    setCreateOpen(open);
-                  }}
-                >
-                  <DialogTrigger asChild>
-                    <Button>{t("createPage")}</Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
-                    <fieldset disabled={creating} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-                      <DialogHeader>
-                        <DialogTitle>{t("createPageTitle")}</DialogTitle>
-                        <DialogDescription>{t("createPageDescription")}</DialogDescription>
-                      </DialogHeader>
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="page-name">{t("name")}</Label>
-                        <Input
-                          id="page-name"
-                          ref={pageNameRef}
-                          placeholder={t("pageNamePlaceholder")}
-                          value={pageName}
-                          aria-invalid={titleError ? true : undefined}
-                          aria-describedby={titleError ? "page-name-error" : undefined}
-                          onChange={(event) => {
-                            setPageName(event.target.value);
-                            setTitleError(null);
-                          }}
-                        />
-                        <p id="page-name-error" role={titleError ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-                          {titleError ?? ""}
-                        </p>
-                      </div>
-                      <TemplatePicker templates={templates} selectedId={templateId} onSelect={setTemplateId} />
-                      <DialogFooter>
-                        <Button variant="secondary" onClick={() => setCreateOpen(false)}>
-                          {t("cancel")}
-                        </Button>
-                        <Button onClick={createPage} aria-busy={creating || undefined}>
-                          {t("createPage")}
-                        </Button>
-                      </DialogFooter>
-                    </fieldset>
-                  </DialogContent>
-                </Dialog>
-              ) : null}
-            </>
-          }
-        />
-        <p className="max-w-[760px] text-sm text-muted-foreground">{description || tw("noDescription")}</p>
-
-        <section className="flex flex-col gap-3">
-          <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
-          {recent.length ? (
-            <div className="grid gap-3 sm:grid-cols-2">{recent.map(card)}</div>
-          ) : (
-            <EmptyState
-              title={t("noPages")}
-              action={
-                canEdit ? (
-                  <Button size="sm" onClick={() => setCreateOpen(true)}>
-                    {t("createPage")}
-                  </Button>
-                ) : undefined
-              }
+                      toast.error(result.error.message);
+                      return;
+                    }
+                    setWatching(result.data.watching);
+                    setWatchCount(result.data.count);
+                    toast.success(result.data.watching ? t("watchingSpace") : t("stoppedWatchingSpace"));
+                  })
+                  .catch(() => {
+                    setWatching(!next);
+                    toast.error(terr("unexpected"));
+                  })
+                  .finally(() => setWatchBusy(false));
+              }}
             />
-          )}
-        </section>
-      </div>
-    </div>
+            <Button asChild variant="secondary">
+              <Link href={`${base}/labels`}>{t("labels")}</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href={`${base}/pages`}>{t("allPages")}</Link>
+            </Button>
+            {canManage ? (
+              <>
+                <Button asChild variant="secondary">
+                  <Link href={`${base}/review`}>{t("reviewQueue")}</Link>
+                </Button>
+                <Button asChild variant="secondary">
+                  <Link href={`${base}/settings`}>{t("spaceSettings")}</Link>
+                </Button>
+              </>
+            ) : null}
+            {canEdit ? (
+              <Dialog
+                open={createOpen}
+                onOpenChange={(open) => {
+                  if (!open && creating) return;
+                  setCreateOpen(open);
+                }}
+              >
+                <DialogTrigger asChild>
+                  <Button>{t("createPage")}</Button>
+                </DialogTrigger>
+                <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void createPage();
+                    }}
+                    className="flex min-w-0 flex-col gap-4"
+                  >
+                    <DialogHeader>
+                      <DialogTitle>{t("createPageTitle")}</DialogTitle>
+                      <DialogDescription>{t("createPageDescription")}</DialogDescription>
+                    </DialogHeader>
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="page-name">{t("name")}</Label>
+                      <Input
+                        id="page-name"
+                        ref={pageNameRef}
+                        placeholder={t("pageNamePlaceholder")}
+                        value={pageName}
+                        aria-invalid={titleError ? true : undefined}
+                        aria-describedby={titleError ? "page-name-error" : undefined}
+                        onChange={(event) => {
+                          setPageName(event.target.value);
+                          setTitleError(null);
+                        }}
+                      />
+                      <p id="page-name-error" role={titleError ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+                        {titleError ?? ""}
+                      </p>
+                    </div>
+                    <TemplatePicker templates={templates} selectedId={templateId} onSelect={setTemplateId} />
+                    <DialogFooter>
+                      <Button type="button" variant="secondary" disabled={creating} onClick={() => setCreateOpen(false)}>
+                        {t("cancel")}
+                      </Button>
+                      <Button type="submit" disabled={creating} aria-busy={creating || undefined}>
+                        {t("createPage")}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            ) : null}
+          </>
+        }
+      />
+      <PageBody>
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <p className="max-w-[760px] text-sm text-muted-foreground">{description || tw("noDescription")}</p>
+
+          <section className="flex flex-col gap-3">
+            <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
+            {recent.length ? (
+              <div className="grid gap-3 sm:grid-cols-2">{recent.map(card)}</div>
+            ) : (
+              <EmptyState
+                title={t("noPages")}
+                action={
+                  canEdit ? (
+                    <Button size="sm" onClick={() => setCreateOpen(true)}>
+                      {t("createPage")}
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+          </section>
+        </div>
+      </PageBody>
+    </>
   );
 }

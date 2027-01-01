@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { MeetingAttachments } from "@/components/meetings/meeting-attachments";
 import { MeetingEditClient } from "@/components/meetings/meeting-edit-client";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { NotFoundError } from "@/lib/errors";
 import { getMeeting } from "@/lib/meetings/service";
@@ -39,8 +39,8 @@ export default async function EditMeetingPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("meetings"), meeting.title, t("editMeeting")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("editMeeting")} meta={meeting.title} />
+      <PageHeader title={t("editMeeting")} meta={meeting.title} />
+      <PageBody>
         <MeetingEditClient
           ws={workspace.slug}
           workspaceId={workspace.id}
@@ -50,7 +50,7 @@ export default async function EditMeetingPage({ params }: Props) {
         />
         {/* Files save as they are added, independent of the form's Save, so the card sits outside the form. */}
         <MeetingAttachments meetingId={meeting.id} attachments={meeting.attachments} editable />
-      </div>
+      </PageBody>
     </>
   );
 }

@@ -30,8 +30,8 @@ test("D4: an owner renames a workspace and the shell reflects it", async ({ page
   await page.reload();
   await expect(page.getByLabel("Workspace name")).toHaveValue(renamed);
   await page.goto(`/w/${slug}`);
-  // The workspace is named on the rail tile: the menu button carries the name, no visible text.
-  await expect(page.getByRole("button", { name: `Workspace menu: ${renamed}` }).first()).toBeVisible();
+  // The top bar names the workspace and links to its home.
+  await expect(page.getByRole("banner").locator(`a[href="/w/${slug}"]`)).toHaveText(renamed);
 });
 
 test("D5: project key rules are enforced, and a project can be edited and archived", async ({ page }) => {
@@ -57,7 +57,7 @@ test("D5: project key rules are enforced, and a project can be edited and archiv
   await page.reload();
   await expect(page.locator("#project-name")).toHaveValue(renamed);
 
-  await page.getByRole("tab", { name: "Danger zone" }).click();
+  await page.getByRole("link", { name: "Danger zone" }).click();
   await page.getByRole("button", { name: "Archive project" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Archive", exact: true }).click();
   await expect(page.getByText("Project archived")).toBeVisible();
@@ -68,8 +68,7 @@ test("D6: labels can be created, renamed and deleted, and deletion removes them 
   const renamed = `${label}-renamed`;
   const key = await createTicketWithKeyboard(page, `Labelled ${Date.now()}`);
 
-  await page.goto("/w/demo/p/DEMO/settings");
-  await page.getByRole("tab", { name: "Labels" }).click();
+  await page.goto("/w/demo/p/DEMO/settings?tab=labels");
   await page.getByLabel("New label name").fill(label);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`Label "${label}" added`)).toBeVisible();
@@ -88,8 +87,7 @@ test("D6: labels can be created, renamed and deleted, and deletion removes them 
   // The trigger's accessible name lists ids; the visible lozenge shows the label name.
   await expect(page.getByRole("button", { name: /^Labels:/ })).toContainText(renamed);
 
-  await page.goto("/w/demo/p/DEMO/settings");
-  await page.getByRole("tab", { name: "Labels" }).click();
+  await page.goto("/w/demo/p/DEMO/settings?tab=labels");
   await page.getByRole("button", { name: `Delete ${renamed}` }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete label" }).click();
   await expect(page.getByText("Label deleted")).toBeVisible();
@@ -235,7 +233,7 @@ test("D11: a project custom field can be set at creation and edited on the ticke
   const stamp = Date.now();
   const fieldLabel = `Review note ${stamp}`;
 
-  await page.goto("/w/demo/p/DEMO/settings");
+  await page.goto("/w/demo/p/DEMO/settings?tab=fields");
   await page.waitForLoadState("networkidle");
   await page.locator("#new-field-label").fill(fieldLabel);
   // Only required fields are offered in the create dialog; optional ones are set on the ticket.
@@ -280,7 +278,7 @@ test("D11: a project custom field can be set at creation and edited on the ticke
 
   // Leave the project as it was: a required field would block every later
   // create-dialog test in this shared database.
-  await page.goto("/w/demo/p/DEMO/settings");
+  await page.goto("/w/demo/p/DEMO/settings?tab=fields");
   await page.waitForLoadState("networkidle");
   const row = page.locator(`input[value="${fieldLabel}"]`).locator("..");
   await row.getByRole("button", { name: "Archive" }).click();
@@ -291,7 +289,7 @@ test("D12: a release created in settings can be assigned to an ticket and shows 
   const stamp = Date.now();
   const releaseName = `v9.${stamp % 1000} Launch`;
 
-  await page.goto("/w/demo/p/DEMO/settings");
+  await page.goto("/w/demo/p/DEMO/settings?tab=releases");
   await page.waitForLoadState("networkidle");
   await page.locator("#new-release-name").fill(releaseName);
   await page.locator("#new-release-start").fill("2027-01-05");

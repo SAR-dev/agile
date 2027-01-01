@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -24,11 +24,11 @@ export default async function WebhooksSettingsPage({ params }: { params: Promise
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("webhooks")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("webhooks")} meta={t("webhooksHint")} />
+      <PageHeader title={nav("webhooks")} meta={t("webhooksHint")} />
+      <PageBody>
         {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonWebhooks" /> : null}
         <WebhooksClient slug={workspace.slug} initial={subscriptions} deliveries={deliveries} canManage={canManage} />
-      </div>
+      </PageBody>
     </>
   );
 }

@@ -31,25 +31,34 @@ export function SaveViewDialog({ open, onOpenChange, name, onNameChange, saving,
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
-          <DialogDescription className="sr-only">{tb("saveViewDescription")}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="backlog-view-name">{tb("viewName")}</Label>
-          <Input
-            id="backlog-view-name"
-            value={name}
-            maxLength={80}
-            disabled={saving}
-            onChange={(event) => onNameChange(event.target.value)}
-          />
-        </div>
-        <DialogFooter>
-          <Button type="button" disabled={saving || !name.trim()} aria-busy={saving || undefined} onClick={onSave}>
-            {tb("saveViewTitle")}
-          </Button>
-        </DialogFooter>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave();
+          }}
+          className="contents"
+        >
+          <DialogHeader>
+            <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
+            <DialogDescription className="sr-only">{tb("saveViewDescription")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="backlog-view-name">{tb("viewName")}</Label>
+            <Input
+              id="backlog-view-name"
+              autoFocus
+              value={name}
+              maxLength={80}
+              disabled={saving}
+              onChange={(event) => onNameChange(event.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={saving || !name.trim()} aria-busy={saving || undefined}>
+              {tb("saveViewTitle")}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
