@@ -20,7 +20,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 12 | Parent edit in accordion below description, not right-side form | `parentRow` in full-page right column | ✅ Done: `ParentPicker` in `TicketRelationsSection` parent row, `parentRow` removed |
 | 13 | Workflows: modal to create new workflow; same for similar inline-create rows | Select + new-workflow input side by side; similar rows in settings | Replace with "New workflow" button + `Dialog`; apply to similar create rows |
 | 14 | 500 opening a wiki page from `/w/northstar/wiki/ENG` | Unguarded `resolvePageLinks` / `renderWikiHtml` in view route | Reproduce, guard/fix the cause, add an error boundary and integration test |
-| 15 | Wiki create modal: blank page last, card-sized; remove button from search row | Blank page is a small button inside `TemplatePicker` search row | Render blank page as last full-size option card |
+| 15 | Wiki create modal: blank page last, card-sized; remove button from search row | Blank page is a small button inside `TemplatePicker` search row | ✅ Done: last full-size card, button removed |
 | 16 | Wiki editor nav + floating add button | "Saved just now" width jitter, no Delete, `+` button transparent | Fixed-width status slot, explicit Delete action, `bg-popover` on add button |
 | 17 | Remove mobile-only components/designs | `MobileNav`, `max-sm`/`max-md` rules, phone layouts across shell and components | Delete mobile-only paths and responsive branches; desktop-only CSS |
 | 18 | AI chat history polish | Small headings unclear, search hidden when empty, selected row subtle, project selector above Recents | Smaller headings, always-visible search, stronger selected bg, remove project selector |
@@ -129,7 +129,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `components/wiki/template-picker.tsx:69-90` renders a search input row with a small "Blank page" button inside it (`:82-84`), then template cards (`:110-133`). `space-overview-client.tsx:70` defaults `templateId = "blank"`.
 
-**Solution idea:** remove the "Blank page" button from the search row; render a **Blank page** card as the last item in the template card grid (same size and hover/selection styling, plain-page preview icon), keep `"blank"` as the default selection, and update `tests/wiki` / showcase demos (`app/showcase/demos/wiki-demos.tsx`, `extensions-demos.tsx`).
+**Done:** removed the Blank page button from the search row; `TemplatePicker` renders Blank page as the last full-size card with the same border/selection styling; `"blank"` remains the default in `space-overview-client.tsx`. Added `tests/components/template-picker-blank.test.tsx`.
 
 ## 16. Wiki editor top bar and floating add button
 
