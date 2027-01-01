@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { EpicRow } from "@/components/board/epic-row";
 import { PersonLink } from "@/components/people/person-link";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -112,12 +112,13 @@ export default async function EpicsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("epics")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader
-          title={nav("epics")}
-          meta={t("epicCount", { count: epics.length })}
-          actions={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />}
-        />
+      <PageHeader
+        wide
+        title={nav("epics")}
+        meta={t("epicCount", { count: epics.length })}
+        actions={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />}
+      />
+      <PageBody wide>
         {epics.length === 0 ? (
           <EmptyState title={t("empty")} action={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />} />
         ) : (
@@ -166,7 +167,7 @@ export default async function EpicsPage({ params }: Props) {
           </div>
         )}
         {totalTickets > tickets.length ? <ResultCount shown={tickets.length} total={totalTickets} /> : null}
-      </div>
+      </PageBody>
     </>
   );
 }

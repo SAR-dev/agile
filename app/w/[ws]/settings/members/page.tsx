@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { formatDate } from "@/lib/format/date";
@@ -34,8 +34,8 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("members")]} />
-      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("members")} meta={t("peopleCount", { count: members.length })} />
+      <PageHeader title={nav("members")} meta={t("peopleCount", { count: members.length })} />
+      <PageBody>
         {!isOwner ? <ReadOnlyNotice reasonKey="readOnlyReasonMembers" /> : null}
 
         {isOwner ? (
@@ -53,7 +53,7 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
         )}
 
         <p className="text-xs text-muted-foreground">{t("memberNote")}</p>
-      </div>
+      </PageBody>
     </>
   );
 }

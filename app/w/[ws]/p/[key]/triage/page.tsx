@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,16 +29,16 @@ export default async function TriagePage({ params }: { params: Promise<{ ws: str
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, t("title")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={t("title")}
-          meta={t("meta", { count: queue.length })}
-          actions={
-            <Button asChild variant="secondary" size="sm">
-              <Link href={`/w/${ws}/p/${project.key}/tickets`}>{t("openTickets")}</Link>
-            </Button>
-          }
-        />
+      <PageHeader
+        title={t("title")}
+        meta={t("meta", { count: queue.length })}
+        actions={
+          <Button asChild variant="secondary" size="sm">
+            <Link href={`/w/${ws}/p/${project.key}/tickets`}>{t("openTickets")}</Link>
+          </Button>
+        }
+      />
+      <PageBody>
         {!project.triageEnabled ? (
           <Alert variant="info">
             <AlertTitle>{t("title")}</AlertTitle>
@@ -65,7 +65,7 @@ export default async function TriagePage({ params }: { params: Promise<{ ws: str
             createdLabel: formatDate(ticket.createdAt, locale),
           }))}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

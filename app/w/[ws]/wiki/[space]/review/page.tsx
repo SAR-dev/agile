@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -30,14 +30,14 @@ export default async function ReviewQueuePage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("wiki"), space.name, t("reviewQueue")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("reviewQueue")} meta={t("reviewQueueHint")} />
+      <PageHeader title={t("reviewQueue")} meta={t("reviewQueueHint")} />
+      <PageBody>
         {isAdmin ? (
           <ReviewClient workspaceId={workspace.id} spaceKey={space.key} base={base} items={items} stale={stale} />
         ) : (
           <EmptyState title={t("reviewNotAdmin")} />
         )}
-      </div>
+      </PageBody>
     </>
   );
 }

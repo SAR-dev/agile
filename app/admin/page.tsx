@@ -1,7 +1,7 @@
 import { Activity, Building2, ChevronRight, CircleCheck, HardDrive, TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -66,9 +66,8 @@ export default async function AdminPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("overview")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("systemAdmin")} meta={t("promoteNote")} />
-
+      <PageHeader title={nav("systemAdmin")} meta={t("promoteNote")} />
+      <PageBody>
         <section aria-labelledby="attention-heading" className="flex flex-col gap-2">
           <h2 id="attention-heading" className="text-lg font-semibold">
             {t("attentionTitle")}
@@ -182,7 +181,7 @@ export default async function AdminPage() {
             </ul>
           </section>
         </div>
-      </div>
+      </PageBody>
     </>
   );
 }

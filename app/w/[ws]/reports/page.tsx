@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ReportContent } from "@/components/reports/report-content";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getCtx } from "@/lib/permissions/ctx";
 import { parseReportQuery, type ReportSearchParams } from "@/lib/reports/report-query";
@@ -26,10 +26,10 @@ export default async function ReportsPage({
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("reports")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("title")} meta={t("meta")} />
+      <PageHeader title={t("title")} meta={t("meta")} />
+      <PageBody>
         <ReportContent ctx={ctx} workspaceId={workspace.id} workspaceSlug={ws} query={query} />
-      </div>
+      </PageBody>
     </>
   );
 }

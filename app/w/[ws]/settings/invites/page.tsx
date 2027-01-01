@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { formatDate } from "@/lib/format/date";
@@ -46,8 +46,8 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("invites")]} />
-      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("invites")} meta={t("pendingCount", { count: pendingRows.length })} />
+      <PageHeader title={nav("invites")} meta={t("pendingCount", { count: pendingRows.length })} />
+      <PageBody>
         {!isOwner ? <ReadOnlyNotice reasonKey="readOnlyReasonInvites" /> : null}
 
         <InvitesClient
@@ -58,7 +58,7 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
           readOnly={!isOwner}
           slug={ws}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -41,9 +41,8 @@ export default async function AdminActivityPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("activity")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("activity")} meta={t("activityHint")} />
-
+      <PageHeader title={nav("activity")} meta={t("activityHint")} />
+      <PageBody>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatTile
             label={t("activeUsers30d")}
@@ -389,7 +388,7 @@ export default async function AdminActivityPage() {
             </div>
           )}
         </section>
-      </div>
+      </PageBody>
     </>
   );
 }

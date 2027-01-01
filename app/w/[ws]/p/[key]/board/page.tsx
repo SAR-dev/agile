@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { SprintActions } from "@/components/board/sprint-actions";
 import { AccessRequestClient } from "@/components/projects/access-request-client";
 import { ProjectIcon } from "@/components/projects/project-icon";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
 import type { CardGitStatus } from "@/lib/devlinks/card-status";
@@ -109,7 +109,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
     return (
       <>
         <ShellBreadcrumb items={[workspace.name, requestable.key, navGate("board")]} />
-        <div className="mx-auto w-full max-w-xl p-5">
+        <div className="w-full max-w-xl p-5">
           <AccessRequestClient
             workspaceId={workspace.id}
             projectKey={requestable.key}
@@ -210,38 +210,39 @@ export default async function BoardPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("board")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader
-          icon={<ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} className="size-6" />}
-          title={scopedSprint?.name ?? t("keyBoard", { key: project.key })}
-          meta={
-            scopedSprint && meta ? (
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span>{meta.range}</span>
-                <span>· {meta.points}</span>
-                {meta.goal ? (
-                  <span className="max-w-sm truncate" title={meta.goal}>
-                    {meta.goal}
-                  </span>
-                ) : null}
-              </span>
-            ) : view.scope === "backlog" ? (
-              <span>{t("scopeBacklog")}</span>
-            ) : view.scope === "all" ? (
-              <span>{t("scopeAll")}</span>
-            ) : (
-              <span>{t("noActiveSprint")}</span>
-            )
-          }
-          actions={
-            <SprintActions
-              workspaceId={workspace.id}
-              projectKey={project.key}
-              sprints={openSprints.map((row) => ({ id: row.id, name: row.name, state: row.state }))}
-              incompleteCount={sprint?.incompleteCount ?? 0}
-            />
-          }
-        />
+      <PageHeader
+        wide
+        icon={<ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} className="size-6" />}
+        title={scopedSprint?.name ?? t("keyBoard", { key: project.key })}
+        meta={
+          scopedSprint && meta ? (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span>{meta.range}</span>
+              <span>· {meta.points}</span>
+              {meta.goal ? (
+                <span className="max-w-sm truncate" title={meta.goal}>
+                  {meta.goal}
+                </span>
+              ) : null}
+            </span>
+          ) : view.scope === "backlog" ? (
+            <span>{t("scopeBacklog")}</span>
+          ) : view.scope === "all" ? (
+            <span>{t("scopeAll")}</span>
+          ) : (
+            <span>{t("noActiveSprint")}</span>
+          )
+        }
+        actions={
+          <SprintActions
+            workspaceId={workspace.id}
+            projectKey={project.key}
+            sprints={openSprints.map((row) => ({ id: row.id, name: row.name, state: row.state }))}
+            incompleteCount={sprint?.incompleteCount ?? 0}
+          />
+        }
+      />
+      <PageBody wide>
         {scopedSprint && (scopedSprint.goal || scopedSprint.totalPoints > 0) ? (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3">
             <Target className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -293,7 +294,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
             params: viewRow.params,
           }))}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

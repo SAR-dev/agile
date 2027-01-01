@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { HomeSectionCard } from "@/components/home/home-section-card";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -45,22 +45,22 @@ export default async function ProjectDocsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("docs")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={t("title")}
-          meta={t("meta", { count: spaces.length })}
-          actions={
-            <>
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`/w/${workspace.slug}/wiki`}>
-                  <LayoutGrid aria-hidden="true" className="size-4" />
-                  {nav("allSpaces")}
-                </Link>
-              </Button>
-              {manage}
-            </>
-          }
-        />
+      <PageHeader
+        title={t("title")}
+        meta={t("meta", { count: spaces.length })}
+        actions={
+          <>
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/w/${workspace.slug}/wiki`}>
+                <LayoutGrid aria-hidden="true" className="size-4" />
+                {nav("allSpaces")}
+              </Link>
+            </Button>
+            {manage}
+          </>
+        }
+      />
+      <PageBody>
         {spaces.length === 0 ? (
           <EmptyState title={t("empty")} action={manage} />
         ) : (
@@ -106,7 +106,7 @@ export default async function ProjectDocsPage({ params }: Props) {
             ) : null}
           </>
         )}
-      </div>
+      </PageBody>
     </>
   );
 }

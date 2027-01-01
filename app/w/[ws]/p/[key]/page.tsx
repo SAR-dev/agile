@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { PersonLink } from "@/components/people/person-link";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -100,22 +100,21 @@ export default async function ProjectOverviewPage({ params, searchParams }: Prop
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("overview")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={project.name}
-          meta={project.key}
-          actions={
-            <>
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`${base}/board`}>{nav("board")}</Link>
-              </Button>
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`${base}/reports`}>{nav("reports")}</Link>
-              </Button>
-            </>
-          }
-        />
-
+      <PageHeader
+        title={project.name}
+        meta={project.key}
+        actions={
+          <>
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}/board`}>{nav("board")}</Link>
+            </Button>
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}/reports`}>{nav("reports")}</Link>
+            </Button>
+          </>
+        }
+      />
+      <PageBody>
         <div className="grid gap-4 lg:grid-cols-3">
           {sprint ? (
             <SprintCard sprint={sprint} burndown={burndown} velocity={velocity} locale={locale} />
@@ -263,7 +262,7 @@ export default async function ProjectOverviewPage({ params, searchParams }: Prop
             )}
           </HomeSectionCard>
         </div>
-      </div>
+      </PageBody>
     </>
   );
 }

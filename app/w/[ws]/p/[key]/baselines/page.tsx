@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -34,8 +34,8 @@ export default async function BaselinesPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("baselines")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader title={nav("baselines")} meta={t("baselinesHint")} />
+      <PageHeader wide title={nav("baselines")} meta={t("baselinesHint")} />
+      <PageBody wide>
         <BaselinesClient
           workspaceId={workspace.id}
           projectKey={project.key}
@@ -43,7 +43,7 @@ export default async function BaselinesPage({ params, searchParams }: Props) {
           selectedId={diff?.baseline.id ?? null}
           diff={diff}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

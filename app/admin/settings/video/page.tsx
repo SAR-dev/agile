@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getVideoSettings } from "@/lib/admin/service";
 import { requireAdminPage } from "../../_guard";
@@ -15,10 +15,10 @@ export default async function AdminVideoSettingsPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("videoSettings")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("videoSettings")} meta={t("videoMeta")} />
+      <PageHeader title={nav("videoSettings")} meta={t("videoMeta")} />
+      <PageBody>
         <AdminVideoSettingsClient initial={settings} />
-      </div>
+      </PageBody>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { canUseAiChat } from "@/lib/ai/availability";
 import { listRecurringRules } from "@/lib/automations/service";
@@ -50,8 +50,8 @@ export default async function ProjectSettingsPage({ params }: Props) {
     return (
       <>
         <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
-        <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
-          <PageHeader title={project.name} meta={nav("settings")} />
+        <PageHeader title={project.name} meta={nav("settings")} />
+        <PageBody>
           <ArchiveProjectSection
             workspaceId={workspace.id}
             projectKey={project.key}
@@ -59,7 +59,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
             canArchive={canManageProject}
             archived
           />
-        </div>
+        </PageBody>
       </>
     );
   }
@@ -102,8 +102,8 @@ export default async function ProjectSettingsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
-      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("projectSettings")} meta={project.key} />
+      <PageHeader title={nav("projectSettings")} meta={project.key} />
+      <PageBody>
         <ProjectSettingsContent
           project={view}
           people={members.map((member) => ({
@@ -186,7 +186,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
           people={members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null }))}
           canManage={canManageProject}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

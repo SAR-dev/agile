@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { MeetingCreateClient } from "@/components/meetings/meeting-create-client";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getUserTimeZone } from "@/lib/auth/user";
 import { NotFoundError } from "@/lib/errors";
@@ -56,8 +56,8 @@ export default async function NewMeetingPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("meetings"), t("new")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("new")} />
+      <PageHeader title={t("new")} />
+      <PageBody>
         {editableSpaces.length === 0 ? (
           <div className="flex flex-col items-start gap-2">
             <p className="text-sm text-muted-foreground">{t("noEditableSpace")}</p>
@@ -81,7 +81,7 @@ export default async function NewMeetingPage({ params, searchParams }: Props) {
             />
           </>
         )}
-      </div>
+      </PageBody>
     </>
   );
 }

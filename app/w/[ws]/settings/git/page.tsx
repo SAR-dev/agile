@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { env } from "@/lib/env";
@@ -35,8 +35,8 @@ export default async function GitSettingsPage({ params }: { params: Promise<{ ws
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("git")]} />
-      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("git")} meta={t("gitPageHint")} />
+      <PageHeader title={nav("git")} meta={t("gitPageHint")} />
+      <PageBody>
         {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonWebhooks" /> : null}
         {canManage ? (
           <GitConnectionsClient
@@ -59,7 +59,7 @@ export default async function GitSettingsPage({ params }: { params: Promise<{ ws
             <IntegrationEndpointsClient slug={workspace.slug} initial={endpoints} deliveries={inbound} />
           </details>
         ) : null}
-      </div>
+      </PageBody>
     </>
   );
 }

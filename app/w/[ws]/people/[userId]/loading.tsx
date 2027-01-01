@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default async function PersonLoading() {
   const t = await getTranslations("common");
   return (
-    <div aria-busy="true" aria-live="polite" className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-5">
+    <div aria-busy="true" aria-live="polite" className="flex w-full max-w-4xl flex-col gap-4 p-5">
       <span className="sr-only">{t("loading")}</span>
       <div className="flex items-center gap-4 rounded-lg border border-border bg-card p-4">
         <Skeleton className="size-16 shrink-0 rounded-full" />

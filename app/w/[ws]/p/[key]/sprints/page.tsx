@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { CapacityMeter } from "@/components/board/capacity-meter";
 import { CumulativeFlowChart, VelocityChart } from "@/components/board/lazy-charts";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { StatusCategory } from "@/components/ui/lozenge";
@@ -48,12 +48,13 @@ export default async function SprintsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("sprints")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader
-          title={nav("sprints")}
-          meta={t("sprintCount", { count: sprints.length })}
-          actions={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
-        />
+      <PageHeader
+        wide
+        title={nav("sprints")}
+        meta={t("sprintCount", { count: sprints.length })}
+        actions={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
+      />
+      <PageBody wide>
         {sprints.length === 0 ? (
           <EmptyState title={t("noSprints")} action={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />} />
         ) : (
@@ -147,7 +148,7 @@ export default async function SprintsPage({ params }: Props) {
             )}
           </TabsContent>
         </Tabs>
-      </div>
+      </PageBody>
     </>
   );
 }

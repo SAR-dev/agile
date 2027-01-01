@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -22,9 +22,8 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("auditLog")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("auditLog")} meta={t("auditHint")} />
-
+      <PageHeader title={nav("auditLog")} meta={t("auditHint")} />
+      <PageBody>
         <form method="get" className="flex flex-wrap items-center gap-2">
           <Input
             name="action"
@@ -91,7 +90,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
             </Table>
           </div>
         )}
-      </div>
+      </PageBody>
     </>
   );
 }

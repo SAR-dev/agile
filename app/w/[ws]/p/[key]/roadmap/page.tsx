@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { GanttTimeline } from "@/components/projects/gantt/gantt-timeline";
 import { parseRoadmapFilters } from "@/components/projects/gantt/roadmap-filters";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ResultCount } from "@/components/ui/result-count";
 import { getUserTimeZone } from "@/lib/auth/user";
@@ -56,40 +56,42 @@ export default async function RoadmapPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("roadmap")]} />
-      <div className="flex h-[calc(100dvh-44px-var(--banner-height))] min-h-[480px] w-full flex-col gap-3 p-5">
-        <PageHeader title={nav("roadmap")} meta={project.key} />
-        <GanttTimeline
-          workspaceId={workspace.id}
-          workspaceSlug={workspace.slug}
-          projectKey={project.key}
-          canEdit={canEdit}
-          canCreate={canCreate}
-          statuses={statuses.map((status) => ({ key: status.key, name: status.name }))}
-          types={types.map((type) => ({ key: type.key, name: type.name, parentRule: type.parentRule }))}
-          initialFilters={parseRoadmapFilters(query)}
-          // Format only: the sheet fetches and authorizes the ticket itself.
-          initialSelectedKey={selected && /^[A-Z][A-Z0-9]{1,9}-\d+$/.test(selected) ? selected : null}
-          todayIso={todayIso}
-          tickets={tickets}
-          releases={releases
-            .filter((release) => release.state !== "archived")
-            .map((release) => ({
-              id: release.id,
-              name: release.name,
-              state: release.state,
-              startDate: release.startDate,
-              releaseDate: release.releaseDate,
+      <div className="flex h-[calc(100dvh-44px-var(--banner-height))] min-h-[480px] w-full flex-col">
+        <PageHeader wide title={nav("roadmap")} meta={project.key} />
+        <PageBody wide className="min-h-0 flex-1 gap-3">
+          <GanttTimeline
+            workspaceId={workspace.id}
+            workspaceSlug={workspace.slug}
+            projectKey={project.key}
+            canEdit={canEdit}
+            canCreate={canCreate}
+            statuses={statuses.map((status) => ({ key: status.key, name: status.name }))}
+            types={types.map((type) => ({ key: type.key, name: type.name, parentRule: type.parentRule }))}
+            initialFilters={parseRoadmapFilters(query)}
+            // Format only: the sheet fetches and authorizes the ticket itself.
+            initialSelectedKey={selected && /^[A-Z][A-Z0-9]{1,9}-\d+$/.test(selected) ? selected : null}
+            todayIso={todayIso}
+            tickets={tickets}
+            releases={releases
+              .filter((release) => release.state !== "archived")
+              .map((release) => ({
+                id: release.id,
+                name: release.name,
+                state: release.state,
+                startDate: release.startDate,
+                releaseDate: release.releaseDate,
+              }))}
+            sprints={sprints.map((sprint) => ({
+              id: sprint.id,
+              name: sprint.name,
+              state: sprint.state,
+              startDate: sprint.startDate,
+              endDate: sprint.endDate,
             }))}
-          sprints={sprints.map((sprint) => ({
-            id: sprint.id,
-            name: sprint.name,
-            state: sprint.state,
-            startDate: sprint.startDate,
-            endDate: sprint.endDate,
-          }))}
-          links={links}
-        />
-        {total > tickets.length ? <ResultCount shown={tickets.length} total={total} /> : null}
+            links={links}
+          />
+          {total > tickets.length ? <ResultCount shown={tickets.length} total={total} /> : null}
+        </PageBody>
       </div>
     </>
   );

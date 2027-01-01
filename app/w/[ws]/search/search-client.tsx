@@ -8,7 +8,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { searchTicketsPageAction } from "@/app/actions/search";
 import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/tickets";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { SavedViewMenu } from "@/components/tickets/saved-view-menu";
 import {
   AlertDialog,
@@ -367,189 +367,190 @@ export function SearchClient({
     tab === "all" ? hasTickets || hasPages || hasMeetings : tab === "tickets" ? hasTickets : tab === "pages" ? hasPages : hasMeetings;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+    <>
       <PageHeader title={t("title")} meta={q ? t("resultsFor", { query: q }) : t("subtitle")} />
+      <PageBody>
+        <form onSubmit={submit} className="flex max-w-xl items-center gap-2">
+          <Input name="q" defaultValue={q} placeholder={t("placeholder")} aria-label={t("queryAria")} />
+          <Button type="submit" variant="secondary" size="icon" aria-label={t("submitAria")}>
+            <Search className="size-4" aria-hidden="true" />
+          </Button>
+        </form>
+        <p className="-mt-3 max-w-xl font-mono text-[11px] text-muted-foreground">{t("syntaxHint")}</p>
 
-      <form onSubmit={submit} className="flex max-w-xl items-center gap-2">
-        <Input name="q" defaultValue={q} placeholder={t("placeholder")} aria-label={t("queryAria")} />
-        <Button type="submit" variant="secondary" size="icon" aria-label={t("submitAria")}>
-          <Search className="size-4" aria-hidden="true" />
-        </Button>
-      </form>
-      <p className="-mt-3 max-w-xl font-mono text-[11px] text-muted-foreground">{t("syntaxHint")}</p>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="search-sort">{t("sortBy")}</Label>
+          <Select value={sort} onValueChange={(value) => navigate(q, filters, value)}>
+            <SelectTrigger id="search-sort" aria-label={t("sortBy")} className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="relevance">{t("sortRelevance")}</SelectItem>
+              <SelectItem value="updated">{t("sortUpdated")}</SelectItem>
+              <SelectItem value="created">{t("sortCreated")}</SelectItem>
+              <SelectItem value="due">{t("sortDue")}</SelectItem>
+              <SelectItem value="priority">{t("sortPriority")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="flex-1" />
+          <SavedViewMenu
+            views={savedViews}
+            activeId={activeViewId}
+            onSelect={applySavedView}
+            onSaveCurrent={() => setSaveViewOpen(true)}
+            onDelete={(id) => setDeleteViewTarget(savedViews.find((view) => view.id === id) ?? { id, name: "" })}
+          />
+        </div>
 
-      <div className="flex items-center gap-2">
-        <Label htmlFor="search-sort">{t("sortBy")}</Label>
-        <Select value={sort} onValueChange={(value) => navigate(q, filters, value)}>
-          <SelectTrigger id="search-sort" aria-label={t("sortBy")} className="w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="relevance">{t("sortRelevance")}</SelectItem>
-            <SelectItem value="updated">{t("sortUpdated")}</SelectItem>
-            <SelectItem value="created">{t("sortCreated")}</SelectItem>
-            <SelectItem value="due">{t("sortDue")}</SelectItem>
-            <SelectItem value="priority">{t("sortPriority")}</SelectItem>
-          </SelectContent>
-        </Select>
-        <div className="flex-1" />
-        <SavedViewMenu
-          views={savedViews}
-          activeId={activeViewId}
-          onSelect={applySavedView}
-          onSaveCurrent={() => setSaveViewOpen(true)}
-          onDelete={(id) => setDeleteViewTarget(savedViews.find((view) => view.id === id) ?? { id, name: "" })}
-        />
-      </div>
+        <div className="flex flex-col gap-2">
+          {groups.map((group) => (
+            <div key={group.key} className="flex flex-wrap items-center gap-1">
+              <span className="w-16 shrink-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</span>
+              {group.options.map((option) => {
+                const active = filters[group.key] === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleFilter(group.key, option.value)}
+                    className={cn(
+                      "flex h-7 items-center gap-1 rounded-full border px-2 text-xs transition-colors",
+                      active
+                        ? "border-primary bg-primary-subtle text-primary-strong"
+                        : "border-border bg-card text-muted-foreground hover:bg-accent",
+                    )}
+                  >
+                    {option.label}
+                    {active ? <X className="size-4" aria-hidden="true" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
 
-      <div className="flex flex-col gap-2">
-        {groups.map((group) => (
-          <div key={group.key} className="flex flex-wrap items-center gap-1">
-            <span className="w-16 shrink-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</span>
-            {group.options.map((option) => {
-              const active = filters[group.key] === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleFilter(group.key, option.value)}
-                  className={cn(
-                    "flex h-7 items-center gap-1 rounded-full border px-2 text-xs transition-colors",
-                    active
-                      ? "border-primary bg-primary-subtle text-primary-strong"
-                      : "border-border bg-card text-muted-foreground hover:bg-accent",
-                  )}
-                >
-                  {option.label}
-                  {active ? <X className="size-4" aria-hidden="true" /> : null}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-
-      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-        <TabsList>
-          <TabsTrigger value="all">{t("tabAll")}</TabsTrigger>
-          <TabsTrigger value="tickets">{t("tickets")}</TabsTrigger>
-          <TabsTrigger value="pages">{t("pages")}</TabsTrigger>
-          <TabsTrigger value="meetings">{t("meetings")}</TabsTrigger>
-        </TabsList>
-        {(["all", "tickets", "pages", "meetings"] as const).map((value) => (
-          <TabsContent key={value} value={value} className="flex flex-col gap-4 pt-4">
-            {!hasResults ? (
-              <EmptyState
-                icon={<Search />}
-                title={q ? t("noResults") : t("emptyQuery")}
-                action={
-                  <Button variant="secondary" onClick={() => navigate(q, {})}>
-                    {t("clearFilters")}
-                  </Button>
-                }
+        <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+          <TabsList>
+            <TabsTrigger value="all">{t("tabAll")}</TabsTrigger>
+            <TabsTrigger value="tickets">{t("tickets")}</TabsTrigger>
+            <TabsTrigger value="pages">{t("pages")}</TabsTrigger>
+            <TabsTrigger value="meetings">{t("meetings")}</TabsTrigger>
+          </TabsList>
+          {(["all", "tickets", "pages", "meetings"] as const).map((value) => (
+            <TabsContent key={value} value={value} className="flex flex-col gap-4 pt-4">
+              {!hasResults ? (
+                <EmptyState
+                  icon={<Search />}
+                  title={q ? t("noResults") : t("emptyQuery")}
+                  action={
+                    <Button variant="secondary" onClick={() => navigate(q, {})}>
+                      {t("clearFilters")}
+                    </Button>
+                  }
+                />
+              ) : (
+                <>
+                  {(tab === "all" || tab === "tickets") && hasTickets ? (
+                    <section className="flex flex-col gap-2">
+                      <h2 className="text-base font-semibold">{t("tickets")}</h2>
+                      <TicketResults results={allTickets} base={base} />
+                      {ticketTotal !== undefined && allTickets.length > 0 ? (
+                        <ResultCount
+                          shown={allTickets.length}
+                          total={ticketTotal}
+                          onLoadMore={cursor ? () => void loadMoreTickets() : undefined}
+                          loading={loadingMore}
+                        />
+                      ) : null}
+                    </section>
+                  ) : null}
+                  {(tab === "all" || tab === "pages") && hasPages ? (
+                    <section className="flex flex-col gap-2">
+                      <h2 className="text-base font-semibold">{t("pages")}</h2>
+                      <PageResults results={pageResults} base={base} />
+                      {pageTotal !== undefined && pageTotal > pageResults.length ? (
+                        <ResultCount shown={pageResults.length} total={pageTotal} />
+                      ) : null}
+                    </section>
+                  ) : null}
+                  {(tab === "all" || tab === "meetings") && hasMeetings ? (
+                    <section className="flex flex-col gap-2">
+                      <h2 className="text-base font-semibold">{t("meetings")}</h2>
+                      <MeetingResults results={meetingResults} base={base} />
+                    </section>
+                  ) : null}
+                </>
+              )}
+            </TabsContent>
+          ))}
+        </Tabs>
+        <Dialog
+          open={saveViewOpen}
+          onOpenChange={(open) => {
+            if (!open && savingView) return;
+            setSaveViewOpen(open);
+            if (!open) setSaveViewError(null);
+          }}
+        >
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
+              <DialogDescription className="sr-only">{tb("saveViewDescription")}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="search-view-name">{tb("viewName")}</Label>
+              <Input
+                id="search-view-name"
+                value={saveViewName}
+                maxLength={80}
+                disabled={savingView}
+                aria-invalid={saveViewError ? true : undefined}
+                aria-describedby={saveViewError ? "search-view-name-error" : undefined}
+                onChange={(event) => setSaveViewName(event.target.value)}
               />
-            ) : (
-              <>
-                {(tab === "all" || tab === "tickets") && hasTickets ? (
-                  <section className="flex flex-col gap-2">
-                    <h2 className="text-base font-semibold">{t("tickets")}</h2>
-                    <TicketResults results={allTickets} base={base} />
-                    {ticketTotal !== undefined && allTickets.length > 0 ? (
-                      <ResultCount
-                        shown={allTickets.length}
-                        total={ticketTotal}
-                        onLoadMore={cursor ? () => void loadMoreTickets() : undefined}
-                        loading={loadingMore}
-                      />
-                    ) : null}
-                  </section>
-                ) : null}
-                {(tab === "all" || tab === "pages") && hasPages ? (
-                  <section className="flex flex-col gap-2">
-                    <h2 className="text-base font-semibold">{t("pages")}</h2>
-                    <PageResults results={pageResults} base={base} />
-                    {pageTotal !== undefined && pageTotal > pageResults.length ? (
-                      <ResultCount shown={pageResults.length} total={pageTotal} />
-                    ) : null}
-                  </section>
-                ) : null}
-                {(tab === "all" || tab === "meetings") && hasMeetings ? (
-                  <section className="flex flex-col gap-2">
-                    <h2 className="text-base font-semibold">{t("meetings")}</h2>
-                    <MeetingResults results={meetingResults} base={base} />
-                  </section>
-                ) : null}
-              </>
-            )}
-          </TabsContent>
-        ))}
-      </Tabs>
-      <Dialog
-        open={saveViewOpen}
-        onOpenChange={(open) => {
-          if (!open && savingView) return;
-          setSaveViewOpen(open);
-          if (!open) setSaveViewError(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
-            <DialogDescription className="sr-only">{tb("saveViewDescription")}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="search-view-name">{tb("viewName")}</Label>
-            <Input
-              id="search-view-name"
-              value={saveViewName}
-              maxLength={80}
-              disabled={savingView}
-              aria-invalid={saveViewError ? true : undefined}
-              aria-describedby={saveViewError ? "search-view-name-error" : undefined}
-              onChange={(event) => setSaveViewName(event.target.value)}
-            />
-            {saveViewError ? (
-              <p id="search-view-name-error" role="alert" className="text-xs text-destructive">
-                {saveViewError}
-              </p>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button type="button" disabled={savingView || !saveViewName.trim()} onClick={() => void saveCurrentView()}>
-              {tb("saveViewTitle")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <AlertDialog
-        open={deleteViewTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && deletingViewId) return;
-          if (!open) setDeleteViewTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tb("deleteViewTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{tb("deleteViewBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deletingViewId !== null}>{tb("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deletingViewId !== null}
-              aria-busy={deletingViewId !== null || undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                if (deleteViewTarget) void deleteView(deleteViewTarget.id);
-              }}
-            >
-              {tb("deleteViewTitle")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+              {saveViewError ? (
+                <p id="search-view-name-error" role="alert" className="text-xs text-destructive">
+                  {saveViewError}
+                </p>
+              ) : null}
+            </div>
+            <DialogFooter>
+              <Button type="button" disabled={savingView || !saveViewName.trim()} onClick={() => void saveCurrentView()}>
+                {tb("saveViewTitle")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <AlertDialog
+          open={deleteViewTarget !== null}
+          onOpenChange={(open) => {
+            if (!open && deletingViewId) return;
+            if (!open) setDeleteViewTarget(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{tb("deleteViewTitle")}</AlertDialogTitle>
+              <AlertDialogDescription>{tb("deleteViewBody")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deletingViewId !== null}>{tb("cancel")}</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                disabled={deletingViewId !== null}
+                aria-busy={deletingViewId !== null || undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  if (deleteViewTarget) void deleteView(deleteViewTarget.id);
+                }}
+              >
+                {tb("deleteViewTitle")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </PageBody>
+    </>
   );
 }

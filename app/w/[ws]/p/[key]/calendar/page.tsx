@@ -10,7 +10,7 @@ import {
   type TimelineCategory,
   type TimelineFilterState,
 } from "@/components/projects/timeline/timeline-params";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { getUserTimeZone } from "@/lib/auth/user";
@@ -102,8 +102,8 @@ export default async function CalendarPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("calendar")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader title={nav("calendar")} meta={project.key} />
+      <PageHeader wide title={nav("calendar")} meta={project.key} />
+      <PageBody wide>
         <div>
           <p className="max-w-2xl text-sm text-muted-foreground">{t("hint")}</p>
           <div className="mt-3 flex flex-col gap-3">
@@ -132,7 +132,7 @@ export default async function CalendarPage({ params, searchParams }: Props) {
             />
           </div>
         </div>
-      </div>
+      </PageBody>
     </>
   );
 }
