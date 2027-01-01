@@ -1,9 +1,9 @@
 "use client";
 
-import { PanelLeft, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import * as React from "react";
+import type * as React from "react";
 import { Fragment } from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { PROJECT_GROUP_LABEL_KEYS, type SidebarItem } from "@/components/shell/nav-items";
@@ -41,27 +41,7 @@ export function Sidebar({
   const t = useTranslations("nav");
   const tw = useTranslations("wiki");
   const panel = useResizableWidth("layout:sidebar-width", { defaultWidth: 220, min: 180, max: 400 });
-  // The docked state collapses for its parent; the toggle collapses on the user's own choice.
-  const [userCollapsed, setUserCollapsed] = React.useState(false);
-  React.useEffect(() => {
-    try {
-      setUserCollapsed(window.localStorage.getItem("layout:sidebar-collapsed") === "1");
-    } catch {
-      // Storage can be blocked; the expanded default still works.
-    }
-  }, []);
-  const toggleCollapse = React.useCallback(() => {
-    setUserCollapsed((previous) => {
-      const next = !previous;
-      try {
-        window.localStorage.setItem("layout:sidebar-collapsed", next ? "1" : "0");
-      } catch {
-        // Keep the change for this visit only.
-      }
-      return next;
-    });
-  }, []);
-  const isCollapsed = collapsed || userCollapsed;
+  const isCollapsed = collapsed;
   const link = (item: SidebarItem) => {
     const Icon = item.icon;
     const anchor = (
@@ -105,24 +85,7 @@ export function Sidebar({
         style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
         className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto rounded-tl-2xl border-r border-border bg-sidebar px-2 py-3 side-wide:w-[var(--sidebar-width)] side-wide:items-stretch side-wide:px-2.5"
       >
-        <div className="mb-2.5 flex w-full shrink-0 flex-col-reverse items-center gap-1.5 side-wide:flex-row side-wide:items-start side-wide:gap-1">
-          <div className="flex w-full min-w-0 flex-col items-center side-wide:flex-1 side-wide:items-stretch">{heading}</div>
-          {collapsed ? null : (
-            <Tooltip label={isCollapsed ? t("expandRail") : t("collapseRail")} side="right" enabled={isCollapsed}>
-              <button
-                type="button"
-                onClick={toggleCollapse}
-                aria-expanded={!isCollapsed}
-                aria-controls="sidebar-primary-nav"
-                aria-label={isCollapsed ? t("expandRail") : t("collapseRail")}
-                title={isCollapsed ? undefined : t("collapseRail")}
-                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4"
-              >
-                <PanelLeft aria-hidden="true" strokeWidth={1.5} />
-              </button>
-            </Tooltip>
-          )}
-        </div>
+        <div className="mb-2.5 flex w-full shrink-0 flex-col items-center side-wide:items-stretch">{heading}</div>
         {items.map((item, index) => {
           const group = item.group;
           const startsGroup = group !== undefined && group !== items[index - 1]?.group;

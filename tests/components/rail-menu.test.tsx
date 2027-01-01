@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { railItems } from "@/components/shell/nav-items";
@@ -14,20 +14,30 @@ vi.mock("next/navigation", () => ({
 
 afterEach(() => cleanup());
 
-function show(section: "home" | "board" | "settings") {
+function show(section: "home" | "board" | "settings", aiChat = true) {
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <Rail items={railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC" }, section, false)} />
+      <Rail items={railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC", aiChat }, section, false)} />
     </NextIntlClientProvider>,
   );
 }
 
 describe("rail", () => {
-  it("shows four labelled areas and keeps the rest in More", async () => {
+  it("shows a labelled tile for every global option with no More menu", () => {
     show("home");
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["home", "projects", "wiki", "reports"]);
-    fireEvent.keyDown(screen.getByRole("button", { name: en.nav.more }), { key: "Enter" });
-    expect((await screen.findByRole("menuitem", { name: "settings" })).getAttribute("href")).toBe("/w/acme/settings");
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "home",
+      "projects",
+      "wiki",
+      "reports",
+      "dayPlan",
+      "aiChat",
+      "meetings",
+      "notes",
+      "documentation",
+      "settings",
+    ]);
+    expect(screen.queryByRole("button", { name: en.nav.more })).toBeNull();
   });
 
   it("marks Projects inside a project", () => {
@@ -35,22 +45,40 @@ describe("rail", () => {
     expect(screen.getByRole("link", { name: "projects" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("highlights the More tile when the active section lives inside it", async () => {
+  it("highlights the active Settings tile", () => {
     show("settings");
-    const more = screen.getByRole("button", { name: en.nav.more });
-    expect(more.className).toContain("bg-card");
-    fireEvent.keyDown(more, { key: "Enter" });
-    expect((await screen.findByRole("menuitem", { name: "settings" })).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "settings" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "settings" }).className).toContain("bg-card");
   });
 
-  it("offers AI chat in More only when enabled for the workspace", async () => {
+  it("offers AI chat as a tile only when enabled for the workspace", () => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>
-        <Rail items={railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC", aiChat: true }, "home", false)} />
+        <Rail items={railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC" }, "home", false)} />
       </NextIntlClientProvider>,
     );
-    fireEvent.keyDown(screen.getByRole("button", { name: en.nav.more }), { key: "Enter" });
-    expect((await screen.findByRole("menuitem", { name: "aiChat" })).getAttribute("href")).toBe("/w/acme/chat");
+    expect(screen.queryByRole("link", { name: "aiChat" })).toBeNull();
+    cleanup();
+    show("home", true);
+    expect(screen.getByRole("link", { name: "aiChat" }).getAttribute("href")).toBe("/w/acme/chat");
+  });
+
+  it("shows starred projects with their short key and marks the active one", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Rail
+          items={railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC" }, "home", false)}
+          projects={[
+            { projectId: "p1", projectKey: "ENG", name: "Engineering", href: "/w/acme/p/ENG/board", active: true, iconKey: null },
+            { projectId: "p2", projectKey: "OPS", name: "Operations", href: "/w/acme/p/OPS/board", iconKey: null },
+          ]}
+        />
+      </NextIntlClientProvider>,
+    );
+    const eng = screen.getByRole("link", { name: "ENG" });
+    expect(eng.getAttribute("href")).toBe("/w/acme/p/ENG/board");
+    expect(eng.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "OPS" }).getAttribute("href")).toBe("/w/acme/p/OPS/board");
   });
 
   it("shows the account avatar when signed in, and nothing at the foot when not", () => {

@@ -127,12 +127,9 @@ describe("Sidebar", () => {
     expect(screen.getByTestId("footer")).toBeTruthy();
   });
 
-  it("toggles the sidebar collapse and remembers it", () => {
+  it("has no sidebar collapse toggle", () => {
     render(wrap(<Sidebar title="Admin" items={items} />));
-    const toggle = screen.getByRole("button", { name: en.nav.collapseRail });
-    fireEvent.click(toggle);
-    expect(screen.getByRole("button", { name: en.nav.expandRail })).toBeTruthy();
-    expect(window.localStorage.getItem("layout:sidebar-collapsed")).toBe("1");
-    expect(screen.getByRole("complementary", { name: "Admin" }).parentElement?.getAttribute("data-collapsed")).toBe("true");
+    expect(screen.queryByRole("button", { name: en.nav.collapseRail })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.nav.expandRail })).toBeNull();
   });
 });

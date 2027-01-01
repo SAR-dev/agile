@@ -68,8 +68,6 @@ export type RailItem = {
   icon: LucideIcon;
   active?: boolean;
   dot?: boolean;
-  /** Listed in the rail's "More" menu instead of having its own tile. */
-  more?: boolean;
 };
 
 /** Sidebar grouping: project areas plus the Flow group Reports uses. */
@@ -159,7 +157,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     return signedIn ? [workspaceSwitcher(t)] : [];
   }
   const base = `/w/${workspace.slug}`;
-  // Four areas have a tile of their own, in this order; the rest sit in the "More" menu.
+  // Every global area has its own labelled tile, in this order; the account menu at the foot holds workspaces.
   return [
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
     {
@@ -171,22 +169,13 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
-    { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan", more: true },
-    ...(workspace.aiChat
-      ? [{ id: "ai-chat", label: t("aiChat"), href: `${base}/chat`, icon: Cat, active: section === "chat", more: true }]
-      : []),
+    { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan" },
+    ...(workspace.aiChat ? [{ id: "ai-chat", label: t("aiChat"), href: `${base}/chat`, icon: Cat, active: section === "chat" }] : []),
     // Meetings are workspace-level, with no sidebar. The entry opens the calendar by default.
-    {
-      id: "meetings",
-      label: t("meetings"),
-      href: `${base}/meetings/calendar`,
-      icon: Presentation,
-      active: section === "meetings",
-      more: true,
-    },
-    { id: "notes", label: t("notes"), href: "/notes", icon: NotebookPen, active: section === "notes", more: true },
-    { id: "docs", label: t("documentation"), href: "/docs", icon: BookOpen, active: false, more: true },
-    { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", more: true },
+    { id: "meetings", label: t("meetings"), href: `${base}/meetings/calendar`, icon: Presentation, active: section === "meetings" },
+    { id: "notes", label: t("notes"), href: "/notes", icon: NotebookPen, active: section === "notes" },
+    { id: "docs", label: t("documentation"), href: "/docs", icon: BookOpen, active: false },
+    { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings" },
   ];
 }
 

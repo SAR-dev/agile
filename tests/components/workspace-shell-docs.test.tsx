@@ -43,10 +43,10 @@ async function renderAt(path: string) {
       </WorkspaceShell>
     </NextIntlClientProvider>,
   );
-  // The project list arrives after first paint; a project sidebar then shows its name on the card.
+  // The project list arrives after first paint; a project sidebar then shows its key on the card.
   await waitFor(() => {
     const aside = view.container.querySelector("#sidebar-primary-nav");
-    expect(aside?.textContent).toContain(path.includes("/DOCS") ? "Engineering" : "All spaces");
+    expect(aside?.textContent).toContain(path.includes("/DOCS") ? "ENG" : "All spaces");
   });
   return view;
 }
@@ -74,9 +74,8 @@ describe("WorkspaceShell on wiki spaces", () => {
     expect(allSpacesButton()).toBeNull();
   });
 
-  it("calls the rail's help guides Documentation", async () => {
+  it("links the rail's help guide to Documentation", async () => {
     await renderAt("/w/acme/wiki");
-    fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
-    expect((await screen.findByRole("menuitem", { name: "Documentation" })).getAttribute("href")).toBe("/docs");
+    expect(screen.getByRole("link", { name: "Documentation" }).getAttribute("href")).toBe("/docs");
   });
 });

@@ -120,10 +120,13 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
-  it("gives four areas a tile and lists the rest under More", () => {
+  it("gives every global area its own rail tile", () => {
     const items = railItems(t, workspace, "home", false);
-    expect(items.filter((item) => !item.more).map((item) => item.id)).toEqual(["home", "projects", "wiki", "reports"]);
-    expect(items.filter((item) => item.more).map((item) => item.id)).toEqual([
+    expect(items.map((item) => item.id)).toEqual([
+      "home",
+      "projects",
+      "wiki",
+      "reports",
       "day-plan",
       "ai-chat",
       "meetings",

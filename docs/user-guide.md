@@ -438,8 +438,8 @@ Agile has two workspace roles and a separate system-admin role.
 ## Finding your way around
 
 - `/w` lists the workspaces you belong to; `/w/<ws>` opens a workspace overview and `/w/<ws>/projects` its projects.
-- The left rail has Home, Projects, Wiki, Reports and **More** (Day plan, AI chat, Meetings, Notes, Documentation, Settings), with your account menu at the foot. That menu also lists your workspaces and **All workspaces**, alongside Profile, Account settings, Feedback and Sign out. The sidebar shows the section's pages; its top toggle collapses it to an icon strip and the choice is remembered.
-- Inside a project, the card at the top of the sidebar switches projects and shows which day of the active sprint it is (one dot per day, up to 14).
+- The left rail has one labelled tile per area — Home, Projects, Wiki, Reports, Day plan, AI chat (when enabled), Meetings, Notes, Documentation and Settings — with your account menu at the foot. That menu also lists your workspaces and **All workspaces**, alongside Profile, Account settings, Feedback and Sign out. The sidebar shows the section's pages.
+- Inside a project, the card at the top of the sidebar shows the project's key and icon, plus which day of the active sprint it is (one dot per day, up to 14). Starred (favourite) projects also appear at the foot of the rail below a divider, each as its icon and short project key.
 - The top bar holds the workspace name (links to its home), the breadcrumb, the search button, `+ Create` and notifications.
 - `⌘K` opens the command palette for tickets, pages and actions. Press `C` to create work, `/` to focus search, `M` to write a comment, and `?` for shortcut help.
 

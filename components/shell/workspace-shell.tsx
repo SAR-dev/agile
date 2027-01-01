@@ -243,7 +243,7 @@ export function WorkspaceShell({
       .catch(() => undefined);
   }, [workspace.slug, onNotifications]);
 
-  const { starred, icons, projects: railProjects, names: projectNames, loaded: projectsLoaded } = useStarredNav(workspace.slug);
+  const { starred, icons, projects: railProjects, loaded: projectsLoaded } = useStarredNav(workspace.slug);
 
   // The top-bar bell loads after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
@@ -394,16 +394,9 @@ export function WorkspaceShell({
       {variant === "sidebar" ? <div className="px-2 text-base font-semibold side-narrow:hidden">{t("feedback")}</div> : null}
     </div>
   );
-  const projectName = projectKey ? (projectNames[projectKey] ?? projectKey) : "";
   const projectHeader =
-    sidebar?.titleKey && workspace.slug ? (
-      <ProjectCard
-        name={projectName}
-        current={currentProject}
-        projects={railProjects}
-        workspaceSlug={workspace.slug}
-        sprint={projectNav?.sprint}
-      />
+    sidebar?.titleKey && projectKey ? (
+      <ProjectCard projectKey={projectKey} current={currentProject} sprint={projectNav?.sprint} />
     ) : undefined;
   const header = feedback ? feedbackHeader : adminHeader;
   const footer = (variant: "sidebar" | "panel") => (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
@@ -411,13 +404,27 @@ export function WorkspaceShell({
   return (
     <ShellContext.Provider value={store}>
       <AppShell
-        rail={merged ? null : <Rail items={railItems(t, workspace, section, unread, signedIn)} user={user} signedIn={signedIn} />}
+        rail={
+          merged ? null : (
+            <Rail
+              items={railItems(t, workspace, section, unread, signedIn)}
+              projects={railProjects
+                .filter((project) => project.starred)
+                .map((project) => ({
+                  ...project,
+                  href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
+                  active: project.projectKey === projectKey,
+                }))}
+              user={user}
+              signedIn={signedIn}
+            />
+          )
+        }
         sidebar={
           sidebar ? (
             <Sidebar
-              title={sidebar.titleKey ? projectName : sidebar.title}
+              title={sidebar.title}
               items={sidebar.items}
-              // A project switches through its card.
               starred={isProjectSection(section) ? [] : starredItems}
               tree={treeSlot}
               footer={footer("sidebar")}
