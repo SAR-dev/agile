@@ -210,7 +210,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
         </Table>
         {canManage ? (
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setCreateOpen(true)}>
+            <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={() => setCreateOpen(true)}>
               <Plus className="size-4" /> {t("addStatus")}
             </Button>
             <DialogContent className="sm:max-w-md">
