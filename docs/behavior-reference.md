@@ -10,11 +10,11 @@ Each entry stands on its own, so the AI assistant can use it without the rest of
 
 ### Where do workspaces, projects and every app area live?
 
-The rail keeps one labelled tile per global area — Home, Projects, Wiki, Reports, Day plan, AI chat when enabled, Meetings, Notes and Settings — with the active tile highlighted. Your avatar at the foot of the rail opens the account menu, which also lists your workspaces, **All workspaces**, Feedback, **Documentation** and Sign out. The top bar shows the workspace name (a link to its home), the breadcrumb, the search button, `+ Create` and notifications; sign out stays in the account menu. In a project area the sidebar starts with the project card, showing the project's full name and icon plus the active sprint's day as one dot per day (capped at 14 dots, with today highlighted). Starred (favourite) projects appear at the foot of the rail below a divider, as their icon and short project key; the sidebar itself has no collapse toggle (it narrows to an icon strip only when a panel is docked).
+The left sidenav lists one icon-and-label row per global area — Home, Projects, Wiki, Reports, Day plan, AI chat when enabled, Meetings, Notes and Settings — followed by starred (favourite) projects under **Starred** with their full names. It collapses to an icon strip while a ticket or AI chat panel is docked, so a docked ticket still has room. Your avatar at the foot links to the account area, whose sidebar groups Account (View profile, Profile, Security, Workspaces, Notifications), Switch workspace (your workspaces with the current one ticked, then **All workspaces**) and Help (**Feedback**, **Documentation**), with **Log out** at the bottom; on phones and the feedback board the avatar still opens a dropdown. Clicking **Workspaces** in the sidenav still highlights the active workspace. In a project area the context sidebar starts with the project card, showing the project's full name and icon plus the active sprint's day as one dot per day (capped at 14 dots, with today highlighted), and has no collapse toggle. The top bar shows the workspace name (a link to its home), the breadcrumb, the search button, `+ Create` and notifications.
 
-**Also called:** where is settings, where do I switch projects, where do I switch workspaces, rail tiles, sidebar collapse.
+**Also called:** where is settings, where do I switch projects, where do I switch workspaces, sidenav, starred projects, account sidebar.
 
-<!-- source: components/shell/rail.tsx, components/shell/app-shell.tsx, components/shell/project-card.tsx, components/shell/user-menu.tsx, components/shell/nav-items.ts, lib/sprints/day.ts -->
+<!-- source: components/shell/rail.tsx, components/shell/app-shell.tsx, components/shell/project-card.tsx, components/shell/user-menu.tsx, components/shell/nav-items.ts, lib/sprints/day.ts, app/account/layout.tsx -->
 
 ## Tickets
 

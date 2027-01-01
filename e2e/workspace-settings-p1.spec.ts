@@ -30,8 +30,8 @@ test("D4: an owner renames a workspace and the shell reflects it", async ({ page
   await page.reload();
   await expect(page.getByLabel("Workspace name")).toHaveValue(renamed);
   await page.goto(`/w/${slug}`);
-  // The workspace is named on the rail tile: the menu button carries the name, no visible text.
-  await expect(page.getByRole("button", { name: `Workspace menu: ${renamed}` }).first()).toBeVisible();
+  // The top bar names the workspace and links to its home.
+  await expect(page.getByRole("banner").locator(`a[href="/w/${slug}"]`)).toHaveText(renamed);
 });
 
 test("D5: project key rules are enforced, and a project can be edited and archived", async ({ page }) => {

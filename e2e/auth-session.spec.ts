@@ -70,8 +70,8 @@ test("A6: a magic link signs in once and cannot be reused", async ({ context, pa
   // the assertion does not depend on other specs having added memberships. Check the
   // URL itself - waitForURL would also wait for the page's `load` event, which streams.
   await expect(page).toHaveURL(/\/w(\/demo)?(\/p\/[A-Z0-9-]+)?$/, { timeout: 15_000 });
-  // The rail tile names the workspace in its accessible name (it is a menu button).
-  await expect(page.getByRole("button", { name: /^Workspace menu:/ }).first()).toBeVisible();
+  // The top bar names the current workspace and links to its home.
+  await expect(page.getByRole("banner").locator('a[href^="/w/"]').first()).toBeVisible();
 
   const fresh = await context.browser()?.newContext({ baseURL: url });
   try {

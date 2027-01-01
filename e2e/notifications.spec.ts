@@ -104,8 +104,8 @@ test("inbox: snooze and archive persist across reload; Mentions tab filters", as
     await expect(page.getByText(marker).first()).toBeVisible();
 
     // Snooze until tomorrow: leaves All, appears under Snoozed, survives reload.
-    // Exact: the recipient is named "snooze-recipient", so a substring match also
-    // hits the rail's "Account: …" trigger, which comes first in the DOM.
+    // Exact: the recipient is named "snooze-recipient", so a substring match could
+    // also hit the sidenav's account trigger, which comes first in the DOM.
     await page.getByRole("button", { name: "Snooze", exact: true }).first().click();
     await page.getByRole("button", { name: "Tomorrow" }).click();
     await expect(page.getByText(marker).first()).toBeHidden();
