@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Priority } from "@/components/ui/ticket-meta";
 import type { ActionResult } from "@/lib/action-result";
+import { isSubmitEnter } from "@/lib/client/enter-submit";
 import { cn, formatTicketKey } from "@/lib/utils";
 import { clearDraft, type NewTicketDraft } from "./create-ticket-draft";
 import { CreateTicketFields } from "./create-ticket-fields";
@@ -270,7 +271,7 @@ function CreateTicketDialog({
           className,
         )}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+          if (isSubmitEnter(event) && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
             void create();
           }

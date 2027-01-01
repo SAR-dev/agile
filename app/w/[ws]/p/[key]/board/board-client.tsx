@@ -496,30 +496,34 @@ export function BoardContent({
         }}
       >
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{t("saveViewTitle")}</DialogTitle>
-            <DialogDescription className="sr-only">{t("saveViewDescription")}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="board-view-name">{t("viewName")}</Label>
-            <Input
-              id="board-view-name"
-              value={saveViewName}
-              maxLength={80}
-              disabled={savingView}
-              onChange={(event) => setSaveViewName(event.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              disabled={savingView || !saveViewName.trim()}
-              aria-busy={savingView || undefined}
-              onClick={() => void saveCurrentView()}
-            >
-              {t("saveViewTitle")}
-            </Button>
-          </DialogFooter>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveCurrentView();
+            }}
+            className="flex flex-col gap-3"
+          >
+            <DialogHeader>
+              <DialogTitle>{t("saveViewTitle")}</DialogTitle>
+              <DialogDescription className="sr-only">{t("saveViewDescription")}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="board-view-name">{t("viewName")}</Label>
+              <Input
+                id="board-view-name"
+                autoFocus
+                value={saveViewName}
+                maxLength={80}
+                disabled={savingView}
+                onChange={(event) => setSaveViewName(event.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={savingView || !saveViewName.trim()} aria-busy={savingView || undefined}>
+                {t("saveViewTitle")}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

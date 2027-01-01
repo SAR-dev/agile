@@ -191,7 +191,13 @@ export function SpaceOverviewClient({
                     <Button>{t("createPage")}</Button>
                   </DialogTrigger>
                   <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
-                    <fieldset disabled={creating} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void createPage();
+                      }}
+                      className="flex min-w-0 flex-col gap-4"
+                    >
                       <DialogHeader>
                         <DialogTitle>{t("createPageTitle")}</DialogTitle>
                         <DialogDescription>{t("createPageDescription")}</DialogDescription>
@@ -216,14 +222,14 @@ export function SpaceOverviewClient({
                       </div>
                       <TemplatePicker templates={templates} selectedId={templateId} onSelect={setTemplateId} />
                       <DialogFooter>
-                        <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+                        <Button type="button" variant="secondary" disabled={creating} onClick={() => setCreateOpen(false)}>
                           {t("cancel")}
                         </Button>
-                        <Button onClick={createPage} aria-busy={creating || undefined}>
+                        <Button type="submit" disabled={creating} aria-busy={creating || undefined}>
                           {t("createPage")}
                         </Button>
                       </DialogFooter>
-                    </fieldset>
+                    </form>
                   </DialogContent>
                 </Dialog>
               ) : null}

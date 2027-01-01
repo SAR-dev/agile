@@ -68,7 +68,7 @@ export function CreateMenu({ workspaceId, workspaceSlug, projectKey, compact = f
             <span className={cn("max-sm:sr-only", compact && "max-lg:sr-only")}>{t("create")}</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent align="end" className="min-w-44" onCloseAutoFocus={(event) => event.preventDefault()}>
           <DropdownMenuItem onSelect={() => openCreate()}>
             <CircleDot aria-hidden="true" /> {t("ticket")}
             <DropdownMenuShortcut>{t("shortcut")}</DropdownMenuShortcut>
