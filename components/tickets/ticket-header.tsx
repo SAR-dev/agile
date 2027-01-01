@@ -269,15 +269,7 @@ export function TicketHeader({
         {/* The side panel shows this trail in its own header row. */}
         {!panel && ticket.parentKey ? (
           <nav aria-label={t("parent")} className="flex basis-full items-center gap-1.5 font-mono text-xs text-muted-foreground">
-            <ParentTrail
-              ws={ws}
-              workspaceId={workspaceId}
-              ticketKey={ticketKey}
-              parentKey={ticket.parentKey}
-              parents={parents}
-              canEdit={canEdit}
-            />
-            <span>{ticketKey}</span>
+            <ParentTrail ws={ws} ticketKey={ticketKey} parentKey={ticket.parentKey} parents={parents} />
           </nav>
         ) : null}
         <TypeDot type={ticket.type} color={ticket.typeColor} label={ticket.typeName} />

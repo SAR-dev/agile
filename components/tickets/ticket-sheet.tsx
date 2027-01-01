@@ -128,17 +128,16 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
       <div className="flex shrink-0 items-center justify-between gap-1 border-b border-border px-5 py-3 pr-3">
         {data?.ticket.parentKey && ticketKey ? (
           <TicketRefreshContext.Provider value={reload}>
-            <ParentTrail
-              ws={data.ws}
-              workspaceId={data.workspaceId}
-              ticketKey={ticketKey}
-              parentKey={data.ticket.parentKey}
-              parents={data.parents}
-              canEdit={data.canEditChecklist}
-            />
+            <ParentTrail ws={data.ws} ticketKey={ticketKey} parentKey={data.ticket.parentKey} parents={data.parents} />
           </TicketRefreshContext.Provider>
+        ) : ticketKey ? (
+          <Link
+            href={`/w/${data?.ws ?? ""}/tickets/${ticketKey}`}
+            className="font-mono text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
+          >
+            {ticketKey}
+          </Link>
         ) : null}
-        <h2 className="font-mono text-sm font-semibold">{ticketKey}</h2>
         {ticketKey && data ? (
           // The reading page is the stable URL: open it beside the current view, never in the sheet.
           <Link

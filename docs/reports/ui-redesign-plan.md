@@ -10,7 +10,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 2 | Remove ticket modal | `TicketSheet` renders a Radix `Sheet` overlay below 768px | ✅ Done: always docks; modal branch deleted |
 | 3 | Starred project selected → both project and **Projects** active | Already true in `rail.tsx` + `nav-items.ts` | ✅ Done: added regression test in `workspace-shell.test.tsx` |
 | 4 | Project page headers (title/subtitle, selected sidebar menu + counts, vertically centered) | Board shows `PLT board` + `All tickets` | Project header shows active sidebar section + counts, vertically centered |
-| 5 | Parent breadcrumb: no edit button; parent key and own key same clickable design | Pencil picker in `ParentTrail`; own key is plain text | Remove Pencil; render both as `<TicketKey>`/link |
+| 5 | Parent breadcrumb: no edit button; parent key and own key same clickable design | Pencil picker in `ParentTrail`; own key is plain text | ✅ Done: removed Pencil, both keys identical clickable links |
 | 6 | Docked ticket details: trim fields + SQL; action cluster beside Ask AI | Full `getTicketViewData` shared with details page; watcher count and field inputs shown; actions and Ask AI both `ml-auto` | Dedicated light loader for docked view; read-only detail rows; group actions next to Ask AI |
 | 7 | Top-center search input never minimizes | `data-compact` shrinks it to `30px` when docked | ✅ Done: fixed `w-56`, no `compact` shrink |
 | 8 | Project settings field grouping | One long ungrouped `grid gap-1.5` stack | Group by section with headings and spacing |
@@ -60,7 +60,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `components/tickets/parent-trail.tsx:33-47,59-78` shows a `Pencil` button opening `<ParentPicker>` and `updateTicketAction`. Full-page header (`components/tickets/ticket-header.tsx:270-282`) renders the own key as `<span>{ticketKey}</span>`; panel header (`components/tickets/ticket-sheet.tsx:147-151`) uses `<h2 className="font-mono text-sm font-semibold">`. Parent link and own key look different and own key is not a link.
 
-**Solution idea:** remove the Pencil button and `ParentPicker` from `ParentTrail` (parent editing moves to #12); render the parent key as `<TicketKey>` inside a `<Link href="/w/{ws}/tickets/{parentKey}">` and render the own key with the same `<TicketKey>` component as a clickable link too (to the ticket's permalink `/w/{ws}/tickets/{key}`), in both full page and docked panel. Keep the `●` and `/` separators, use `Tooltip` for the title.
+**Done:** `parent-trail.tsx` now renders `● PARENT-1 / ENG-42` with both keys as identical `font-mono text-xs` links and no Pencil/`ParentPicker`; full-page `ticket-header.tsx` and docked `ticket-sheet.tsx` use the same trail. Parent editing moves to #12.
 
 ## 6. Docked ticket details: lighter view, read-only fields, action cluster
 
