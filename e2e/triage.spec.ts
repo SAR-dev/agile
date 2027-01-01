@@ -11,7 +11,7 @@ const triageRow = (page: Page, title: string, key: string) =>
 
 /** Turn DEMO triage intake on and save; pair with restoreTriage in finally. */
 async function enableTriage(page: Page): Promise<void> {
-  await gotoReady(page, "/w/demo/p/DEMO/settings");
+  await gotoReady(page, "/w/demo/p/DEMO/settings?tab=workflow");
   const toggle = page.locator("#project-triage-enabled");
   if (!(await toggle.isChecked())) await toggle.click();
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -23,7 +23,7 @@ async function enableTriage(page: Page): Promise<void> {
 
 async function restoreTriage(page: Page): Promise<void> {
   try {
-    await gotoReady(page, "/w/demo/p/DEMO/settings");
+    await gotoReady(page, "/w/demo/p/DEMO/settings?tab=workflow");
     const toggle = page.locator("#project-triage-enabled");
     if (await toggle.isChecked()) {
       await toggle.click();

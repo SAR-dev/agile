@@ -50,7 +50,7 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
 
   // Restrict it explicitly: flip the switch (Demo Member is a listed lead),
   // park a spare lead, then list only Demo Member, as a viewer.
-  await page.goto(`/w/demo/p/${key}/settings`);
+  await page.goto(`/w/demo/p/${key}/settings?tab=members`);
   await page.waitForLoadState("networkidle");
   await page.locator("#project-restricted").click();
   await expect(page.getByText("Project is now restricted")).toBeVisible();

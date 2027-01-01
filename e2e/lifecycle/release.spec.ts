@@ -8,7 +8,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 /** A new release in a project of its own, shown on the settings page. */
 async function createRelease(page: Page) {
   const key = await createProject(page);
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=releases`);
   await page.locator("#new-release-name").fill("1.0");
   await page.getByRole("button", { name: "Add release" }).click();
   await expect(page.getByText("Release created")).toBeVisible();

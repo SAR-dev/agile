@@ -86,7 +86,7 @@ export function WorkflowEditor({
         <p className="text-muted-foreground">{workflow.isDefault ? t("defaultHint") : t("usageHint")}</p>
         {usage.map((project) => (
           <p key={project.id}>
-            <Link className="text-primary hover:underline" href={`/w/${workspaceSlug}/p/${project.key}/settings`}>
+            <Link className="text-primary hover:underline" href={`/w/${workspaceSlug}/p/${project.key}/settings?tab=workflow`}>
               {project.name}
             </Link>
             <span className="text-muted-foreground"> ({project.scopes})</span>

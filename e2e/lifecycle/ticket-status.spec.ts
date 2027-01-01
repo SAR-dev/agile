@@ -3,7 +3,7 @@ import { createTicketWithKeyboard, gotoReady, signIn } from "../helpers";
 
 const TYPES_URL = "/w/demo/settings/types";
 const WORKFLOWS_URL = "/w/demo/settings/workflows";
-const PROJECT_SETTINGS_URL = "/w/demo/p/DEMO/settings";
+const PROJECT_SETTINGS_URL = "/w/demo/p/DEMO/settings?tab=workflow";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");

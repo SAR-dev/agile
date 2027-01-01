@@ -243,7 +243,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Project lead
 
-1. Open **Project settings** (/w/demo/p/DEMO/settings) to edit the name, key, lead, triage assignees, and archive state.
+1. Open **Project settings** (/w/demo/p/DEMO/settings). Settings are organised into tabs — General (name, key, lead), Members, Workflow (workflow per type, cycle automation, triage), Fields, Labels & components, Releases, Templates, Docs, and Danger zone (archive) — kept in the URL (`?tab=members`), so a tab can be linked and reloaded. Edit the name, key, lead, triage assignees, and archive state from the matching tab; leaving a tab with unsaved changes asks first.
 2. List members and grant **lead**, **member**, or **viewer** roles; flip **Restricted project** to limit access to listed people.
 3. Removing the last listed person does not reopen a restricted project; turn the switch off explicitly to open it.
 

@@ -25,9 +25,9 @@ type TemplateInput = {
   isDefault?: boolean;
 };
 
-/** Creates a template via the project-settings dialog (section lives below the tabs). */
+/** Creates a template via the project-settings dialog (Templates tab). */
 async function createTemplate(page: Page, projectKey: string, input: TemplateInput): Promise<void> {
-  await gotoReady(page, `/w/demo/p/${projectKey}/settings`);
+  await gotoReady(page, `/w/demo/p/${projectKey}/settings?tab=templates`);
   await page.getByRole("button", { name: "Add template" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Template name").fill(input.name);
@@ -131,7 +131,7 @@ test("B3/B4: a manually picked template prefills type and title; repeats can be 
   await page.keyboard.press("Escape");
 
   // Recurring traces on the template row.
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=templates`);
   const row = page.locator("div", { hasText: `Bug report ${stamp}` }).last();
   await row.getByRole("button", { name: "Repeat…" }).click();
   const repeatDialog = page.getByRole("dialog", { name: new RegExp(`Repeat “Bug report ${stamp}”`) });
