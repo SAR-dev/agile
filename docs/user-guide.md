@@ -213,7 +213,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 **For:** Workspace owner
 
 1. **API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.
-2. **Notifications and webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.
+2. **Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.
    - **Inbound endpoints** (**Settings → Git → Advanced**) connect a git host by hand. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.
    - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. Board cards show the most urgent PR/MR status: failed checks first, then requested changes, open, draft and merged. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.
    - **Two-way sync** (same page, owners only): connect GitHub (server-wide GitHub App installation) or GitLab (project/group token), then map each repository to a project. For GitHub, the server operator must first grant your installation ID to the workspace (`GITHUB_APP_INSTALLATIONS`). Tickets in that project gain a **Create branch in Git** button (the copy-branch command stays as fallback), each newly linked PR/MR gets one comment with just the ticket key and link, and **Backfill PRs** imports open and recently closed PRs without firing automations.

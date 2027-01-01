@@ -194,7 +194,7 @@
     "virusScanning": "Virus scanning",
     "reactionSettings": "Reaction emojis",
     "git": "Git",
-    "webhooks": "Notifications and webhooks",
+    "webhooks": "Webhooks",
     "wiki": "Wiki",
     "workspaceMenuNamed": "Workspace menu: {name}",
     "workspaces": "Workspaces",

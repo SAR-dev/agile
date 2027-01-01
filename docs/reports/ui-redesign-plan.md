@@ -14,7 +14,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 6 | Docked ticket details: trim fields + SQL; action cluster beside Ask AI | Full `getTicketViewData` shared with details page; watcher count and field inputs shown; actions and Ask AI both `ml-auto` | Dedicated light loader for docked view; read-only detail rows; group actions next to Ask AI |
 | 7 | Top-center search input never minimizes | `data-compact` shrinks it to `30px` when docked | ✅ Done: fixed `w-56`, no `compact` shrink |
 | 8 | Project settings field grouping | One long ungrouped `grid gap-1.5` stack | Group by section with headings and spacing |
-| 9 | Rename "Notifications and webhooks" → "Webhooks" | `nav.webhooks` string | Change `en`/`ja` messages |
+| 9 | Rename "Notifications and webhooks" → "Webhooks" | `nav.webhooks` string | ✅ Done: en `Webhooks`, ja `Webhook`, docs updated |
 | 10 | Automations "Use" recipe flow | "Use" fills a form far below with no visual cue | Split into tabs (Recipes / Rules / Runs) or open a recipe dialog prefilled with a visible summary |
 | 11 | Remove "View profile" from assignee pickers | `PersonLink` next to `AssigneePicker` in `ticket-fields.tsx` | Delete that link from every assignee field |
 | 12 | Parent edit in accordion below description, not right-side form | `parentRow` in full-page right column | Move `ParentPicker` into `TicketRelationsSection` parent row |
@@ -92,7 +92,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `messages/en.json:197` `nav.webhooks = "Notifications and webhooks"` (JA equivalent at `messages/ja.json:197`), used by the settings nav item, breadcrumb, and page header (`app/w/[ws]/settings/webhooks/page.tsx:26-27`).
 
-**Solution idea:** change `nav.webhooks` to `"Webhooks"` in en/ja; check docs references (`docs/user-guide.md:216`). No other code change.
+**Done:** `nav.webhooks` is now `"Webhooks"` (en) / `"Webhook"` (ja); `docs/user-guide.md` updated.
 
 ## 10. Automations "Use" recipe flow
 
