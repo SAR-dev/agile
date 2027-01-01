@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -69,6 +70,7 @@ export function ProjectSettingsContent({ project, people, canArchive, canManage,
   const [triageAssignees, setTriageAssignees] = useState<string[]>(project.triageAssigneeIds);
   const [labels, setLabels] = useState<ProjectLabelView[]>(project.labels);
   const [newLabel, setNewLabel] = useState("");
+  const [labelDialogOpen, setLabelDialogOpen] = useState(false);
   const [newLabelColor, setNewLabelColor] = useState<LabelColor>(DEFAULT_LABEL_COLOR);
   const [pending, setPending] = useState(false);
 
@@ -127,6 +129,7 @@ export function ProjectSettingsContent({ project, people, canArchive, canManage,
       savedLabelNamesRef.current.set(result.data.id, result.data.name);
       setLabels((prev) => [...prev, { id: result.data.id, name: result.data.name, color: result.data.color }]);
       setNewLabel("");
+      setLabelDialogOpen(false);
       toast.success(t("labelAdded", { name: value }));
     } finally {
       setPending(false);
@@ -351,19 +354,37 @@ export function ProjectSettingsContent({ project, people, canArchive, canManage,
               title={t("labels")}
               description={t("labelsDescription")}
             >
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="grid min-w-52 flex-1 gap-1.5">
-                  <Input
-                    aria-label={t("newLabelAria")}
-                    placeholder={t("newLabelPlaceholder")}
-                    value={newLabel}
-                    onChange={(event) => setNewLabel(event.target.value)}
-                  />
-                </div>
-                <LabelColorPicker value={newLabelColor} onChange={setNewLabelColor} id="new-label-color" />
-                <Button type="button" onClick={addLabel} disabled={!newLabel.trim()}>
-                  <Plus className="size-4" /> {t("add")}
-                </Button>
+              <div className="flex justify-end">
+                <Dialog open={labelDialogOpen} onOpenChange={setLabelDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button type="button" variant="secondary" size="sm">
+                      <Plus className="size-4" /> {t("add")}
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                      <DialogTitle>{t("newLabelAria")}</DialogTitle>
+                    </DialogHeader>
+                    <div className="grid gap-3">
+                      <Input
+                        aria-label={t("newLabelAria")}
+                        placeholder={t("newLabelPlaceholder")}
+                        value={newLabel}
+                        autoFocus
+                        onChange={(event) => setNewLabel(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && !event.nativeEvent.isComposing && newLabel.trim()) void addLabel();
+                        }}
+                      />
+                      <LabelColorPicker value={newLabelColor} onChange={setNewLabelColor} id="new-label-color" />
+                    </div>
+                    <DialogFooter>
+                      <Button type="button" onClick={() => void addLabel()} disabled={!newLabel.trim() || pending}>
+                        {t("add")}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
               <ul className="divide-y divide-border rounded-lg border border-border">
                 {labels.map((label) => (

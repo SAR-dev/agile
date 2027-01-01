@@ -18,7 +18,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 10 | Automations "Use" recipe flow | "Use" fills a form far below with no visual cue | Split into tabs (Recipes / Rules / Runs) or open a recipe dialog prefilled with a visible summary |
 | 11 | Remove "View profile" from assignee pickers | `PersonLink` next to `AssigneePicker` in `ticket-fields.tsx` | Delete that link from every assignee field |
 | 12 | Parent edit in accordion below description, not right-side form | `parentRow` in full-page right column | ✅ Done: `ParentPicker` in `TicketRelationsSection` parent row, `parentRow` removed |
-| 13 | Workflows: modal to create new workflow; same for similar inline-create rows | Select + new-workflow input side by side; similar rows in settings | Replace with "New workflow" button + `Dialog`; apply to similar create rows |
+| 13 | Workflows: modal to create new workflow; same for similar inline-create rows | Select + new-workflow input side by side; similar rows in settings | ✅ Done: modals for Workflows, Statuses, Types, Labels |
 | 14 | 500 opening a wiki page from `/w/northstar/wiki/ENG` | Unguarded `resolvePageLinks` / `renderWikiHtml` in view route | Reproduce, guard/fix the cause, add an error boundary and integration test |
 | 15 | Wiki create modal: blank page last, card-sized; remove button from search row | Blank page is a small button inside `TemplatePicker` search row | ✅ Done: last full-size card, button removed |
 | 16 | Wiki editor nav + floating add button | "Saved just now" width jitter, no Delete, `+` button transparent | ✅ Done: `w-40` status slot, Archive action in editor menu, `bg-popover`/`bg-card` on add button |
@@ -116,7 +116,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `app/w/[ws]/settings/workflows/workflows-client.tsx:69-96` puts a workflow `<Select>` next to an inline "new workflow" `<form>` with `Input` + Create button. Similar "select + inline create" rows exist in `settings/statuses/statuses-client.tsx:208-242`, `settings/types/types-client.tsx:207`, `settings/tokens/tokens-client.tsx:138`, `p/[key]/settings/project-settings-client.tsx:341-354` (new label), `components-client.tsx:156`, `fields-client.tsx:219`, `releases-client.tsx:168`, `settings/webhooks/*`, and `rule-form.tsx:159`.
 
-**Solution idea:** in Workflows, replace the inline create form with a **New workflow** button that opens a `Dialog` containing name, description (if applicable), and status mapping; on submit, create and select the new workflow. Audit the similar rows above and convert the ones that mix selection with creation to the same button + modal pattern (prioritise workflows, statuses, types, labels; leave simple single-field "add a token/endpoint" forms if a modal adds no clarity).
+**Done:** per decision #3, converted Workflows (`workflows-client.tsx`), Statuses (`statuses-client.tsx`), Types (`types-client.tsx`) and project Labels (`project-settings-client.tsx`) from inline create rows to **Create/Add** buttons opening a `Dialog` with a `contents` form; dialog closes on success. Simple single-field add rows elsewhere stay inline.
 
 
 ## 14. 500 opening a wiki page from `/w/northstar/wiki/ENG`
