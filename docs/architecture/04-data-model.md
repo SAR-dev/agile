@@ -56,6 +56,8 @@ erDiagram
 | Feedback | `feedback.ts` | `feedback_posts`, `feedback_replies`, `feedback_votes`, `feedback_photos` |
 | Admin / ops | `admin.ts`, `settings.ts`, `api.ts`, `import.ts` | `admin_audit`, `instance_settings`, `webhook_subscriptions`, `webhook_deliveries`, `automation_rules`, `integration_deliveries` |
 
+`meetings.previous_meeting_id` (unique, set null on delete) links a meeting to the one it was created from, and `meetings.series_id` holds the id of the first meeting of that chain. Creating the next meeting never updates the source row. Unfinished, unconverted action items are copied with `carried_from_id` pointing at the original (unique); an original with a copy is read-only and left out of the counts. `completed_at` records items ticked off by hand.
+
 ## Conventions every service follows
 
 | Concern | Rule |

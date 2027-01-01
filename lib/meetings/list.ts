@@ -6,6 +6,7 @@ import { countMeetingAttachments } from "@/lib/attachments/list";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
 import { loadAgendaRows, resolveAgendas } from "./agenda";
+import { carriedItemIds } from "./carry-over";
 import { likePattern } from "./like";
 import { decodeCursor, encodeCursor, loadAttendees, projectIdByKey, toListItem } from "./read";
 import type { MeetingKind, MeetingListPage, MeetingScope } from "./types";
@@ -92,7 +93,12 @@ export async function listMeetings(
   const agendaRows = await loadAgendaRows(rows.map((r) => r.agendaPageId));
   const items = rows.length
     ? await db
-        .select({ meetingId: meetingActionItems.meetingId, ticketId: meetingActionItems.ticketId })
+        .select({
+          id: meetingActionItems.id,
+          meetingId: meetingActionItems.meetingId,
+          ticketId: meetingActionItems.ticketId,
+          completedAt: meetingActionItems.completedAt,
+        })
         .from(meetingActionItems)
         .where(
           inArray(
@@ -102,10 +108,12 @@ export async function listMeetings(
         )
     : [];
   const counts = new Map<string, { total: number; open: number }>();
+  const carried = await carriedItemIds(items.map((item) => item.id));
   for (const item of items) {
+    if (carried.has(item.id)) continue;
     const c = counts.get(item.meetingId) ?? { total: 0, open: 0 };
     c.total += 1;
-    if (!item.ticketId) c.open += 1;
+    if (!item.ticketId && !item.completedAt) c.open += 1;
     counts.set(item.meetingId, c);
   }
   const attachmentCounts = await countMeetingAttachments(rows.map((r) => r.id));

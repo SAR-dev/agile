@@ -17,6 +17,7 @@ import {
   validateAssignee,
   validateAttendees,
 } from "./access";
+import { assertNotCarried } from "./action-items";
 import { syncAgendaPage } from "./meeting-pages";
 import { notifyMeetingUsers } from "./notify";
 import { getMeeting } from "./read";
@@ -198,6 +199,7 @@ export async function createTicketFromActionItem(
       .for("update");
     if (!item) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
     if (item.ticketId) return;
+    await assertNotCarried(tx, item.id);
     let assigneeId = item.assigneeId;
     if (assigneeId) {
       try {

@@ -5,8 +5,9 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getUserTimeZone } from "@/lib/auth/user";
 import { NotFoundError } from "@/lib/errors";
+import { todayISO } from "@/lib/format/date";
 import { canArchiveMeeting } from "@/lib/meetings/access";
-import { getMeeting } from "@/lib/meetings/service";
+import { getAgendaSuggestions, getMeeting } from "@/lib/meetings/service";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -36,6 +37,8 @@ export default async function MeetingPage({ params }: Props) {
     // Offered when an untagged meeting converts an action item: only projects the viewer can create tickets in.
     projectService.listForWorkspace(ctx, workspace.id),
   ]);
+  const timeZone = await getUserTimeZone(ctx.userId);
+  const suggestions = await getAgendaSuggestions(ctx, workspace.id, meeting.id, { today: todayISO(timeZone), timeZone });
   const editableSpaces = spaces
     .filter((space) => space.access === "edit" || space.access === "admin")
     .map((space) => ({ key: space.key, name: space.name }));
@@ -57,7 +60,8 @@ export default async function MeetingPage({ params }: Props) {
           members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
           spaces={editableSpaces}
           projects={ticketProjects}
-          timeZone={await getUserTimeZone(ctx.userId)}
+          timeZone={timeZone}
+          suggestions={suggestions}
         />
       </div>
     </>

@@ -2,14 +2,27 @@
 
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, TicketPlus, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import * as React from "react";
 import { dragAnnouncements } from "@/components/board/drag-announcements";
+import { RowActionsMenu } from "@/components/meetings/row-actions-menu";
 import { SortableActionItem } from "@/components/meetings/sortable-action-item";
 import { PersonLink } from "@/components/people/person-link";
 import { TicketChip } from "@/components/tickets/ticket-chip";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -67,7 +80,11 @@ export function MeetingActionItems({
     endDrag,
     saveItem,
     removeItem,
+    setDone,
   } = useMeetingActionItems({ workspaceId, meeting, onMarker });
+
+  const tc = useTranslations("common");
+  const [deleteTarget, setDeleteTarget] = React.useState<{ id: string; label: string } | null>(null);
 
   return (
     <section aria-label={t("actionItems")} className="rounded-lg border border-border bg-card p-3">
@@ -107,7 +124,7 @@ export function MeetingActionItems({
                   key={item.id}
                   id={item.id}
                   label={item.label}
-                  draggable={editable && !item.ticket && !item.ticketHidden && editingId !== item.id}
+                  draggable={editable && !item.ticket && !item.ticketHidden && !item.carriedOver && editingId !== item.id}
                 >
                   {editingId === item.id ? (
                     <form onSubmit={saveItem} className="flex min-w-0 flex-1 items-center gap-2">
@@ -151,7 +168,16 @@ export function MeetingActionItems({
                     </form>
                   ) : (
                     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-                      <span className="min-w-0">{item.label}</span>
+                      {item.carriedOver || item.ticketHidden ? null : (
+                        // A converted item shows its ticket's status and cannot be ticked here.
+                        <Checkbox
+                          aria-label={t("markDone", { name: item.label })}
+                          checked={item.ticket ? item.ticket.category === "done" : Boolean(item.completed)}
+                          disabled={!editable || Boolean(item.ticket) || itemBusyId !== null}
+                          onCheckedChange={(checked) => void setDone(item.id, checked === true)}
+                        />
+                      )}
+                      <span className={item.completed ? "min-w-0 text-muted-foreground line-through" : "min-w-0"}>{item.label}</span>
                       {item.assignee ? (
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                           <PersonLink id={item.assignee.id} className="inline-flex items-center gap-1">
@@ -163,7 +189,9 @@ export function MeetingActionItems({
                       {item.dueDate ? <span className="text-xs text-muted-foreground">{formatDate(item.dueDate, locale)}</span> : null}
                     </span>
                   )}
-                  {item.ticket ? (
+                  {item.carriedOver ? (
+                    <Lozenge tone="neutral">{t("carriedOver")}</Lozenge>
+                  ) : item.ticket ? (
                     <>
                       <Lozenge tone="done">{t("actionCreated")}</Lozenge>
                       <TicketChip
@@ -176,62 +204,52 @@ export function MeetingActionItems({
                   ) : item.ticketHidden ? (
                     <Lozenge tone="done">{t("actionCreated")}</Lozenge>
                   ) : editable && editingId !== item.id ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("moveUp")}
-                        title={t("moveUp")}
-                        disabled={itemBusyId !== null || index === 0}
-                        onClick={() => void moveItem(item.id, "up")}
-                      >
-                        <ChevronUp className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("moveDown")}
-                        title={t("moveDown")}
-                        disabled={itemBusyId !== null || index === actionItems.length - 1}
-                        onClick={() => void moveItem(item.id, "down")}
-                      >
-                        <ChevronDown className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("editItem")}
-                        title={t("editItem")}
-                        disabled={itemBusyId !== null}
-                        onClick={() => startEdit(item.id, item.label, item.assignee?.id ?? "", item.dueDate ?? "")}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("deleteItem")}
-                        title={t("deleteItem")}
-                        disabled={itemBusyId !== null}
-                        onClick={() => void removeItem(item.id)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={creatingId !== null || itemBusyId !== null || (needsProject && !ticketProjectKey)}
-                        aria-busy={creatingId === item.id || undefined}
-                        onClick={() => void createTicket(item.id)}
-                      >
-                        {t("createTicket")}
-                      </Button>
-                    </>
+                    <RowActionsMenu
+                      label={t("actionsFor", { name: item.label })}
+                      disabled={itemBusyId !== null || creatingId !== null}
+                      groups={[
+                        {
+                          label: t("menuEdit"),
+                          items: [
+                            {
+                              label: t("editItem"),
+                              icon: Pencil,
+                              opensEditor: true,
+                              onSelect: () => startEdit(item.id, item.label, item.assignee?.id ?? "", item.dueDate ?? ""),
+                            },
+                            {
+                              label: t("createTicket"),
+                              icon: TicketPlus,
+                              disabled: item.completed || (needsProject && !ticketProjectKey),
+                              onSelect: () => void createTicket(item.id),
+                            },
+                          ],
+                        },
+                        {
+                          label: t("menuOrder"),
+                          items: [
+                            { label: t("moveUp"), icon: ChevronUp, disabled: index === 0, onSelect: () => void moveItem(item.id, "up") },
+                            {
+                              label: t("moveDown"),
+                              icon: ChevronDown,
+                              disabled: index === actionItems.length - 1,
+                              onSelect: () => void moveItem(item.id, "down"),
+                            },
+                          ],
+                        },
+                        {
+                          label: t("menuDanger"),
+                          items: [
+                            {
+                              label: t("deleteItem"),
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget({ id: item.id, label: item.label }),
+                            },
+                          ],
+                        },
+                      ]}
+                    />
                   ) : null}
                 </SortableActionItem>
               ))}
@@ -271,6 +289,23 @@ export function MeetingActionItems({
           </Button>
         </form>
       ) : null}
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteItemTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteItemBody", { name: deleteTarget?.label ?? "" })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteTarget && void removeItem(deleteTarget.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t("deleteItem")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

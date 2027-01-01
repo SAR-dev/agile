@@ -5,6 +5,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { assertCanEditMeeting, assertNotArchived, meetingById, validateAssignee } from "./access";
+import { carriedItemIds } from "./carry-over";
 import { getMeeting } from "./read";
 import type { UpdateActionItemInput } from "./schemas";
 import type { MeetingDetailView } from "./types";
@@ -88,6 +89,13 @@ export async function deleteActionItem(
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** A carried item lives on in the next meeting; changing the original would count it twice. */
+export async function assertNotCarried(tx: Tx, actionItemId: string) {
+  if ((await carriedItemIds([actionItemId], tx)).size > 0) {
+    throw new ValidationError({ key: "meetings.actionItemCarried" }, { actionItem: "carried" });
+  }
+}
+
 /** Serializes rank allocation within a meeting. Take it before locking an item row. */
 async function lockActionItemRanks(tx: Tx, meetingId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`meeting-ranks:${meetingId}`}))`);
@@ -104,7 +112,27 @@ async function lockOpenActionItem(tx: Tx, meetingId: string, actionItemId: strin
   if (item.ticketId) {
     throw new ValidationError({ key: "meetings.actionItemConverted" }, { actionItem: "converted" });
   }
+  await assertNotCarried(tx, item.id);
   return item;
+}
+
+/** Tick an open action item off, or reopen it. */
+export async function setActionItemDone(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { meetingId: string; actionItemId: string; done: boolean },
+): Promise<MeetingDetailView> {
+  const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanEditMeeting(ctx, workspaceId);
+  assertNotArchived(meeting);
+  await db.transaction(async (tx) => {
+    const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
+    await tx
+      .update(meetingActionItems)
+      .set({ completedAt: input.done ? sql`coalesce(${meetingActionItems.completedAt}, now())` : null })
+      .where(eq(meetingActionItems.id, item.id));
+  });
+  return getMeeting(ctx, workspaceId, meeting.id);
 }
 
 /** Reorder an open action item one step (idea E). Converted items keep their place. */

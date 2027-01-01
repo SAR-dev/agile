@@ -1,8 +1,9 @@
 "use client";
 
-import { EyeOff, Search } from "lucide-react";
+import { EyeOff, Search, Type } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { planSuggestionsAction, searchDayPlanSourcesAction } from "@/app/actions/day-plan";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +16,9 @@ const GROUPS = ["overdue", "inProgress", "sprint", "todos"] as const;
 
 /**
  * The "add to day plan" box: suggestions for the day (in progress, active
- * sprint, overdue, to-dos), free-text search over what the viewer can open,
- * and plain-text items. Every add optionally starts hidden from others.
+ * sprint, overdue, to-dos) and one input at a time, switched by a button:
+ * free-text search over what the viewer can open, or a plain-text item.
+ * Every add optionally starts hidden from others.
  */
 export function DayPlanAdd({
   workspaceId,
@@ -40,6 +42,8 @@ export function DayPlanAdd({
   const [suggestions, setSuggestions] = React.useState<PlanSuggestions | null>(null);
   const [added, setAdded] = React.useState<ReadonlySet<string>>(new Set());
   const [text, setText] = React.useState("");
+  const [mode, setMode] = React.useState<"search" | "text">("search");
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     const q = query.trim();
@@ -64,7 +68,8 @@ export function DayPlanAdd({
     };
   }, [query, workspaceId, workspaceSlug]);
 
-  const searchingText = query.trim().length > 0;
+  // The typed query is kept while writing text, but its results only show in search mode.
+  const searchingText = mode === "search" && query.trim().length > 0;
 
   React.useEffect(() => {
     if (searchingText) return;
@@ -99,21 +104,76 @@ export function DayPlanAdd({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative">
-        <label htmlFor="day-plan-add" className="sr-only">
-          {t("addLabel")}
-        </label>
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          id="day-plan-add"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("addPlaceholder")}
-          className="pl-8"
-        />
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="shrink-0"
+          aria-label={t(mode === "search" ? "switchToText" : "switchToSearch")}
+          title={t(mode === "search" ? "switchToText" : "switchToSearch")}
+          onClick={() => {
+            // Render the other input now, so focus can move to it.
+            flushSync(() => setMode(mode === "search" ? "text" : "search"));
+            inputRef.current?.focus();
+          }}
+        >
+          {mode === "search" ? <Type aria-hidden="true" className="size-4" /> : <Search aria-hidden="true" className="size-4" />}
+          {t(mode === "search" ? "modeText" : "modeSearch")}
+        </Button>
+        {mode === "search" ? (
+          <div className="relative min-w-0 flex-1">
+            <label htmlFor="day-plan-add" className="sr-only">
+              {t("addLabel")}
+            </label>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              ref={inputRef}
+              id="day-plan-add"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("addPlaceholder")}
+              className="pl-8"
+            />
+          </div>
+        ) : (
+          <form
+            className="flex min-w-0 flex-1 items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitText(false);
+            }}
+          >
+            <label htmlFor="day-plan-add-text" className="sr-only">
+              {t("addTextPlaceholder")}
+            </label>
+            <Input
+              ref={inputRef}
+              id="day-plan-add-text"
+              value={text}
+              maxLength={200}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={t("addTextPlaceholder")}
+              className="min-w-0 flex-1"
+            />
+            <Button type="submit" size="sm" variant="secondary" disabled={busy || !text.trim()}>
+              {t("add")}
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label={t("addTextHidden")}
+              disabled={busy || !text.trim()}
+              onClick={() => submitText(true)}
+            >
+              <EyeOff className="size-4" />
+            </Button>
+          </form>
+        )}
       </div>
       {searchingText ? (
         <ul aria-label={t("resultsAria")} className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
@@ -154,43 +214,11 @@ export function DayPlanAdd({
           ))}
         </section>
       ) : null}
-      {searching ? (
+      {searching && mode === "search" ? (
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           <Spinner className="size-3" /> {t("searching")}
         </span>
       ) : null}
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submitText(false);
-        }}
-      >
-        <label htmlFor="day-plan-add-text" className="sr-only">
-          {t("addTextPlaceholder")}
-        </label>
-        <Input
-          id="day-plan-add-text"
-          value={text}
-          maxLength={200}
-          onChange={(event) => setText(event.target.value)}
-          placeholder={t("addTextPlaceholder")}
-          className="min-w-0 flex-1"
-        />
-        <Button type="submit" size="sm" variant="secondary" disabled={busy || !text.trim()}>
-          {t("add")}
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label={t("addTextHidden")}
-          disabled={busy || !text.trim()}
-          onClick={() => submitText(true)}
-        >
-          <EyeOff className="size-4" />
-        </Button>
-      </form>
     </div>
   );
 }

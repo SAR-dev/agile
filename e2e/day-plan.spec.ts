@@ -59,6 +59,7 @@ test("a planned ticket can be started, stopped and read in the range history", a
   await expect(row.getByText(/Planned time/)).toBeVisible();
 
   // Add a plain-text item and mark it blocked with a reason the team can see.
+  await page.getByRole("button", { name: "Switch to text item" }).click();
   const textTitle = `support rotation ${stamp}`;
   await page.getByLabel(/Add a text item/).fill(textTitle);
   await page.locator("form").getByRole("button", { name: "Add", exact: true }).click();
@@ -177,8 +178,10 @@ test("a meeting I attend appears in my day plan", async ({ page }) => {
   await expect(form).toBeVisible();
   await form.getByLabel("Title").fill(title);
   await form.locator('input[type="date"]').fill(today);
+  await form.getByText("Organize").click();
   await form.getByLabel("Agenda space").selectOption("DOCS");
   // The creator is preselected as an attendee, so no extra picking is needed.
+  await form.getByText("People").click();
   await expect(form.getByRole("region", { name: "Attendees" })).toContainText("Demo Owner");
   await form.getByRole("button", { name: "Create meeting" }).click();
   await expect(page).toHaveURL(/\/w\/demo\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });

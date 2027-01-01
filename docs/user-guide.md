@@ -160,8 +160,11 @@ Step through every area of Agile, from your first sign-in to system administrati
 **For:** Workspace member
 
 1. **Meetings** (/w/demo/meetings) lists upcoming and past meetings; the calendar view is at /w/demo/meetings/calendar.
-2. Create a meeting (/w/demo/meetings/new) with a date, kind, agenda page, and attendees.
-3. Open a meeting (/w/demo/meetings/<id>) to edit outcomes or convert action items into tickets, and use /w/demo/meetings/<id>/edit to change details.
+2. Create a meeting (/w/demo/meetings/new): type a title and press Enter. It is today, all day, with you attending. **Schedule**, **People**, **Where** and **Organize** hold the other options, including the agenda space.
+3. Open a meeting (/w/demo/meetings/<id>) to record outcomes or convert action items into tickets. Editing, copying, reordering, archiving and deleting are in the ⋯ menu of the header, section or row; **Edit meeting** opens /w/demo/meetings/<id>/edit.
+   To repeat a meeting, choose **Create next meeting** in the header's ⋯ menu: the details are filled in one week later, and the agenda headings (not the notes) are copied when the agenda stays in the same, unrestricted space. **Previous** and **Next** link the meetings of a series.
+   Tick an action item when it is done. **Create next meeting** carries the unfinished ones (without a ticket) over; they show as **Carried over** on the old meeting and are changed on the new one, which also shows the last meeting's outcomes.
+   A meeting tagged with a project lists **Suggested topics** under the agenda: **Blocked**, **Overdue** and **Recently done** (since the previous meeting of the series, else the last 14 days). Tick the ones you want and choose **Add to agenda**; they are published to the agenda page as ticket links. You need edit access to that page and no unpublished draft of it. For a restricted project you are asked to confirm, because the page may have more readers than the project.
 
 ![Meetings list with date, kind, and linked project](screenshots/09-meetings.png)
 

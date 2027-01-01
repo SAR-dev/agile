@@ -1,6 +1,6 @@
 ---
 source: architecture/04-data-model.md
-source_hash: 383854f8929ecb4c0c8f3dfe21c7bc88b454dd6a0f062bfc375034504f151637
+source_hash: fa32412a034bde200aebe6300d420c78d7ba9e0bc84ca563682716a3cb6d0ba1
 ---
 
 # 04 — データモデルとデータベースのルール
@@ -60,6 +60,8 @@ erDiagram
 | 個人用 | `todos.ts`, `day-plan.ts`, `notes.ts` | `todos`, `work_plan_items`, `work_sessions`, `notes` |
 | フィードバック | `feedback.ts` | `feedback_posts`, `feedback_replies`, `feedback_votes`, `feedback_photos` |
 | 管理／運用 | `admin.ts`, `settings.ts`, `api.ts`, `import.ts` | `admin_audit`, `instance_settings`, `webhook_subscriptions`, `webhook_deliveries`, `automation_rules`, `integration_deliveries` |
+
+`meetings.previous_meeting_id`（一意、削除時は null）は会議を作成元の会議に結び付け、`meetings.series_id` はその一連の最初の会議の ID を保持します。次回の会議を作成しても元の行は更新されません。未完了でチケット化していないアクションアイテムは、元の項目を指す `carried_from_id`（一意）を付けてコピーされます。コピーのある元の項目は読み取り専用となり、件数から除外されます。`completed_at` は手動で完了にした日時を記録します。
 
 ## すべてのサービスが従う規約
 

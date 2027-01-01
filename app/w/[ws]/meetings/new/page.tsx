@@ -1,22 +1,25 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { z } from "zod";
 import { MeetingCreateClient } from "@/components/meetings/meeting-create-client";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getUserTimeZone } from "@/lib/auth/user";
+import { NotFoundError } from "@/lib/errors";
 import { todayISO } from "@/lib/format/date";
+import { getMeeting } from "@/lib/meetings/service";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 
-type Props = { params: Promise<{ ws: string }>; searchParams: Promise<{ project?: string | string[] }> };
+type Props = { params: Promise<{ ws: string }>; searchParams: Promise<{ project?: string | string[]; from?: string | string[] }> };
 
 export const instant = false;
 
-/** New meeting: the shared form on its own page; the agenda wiki page is created in the chosen space. `?project=KEY` preselects the tag. */
+/** New meeting: the shared form on its own page; the agenda wiki page is created in the chosen space. `?project=KEY` preselects the tag, `?from=ID` prefills the follow-up of that meeting. */
 export default async function NewMeetingPage({ params, searchParams }: Props) {
   const { ws } = await params;
   const query = await searchParams;
@@ -37,6 +40,16 @@ export default async function NewMeetingPage({ params, searchParams }: Props) {
   const editableSpaces = spaces
     .filter((space) => space.access === "edit" || space.access === "admin")
     .map((space) => ({ key: space.key, name: space.name }));
+  const from = z.uuid().safeParse(query.from);
+  const source = from.success
+    ? await getMeeting(ctx, workspace.id, from.data).catch((error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      })
+    : null;
+  // An archived meeting has no follow-up to create, and one that has a follow-up opens it.
+  if (source?.series?.next) redirect(`${listHref}/${source.series.next.id}`);
+  if (source?.archivedAt) redirect(`${listHref}/${source.id}`);
   const requested = Array.isArray(query.project) ? query.project[0] : query.project;
   const defaultProjectKey = projects.find((project) => project.key === requested)?.key ?? "";
 
@@ -64,6 +77,7 @@ export default async function NewMeetingPage({ params, searchParams }: Props) {
               spaces={editableSpaces}
               members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
               creatorId={ctx.userId}
+              source={source ?? undefined}
             />
           </>
         )}

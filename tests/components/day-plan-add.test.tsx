@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DayPlanAdd } from "@/components/day-plan/day-plan-add";
@@ -39,7 +39,27 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
+const textForm = (input: HTMLElement) => within(input.closest("form") as HTMLFormElement);
+const toText = () => fireEvent.click(screen.getByRole("button", { name: en.dayPlan.switchToText }));
+
 describe("DayPlanAdd", () => {
+  it("shows one input at a time and switches with the button", async () => {
+    renderAdd();
+    const search = screen.getByLabelText(en.dayPlan.addLabel);
+    expect(screen.queryByLabelText(en.dayPlan.addTextPlaceholder)).toBeNull();
+    fireEvent.change(search, { target: { value: "found" } });
+    expect(screen.getByRole("list", { name: en.dayPlan.resultsAria })).toBeTruthy();
+
+    toText();
+    expect(screen.queryByLabelText(en.dayPlan.addLabel)).toBeNull();
+    expect(screen.queryByRole("list", { name: en.dayPlan.resultsAria })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText(en.dayPlan.addTextPlaceholder));
+    expect(await screen.findByText("ENG-1 · Fix login")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.switchToSearch }));
+    expect((screen.getByLabelText(en.dayPlan.addLabel) as HTMLInputElement).value).toBe("found");
+  });
+
   it("shows grouped suggestions and adds one, then hides it", async () => {
     const { onAdd } = renderAdd();
     expect(await screen.findByText(en.dayPlan.suggestions.inProgress)).toBeTruthy();
@@ -48,7 +68,7 @@ describe("DayPlanAdd", () => {
     expect(screen.queryByText(en.dayPlan.suggestions.sprint)).toBeNull();
     expect(mocks.suggestions).toHaveBeenCalledWith({ workspaceId: "w-1", day: "2026-12-22" });
 
-    // The first Add button is the overdue group's (the text form's Add is last).
+    // The first Add button is the overdue group's.
     const firstAdd = screen.getAllByRole("button", { name: en.dayPlan.add })[0];
     if (firstAdd) fireEvent.click(firstAdd);
     expect(onAdd).toHaveBeenCalledWith("ticket", "t-2", false);
@@ -70,6 +90,7 @@ describe("DayPlanAdd", () => {
 
   it("adds a plain-text item, hidden with the eye button", async () => {
     const { onAddText } = renderAdd();
+    toText();
     const input = await screen.findByLabelText(en.dayPlan.addTextPlaceholder);
     fireEvent.change(input, { target: { value: "  support rotation  " } });
     fireEvent.click(screen.getByRole("button", { name: en.dayPlan.addTextHidden }));
@@ -77,17 +98,17 @@ describe("DayPlanAdd", () => {
     expect((input as HTMLInputElement).value).toBe("");
 
     fireEvent.change(input, { target: { value: "on call" } });
-    // The text form's submit Add is the last of the Add-named buttons.
-    const submitAdd = screen.getAllByRole("button", { name: en.dayPlan.add }).at(-1);
-    if (submitAdd) fireEvent.click(submitAdd);
+    const submitAdd = textForm(input).getByRole("button", { name: en.dayPlan.add });
+    fireEvent.click(submitAdd);
     expect(onAddText).toHaveBeenCalledWith("on call", false);
   });
 
   it("does not add empty text", async () => {
     const { onAddText } = renderAdd();
+    toText();
     const input = await screen.findByLabelText(en.dayPlan.addTextPlaceholder);
     fireEvent.change(input, { target: { value: "   " } });
-    const submit = screen.getAllByRole("button", { name: en.dayPlan.add }).at(-1);
+    const submit = textForm(input).getByRole("button", { name: en.dayPlan.add });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     expect(onAddText).not.toHaveBeenCalled();
   });

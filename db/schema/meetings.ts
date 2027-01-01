@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, check, date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
 import { projects } from "./projects";
 import { rankText } from "./rank";
@@ -30,6 +30,12 @@ export const meetings = pgTable(
       .notNull()
       .references(() => pages.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
+    /** Id of the first meeting of the series; null on a meeting that was not created from another one. */
+    seriesId: uuid("series_id"),
+    /** The meeting this one was created from ("Create next"); unique, so a meeting has one follow-up at most. */
+    previousMeetingId: uuid("previous_meeting_id")
+      .unique("meetings_previous_meeting_unique")
+      .references((): AnyPgColumn => meetings.id, { onDelete: "set null" }),
     meetingDate: date("meeting_date").notNull(),
     /** Timed start (idea F, option 1); null = all-day meeting on `meetingDate`. */
     startsAt: timestamp("starts_at", { withTimezone: true }),
@@ -83,6 +89,12 @@ export const meetingActionItems = pgTable(
     rank: rankText("rank").notNull(),
     /** The ticket created from this item (one-click conversion), once converted. */
     ticketId: uuid("ticket_id").references(() => tickets.id, { onDelete: "set null" }),
+    /** When the item was ticked off; converted items follow their ticket's status instead. */
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** The item of the previous meeting this one was copied from; unique, so nothing is carried twice. */
+    carriedFromId: uuid("carried_from_id")
+      .unique("meeting_action_items_carried_from_unique")
+      .references((): AnyPgColumn => meetingActionItems.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("meeting_action_items_meeting_idx").on(t.meetingId), index("meeting_action_items_ticket_idx").on(t.ticketId)],

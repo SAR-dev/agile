@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, Copy, MapPin, Video } from "lucide-react";
+import { CalendarDays, Clock, Copy, Link2, MapPin, Video } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type * as React from "react";
@@ -13,6 +13,7 @@ import { formatDate, formatDateTime, formatTimeOfDay } from "@/lib/format/date";
 import { type MeetingProvider, meetingProvider } from "@/lib/meetings/provider";
 import { type MeetingTimeState, meetingTimeState } from "@/lib/meetings/time-state";
 import type { MeetingDetailView } from "@/lib/meetings/types";
+import { type MenuGroup, RowActionsMenu } from "./row-actions-menu";
 
 const STATE_LABEL_KEYS: Record<MeetingTimeState, string> = {
   upcoming: "upcoming",
@@ -84,11 +85,17 @@ function useCopy() {
 export function MeetingDetailHeader({
   meeting,
   timeZone,
-  actions,
+  manage = [],
+  danger = [],
+  busy,
 }: {
   meeting: MeetingDetailsData;
   timeZone?: string;
-  actions?: React.ReactNode;
+  /** Edit and similar actions; the header adds the Share group itself. */
+  manage?: MenuGroup["items"];
+  /** Archive or restore, listed last. */
+  danger?: MenuGroup["items"];
+  busy?: boolean;
 }) {
   const t = useTranslations("meetings");
   const locale = useLocale();
@@ -140,12 +147,23 @@ export function MeetingDetailHeader({
             </a>
           </Button>
         ) : null}
-        {meeting.videoUrl || meeting.location ? (
-          <Button type="button" variant="secondary" size="sm" onClick={() => void copyInvite()}>
-            <Copy className="size-4" aria-hidden="true" /> {t("copyInvite")}
-          </Button>
-        ) : null}
-        {actions}
+        <RowActionsMenu
+          label={t("moreActions")}
+          disabled={busy}
+          groups={[
+            { label: t("menuManage"), items: manage },
+            {
+              label: t("menuShare"),
+              items: [
+                { label: t("copyInvite"), icon: Copy, onSelect: () => void copyInvite() },
+                meeting.videoUrl
+                  ? { label: t("copyLink"), icon: Link2, onSelect: () => void copy(meeting.videoUrl ?? "", t("linkCopied")) }
+                  : null,
+              ],
+            },
+            { label: t("menuDanger"), items: danger },
+          ]}
+        />
       </div>
     </header>
   );
@@ -219,14 +237,6 @@ export function MeetingDetailsAside({ meeting, timeZone, ws }: { meeting: Meetin
                   >
                     {hostOf(meeting.videoUrl)}
                   </a>
-                  <button
-                    type="button"
-                    aria-label={t("copyLink")}
-                    className="shrink-0 rounded-sm p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-                    onClick={() => void copy(meeting.videoUrl ?? "", t("linkCopied"))}
-                  >
-                    <Copy className="size-3.5" aria-hidden="true" />
-                  </button>
                 </dd>
               </div>
             </div>

@@ -428,6 +428,20 @@
       "when": 1798734320028,
       "tag": "0060_day_plan_text_pair_check",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798768545485,
+      "tag": "0061_meeting_series",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798769003371,
+      "tag": "0062_meeting_action_status",
+      "breakpoints": true
     }
   ]
 }

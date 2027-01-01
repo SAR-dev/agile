@@ -18,8 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { todayISO, tomorrowISO } from "@/lib/format/date";
 import type { MeetingDetailView, MeetingKind } from "@/lib/meetings/types";
-import { type AttendeeOption, MeetingAttendeesCard } from "./meeting-attendees-card";
-import { MeetingFormFields } from "./meeting-form-fields";
+import type { AttendeeOption } from "./meeting-attendees-card";
+import { MeetingFormSections, MeetingWhenFields } from "./meeting-form-fields";
 import { useBeforeUnload } from "./meeting-hooks";
 
 /** Everything the form edits, as the strings the inputs hold. */
@@ -139,10 +139,9 @@ type Props = {
 };
 
 /**
- * One meeting form for creating and editing: the fields on the left, the
- * attendees card on the right. It lays itself out from its own width (a
- * container query), so the same form is two columns on a page and one column
- * inside a dialog or on a phone.
+ * One meeting form for creating and editing: title and "When" up front, everything
+ * else in collapsible groups. Fields pair up from the form's own width (a container
+ * query), so they stack inside a dialog or on a phone.
  */
 export function MeetingForm({
   idPrefix,
@@ -178,8 +177,10 @@ export function MeetingForm({
   const changeStartsAt = (startsAt: string) =>
     setValues((current) => ({ ...current, startsAt, date: startsAt ? startsAt.slice(0, 10) : current.date }));
 
-  const canSubmit =
-    !busy && values.title.trim() !== "" && (values.date !== "" || values.startsAt !== "") && (mode === "edit" || values.spaceKey !== "");
+  // The remembered agenda space is only known after mount; take it over when it arrives.
+  React.useEffect(() => setValues((current) => ({ ...current, spaceKey: initial.spaceKey })), [initial.spaceKey]);
+
+  const canSubmit = !busy && values.title.trim() !== "" && values.date !== "" && (mode === "edit" || values.spaceKey !== "");
 
   // "Today" is the browser's day, so it is read after mount; the server-rendered form never guesses it.
   const [days, setDays] = React.useState<{ today: string; tomorrow: string } | null>(null);
@@ -191,67 +192,36 @@ export function MeetingForm({
     <>
       <form
         data-slot="meeting-form"
-        className="@container flex flex-col gap-3"
+        className="@container flex w-full max-w-2xl flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (canSubmit) void onSubmit(values);
         }}
       >
-        <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:items-start">
-          <div className="grid gap-3 rounded-lg border border-border bg-card p-3 @lg:grid-cols-2">
-            <div className="grid gap-1.5 @lg:col-span-2">
-              <Label htmlFor={id("title")}>{t("title")}</Label>
-              <Input id={id("title")} value={values.title} onChange={(e) => patch({ title: e.target.value })} maxLength={255} required />
-            </div>
-
-            <MeetingFormFields
-              values={values}
-              patch={patch}
-              id={id}
-              changeDate={changeDate}
-              changeStartsAt={changeStartsAt}
-              today={today}
-              tomorrow={tomorrow}
+        <div className="grid gap-3 rounded-lg border border-border bg-card p-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor={id("title")}>{t("title")}</Label>
+            <Input
+              id={id("title")}
+              value={values.title}
+              onChange={(e) => patch({ title: e.target.value })}
+              maxLength={255}
+              required
+              autoFocus={mode === "create"}
             />
-
-            <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("project")}>{t("project")}</Label>
-              <select
-                id={id("project")}
-                value={values.projectKey}
-                onChange={(e) => patch({ projectKey: e.target.value })}
-                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                <option value="">{t("noProject")}</option>
-                {projects.map((project) => (
-                  <option key={project.key} value={project.key}>
-                    {project.name} ({project.key})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {mode === "create" ? (
-              <div className="grid content-start gap-1.5">
-                <Label htmlFor={id("space")}>{t("space")}</Label>
-                <select
-                  id={id("space")}
-                  value={values.spaceKey}
-                  onChange={(e) => patch({ spaceKey: e.target.value })}
-                  className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                >
-                  {spaces.map((space) => (
-                    <option key={space.key} value={space.key}>
-                      {space.name} ({space.key})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
           </div>
-
-          <MeetingAttendeesCard members={members} selectedIds={values.attendeeIds} onChange={(attendeeIds) => patch({ attendeeIds })} />
+          <MeetingWhenFields
+            values={values}
+            patch={patch}
+            id={id}
+            changeDate={changeDate}
+            changeStartsAt={changeStartsAt}
+            today={today}
+            tomorrow={tomorrow}
+          />
         </div>
+
+        <MeetingFormSections values={values} patch={patch} id={id} mode={mode} members={members} spaces={spaces} projects={projects} />
 
         {mode === "create" ? <p className="text-xs text-muted-foreground">{t("attachmentsAfterSave")}</p> : null}
 

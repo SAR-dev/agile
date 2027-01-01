@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createMeetingAction } from "@/app/actions/meetings";
+import type { MeetingDetailView } from "@/lib/meetings/types";
+import { followUpFormValues } from "./follow-up";
 import { emptyMeetingFormValues, MeetingForm, type MeetingFormValues, meetingFieldsPayload } from "./meeting-form";
 
 type Props = {
@@ -21,16 +23,34 @@ type Props = {
   members: { id: string; name: string }[];
   /** The signed-in creator, preselected as an attendee. */
   creatorId: string;
+  /** "Create next": the meeting whose details prefill the form. */
+  source?: MeetingDetailView;
 };
 
 /** The new-meeting page body: the shared form, then on to the saved meeting (agenda page auto-created in the chosen space; project tag optional). */
-export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projects, today, spaces, members, creatorId }: Props) {
+export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projects, today, spaces, members, creatorId, source }: Props) {
   const t = useTranslations("meetings");
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
+  // The agenda space used last time in this workspace, if the viewer can still write there.
+  const storageKey = `meeting-space:${workspaceId}`;
+  const [lastSpace, setLastSpace] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    try {
+      setLastSpace(window.localStorage.getItem(storageKey));
+    } catch {
+      // Storage can be blocked; the first space is the default then.
+    }
+  }, [storageKey]);
+  // A follow-up stays in the source agenda's space; otherwise the last used one.
+  const preferred = source?.agenda?.spaceKey ?? lastSpace;
+  const spaceKey = spaces.find((space) => space.key === preferred)?.key ?? spaces[0]?.key ?? "";
   const initial = React.useMemo(
-    () => emptyMeetingFormValues(spaces[0]?.key ?? "", today, defaultProjectKey, creatorId),
-    [spaces, today, defaultProjectKey, creatorId],
+    () =>
+      source
+        ? followUpFormValues(source, { spaceKey, today, members, projects })
+        : emptyMeetingFormValues(spaceKey, today, defaultProjectKey, creatorId),
+    [source, spaceKey, today, members, projects, defaultProjectKey, creatorId],
   );
 
   const submit = async (values: MeetingFormValues) => {
@@ -41,11 +61,17 @@ export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projec
         workspaceId,
         spaceKey: values.spaceKey,
         ...meetingFieldsPayload(values),
+        previousMeetingId: source?.id,
       });
       if (!result.ok) {
         toast.error(result.error.message);
         setBusy(false);
         return;
+      }
+      try {
+        window.localStorage.setItem(storageKey, values.spaceKey);
+      } catch {
+        // Only a convenience: the meeting is already saved.
       }
       toast.success(t("created"));
       // Stay busy while the navigation runs, so a second click cannot create a duplicate.
@@ -67,7 +93,7 @@ export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projec
       busy={busy}
       submitLabel={t("create")}
       onSubmit={submit}
-      cancelHref={`/w/${ws}/meetings`}
+      cancelHref={source ? `/w/${ws}/meetings/${source.id}` : `/w/${ws}/meetings`}
       warnUnsaved
     />
   );

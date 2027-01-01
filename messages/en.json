@@ -726,13 +726,17 @@
       "attendeesInvalid": "Attendees must be members of this workspace",
       "createFailed": "The meeting could not be created.",
       "agendaExists": "This meeting already has an agenda page.",
+      "nextExists": "A next meeting already exists for this one.",
       "agendaRecreated": "This meeting's agenda was recreated by someone else. Reload to see it.",
       "conflict": "This meeting changed while you were editing. Your text is still here — reload to see the other change, then save again.",
+      "actionItemCarried": "This action item was carried over to the next meeting. Change it there.",
       "actionItemConverted": "Converted action items can't be changed.",
       "dateRequired": "A meeting date or start time is required.",
       "archived": "This meeting is archived. Restore it before making changes.",
       "reorderTarget": "Drop the action item next to exactly one other item.",
-      "dateNeedsStart": "This meeting has a start time. Send the new start time to reschedule it."
+      "dateNeedsStart": "This meeting has a start time. Send the new start time to reschedule it.",
+      "audienceNotConfirmed": "Confirm that ticket titles may be shown on the agenda page.",
+      "agendaHasDraft": "You have an unpublished draft of the agenda page. Publish or discard it first."
     },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
@@ -3052,6 +3056,30 @@
     "truncated": "Too many dated tickets match, so only the first 500 are shown. Narrow it with a filter."
   },
   "meetings": {
+    "markDone": "Done: {name}",
+    "carriedOver": "Carried over",
+    "previousOutcomes": "Last meeting's outcomes",
+    "createNext": "Create next meeting",
+    "openNext": "Open next meeting",
+    "series": "Meeting series",
+    "previousMeeting": "Previous",
+    "nextMeeting": "Next",
+    "when": "When",
+    "notSet": "Not set",
+    "sectionSchedule": "Schedule",
+    "sectionPeople": "People",
+    "sectionWhere": "Where",
+    "sectionOrganize": "Organize",
+    "peopleCount": "{count, plural, one {# person} other {# people}}",
+    "menuManage": "Manage",
+    "menuShare": "Share",
+    "menuDanger": "Danger zone",
+    "menuEdit": "Edit",
+    "menuOrder": "Order",
+    "actionsFor": "Actions for {name}",
+    "attachmentDownload": "Download",
+    "deleteItemTitle": "Delete action item?",
+    "deleteItemBody": "“{name}” will be removed from this meeting.",
     "project": "Project",
     "noProject": "No project",
     "projectRequired": "Choose a project first",
@@ -3178,7 +3206,18 @@
     "attachmentDeleted": "Attachment deleted",
     "attachmentDelete": "Delete",
     "deleteAttachmentTitle": "Delete this attachment?",
-    "deleteAttachmentBody": "“{name}” will be removed from the meeting."
+    "deleteAttachmentBody": "“{name}” will be removed from the meeting.",
+    "suggestionsTitle": "Suggested topics ({count})",
+    "suggestionsBlocked": "Blocked",
+    "suggestionsOverdue": "Overdue",
+    "suggestionsDone": "Recently done",
+    "suggestionsAdd": "Add to agenda",
+    "suggestionsAdded": "{count, plural, =0 {Already in the agenda} one {# topic added to the agenda} other {# topics added to the agenda}}",
+    "suggestionsConflict": "Topics added, but the agenda page changed at the same time. Check the page.",
+    "suggestionsWarnTitle": "Add ticket titles to the agenda?",
+    "suggestionsWarnBody": "This project is restricted. People who can read the agenda page but not the project will see the ticket keys and titles.",
+    "suggestionsWarnConfirm": "Add anyway",
+    "cancel": "Cancel"
   },
   "roadmap": {
     "title": "Roadmap",
@@ -5786,7 +5825,11 @@
       "day": "My day",
       "team": "Team",
       "reports": "Reports"
-    }
+    },
+    "modeText": "Text",
+    "modeSearch": "Search",
+    "switchToText": "Switch to text item",
+    "switchToSearch": "Switch to search"
   },
   "docsSite": {
     "metadata": {

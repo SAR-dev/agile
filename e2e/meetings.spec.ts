@@ -23,6 +23,7 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   // The date field defaults to today.
   await expect(form.locator('input[type="date"]')).toHaveValue(iso);
   await form.locator('input[type="date"]').fill(iso);
+  await form.getByText("Organize").click();
   await form.getByLabel("Agenda space").selectOption("DOCS");
   await form.getByRole("button", { name: "Create meeting" }).click();
 
@@ -32,14 +33,16 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await expect(page.getByText(title).first()).toBeVisible();
 
   // Outcomes save round-trips through the inline editor.
-  await page.getByRole("button", { name: "Edit outcomes" }).click();
+  await page.getByRole("button", { name: "Actions for Outcomes" }).click();
+  await page.getByRole("menuitem", { name: "Edit outcomes" }).click();
   await page.getByRole("textbox", { name: "Outcomes" }).fill(`Decided ${stamp}`);
   await page.getByRole("button", { name: "Save outcomes" }).click();
   await expect(page.getByText("Outcomes saved")).toBeVisible();
 
   // Title editing round-trips through the edit page and returns to the meeting.
   const meetingUrl = page.url();
-  await page.getByRole("link", { name: "Edit meeting" }).click();
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit meeting" }).click();
   await expect(page).toHaveURL(`${meetingUrl}/edit`);
   await page.locator("#meeting-edit-title").fill(`${title} updated`);
   await page.getByRole("button", { name: "Save meeting" }).click();
@@ -81,7 +84,8 @@ test("meetings: leaving a meeting with unsaved edits asks for confirmation", asy
   // The first test in this file leaves a meeting behind, so the list has at least one row.
   await page.locator('[data-slot="meeting-list"] a').first().click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/);
-  await page.getByRole("link", { name: "Edit meeting" }).click();
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit meeting" }).click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}\/edit$/);
   await page.locator("#meeting-edit-title").fill(`Unsaved ${Date.now()}`);
 
@@ -112,6 +116,7 @@ test("meetings: an archived meeting has no edit page", async ({ page }) => {
   await gotoReady(page, "/w/demo/meetings/new");
   const form = page.locator('[data-slot="meeting-form"]');
   await form.getByLabel("Title").fill(title);
+  await form.getByText("Organize").click();
   await form.getByLabel("Agenda space").selectOption("DOCS");
   await form.getByRole("button", { name: "Create meeting" }).click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
@@ -122,9 +127,9 @@ test("meetings: an archived meeting has no edit page", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Archive meeting" }).click();
   await page.getByRole("button", { name: "More actions" }).click();
   await expect(page.getByRole("menuitem", { name: "Restore meeting" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Edit meeting" })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  // No edit link on the archived meeting, and the edit URL sends people back to reading it.
-  await expect(page.getByRole("link", { name: "Edit meeting" })).toHaveCount(0);
+  // No edit action on the archived meeting, and the edit URL sends people back to reading it.
   await gotoReady(page, `${new URL(meetingUrl).pathname}/edit`);
   await expect(page).toHaveURL(meetingUrl);
 });
@@ -135,6 +140,7 @@ test("meetings: the calendar shows a meeting on its day and filters by title", a
   await gotoReady(page, "/w/demo/meetings/new");
   const form = page.locator('[data-slot="meeting-form"]');
   await form.getByLabel("Title").fill(title);
+  await form.getByText("Organize").click();
   await form.getByLabel("Agenda space").selectOption("DOCS");
   await form.getByRole("button", { name: "Create meeting" }).click();
   await expect(page).toHaveURL(/\/w\/demo\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });

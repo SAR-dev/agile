@@ -726,13 +726,17 @@
       "attendeesInvalid": "参加者はこのワークスペースのメンバーである必要があります",
       "createFailed": "会議を作成できませんでした。",
       "agendaExists": "この会議にはすでに議題ページがあります。",
+      "nextExists": "このミーティングの次回はすでに作成されています。",
       "agendaRecreated": "この会議の議題ページは他のユーザーによって再作成されました。再読み込みして確認してください。",
       "conflict": "編集中にこの会議が変更されました。入力した内容はそのまま残っています。再読み込みして他の変更を確認してから、もう一度保存してください。",
+      "actionItemCarried": "このアクションアイテムは次回に繰り越されました。次回のミーティングで変更してください。",
       "actionItemConverted": "チケットに変換済みのアクションアイテムは変更できません。",
       "dateRequired": "会議の日付または開始時刻が必要です。",
       "archived": "この会議はアーカイブされています。変更する前に復元してください。",
       "reorderTarget": "アクションアイテムは、ちょうど1つの別のアイテムの隣に移動してください。",
-      "dateNeedsStart": "この会議には開始時刻が設定されています。日程を変更するには新しい開始時刻も指定してください。"
+      "dateNeedsStart": "この会議には開始時刻が設定されています。日程を変更するには新しい開始時刻も指定してください。",
+      "audienceNotConfirmed": "議題ページにチケットのタイトルを表示することを確認してください。",
+      "agendaHasDraft": "議題ページに未公開の下書きがあります。先に公開するか破棄してください。"
     },
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
@@ -3052,6 +3056,30 @@
     "truncated": "該当するチケットが多いため、最初の500件のみ表示しています。フィルターで絞り込んでください。"
   },
   "meetings": {
+    "markDone": "完了: {name}",
+    "carriedOver": "次回に繰り越し済み",
+    "previousOutcomes": "前回の結果",
+    "createNext": "次回のミーティングを作成",
+    "openNext": "次回のミーティングを開く",
+    "series": "ミーティングの系列",
+    "previousMeeting": "前回",
+    "nextMeeting": "次回",
+    "when": "日時",
+    "notSet": "未設定",
+    "sectionSchedule": "スケジュール",
+    "sectionPeople": "参加者",
+    "sectionWhere": "場所",
+    "sectionOrganize": "分類",
+    "peopleCount": "{count}人",
+    "menuManage": "管理",
+    "menuShare": "共有",
+    "menuDanger": "注意が必要な操作",
+    "menuEdit": "編集",
+    "menuOrder": "並び順",
+    "actionsFor": "{name}の操作",
+    "attachmentDownload": "ダウンロード",
+    "deleteItemTitle": "アクションアイテムを削除しますか？",
+    "deleteItemBody": "「{name}」はこのミーティングから削除されます。",
     "project": "プロジェクト",
     "noProject": "プロジェクトなし",
     "projectRequired": "先にプロジェクトを選択してください",
@@ -3178,7 +3206,18 @@
     "attachmentDeleted": "添付ファイルを削除しました",
     "attachmentDelete": "削除",
     "deleteAttachmentTitle": "この添付ファイルを削除しますか？",
-    "deleteAttachmentBody": "「{name}」は会議から削除されます。"
+    "deleteAttachmentBody": "「{name}」は会議から削除されます。",
+    "suggestionsTitle": "議題の候補（{count}件）",
+    "suggestionsBlocked": "ブロック中",
+    "suggestionsOverdue": "期限超過",
+    "suggestionsDone": "最近完了",
+    "suggestionsAdd": "議題に追加",
+    "suggestionsAdded": "{count, plural, =0 {すでに議題に含まれています} other {#件を議題に追加しました}}",
+    "suggestionsConflict": "追加しましたが、同時に議題ページが変更されました。ページを確認してください。",
+    "suggestionsWarnTitle": "チケットのタイトルを議題に追加しますか？",
+    "suggestionsWarnBody": "このプロジェクトは閲覧制限されています。プロジェクトを閲覧できなくても議題ページを読める人には、チケットのキーとタイトルが表示されます。",
+    "suggestionsWarnConfirm": "追加する",
+    "cancel": "キャンセル"
   },
   "roadmap": {
     "title": "ロードマップ",
@@ -5786,7 +5825,11 @@
       "day": "自分の一日",
       "team": "チーム",
       "reports": "レポート"
-    }
+    },
+    "modeText": "テキスト",
+    "modeSearch": "検索",
+    "switchToText": "テキスト入力に切り替え",
+    "switchToSearch": "検索に切り替え"
   },
   "docsSite": {
     "metadata": {

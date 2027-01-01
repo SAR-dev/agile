@@ -71,7 +71,10 @@ const create = () =>
 beforeEach(() => {
   for (const fn of [createMeetingAction, push, toast.error, toast.success]) fn.mockReset();
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 describe("MeetingCreateClient", () => {
   it("starts on the date the server passed, the first editable space, and the creator as attendee", () => {
@@ -79,6 +82,12 @@ describe("MeetingCreateClient", () => {
     expect((screen.getByLabelText(en.meetings.date) as HTMLInputElement).value).toBe("2026-12-19");
     expect((screen.getByLabelText(en.meetings.space) as HTMLSelectElement).value).toBe("DOCS");
     expect(screen.getByText("Owner")).toBeTruthy();
+  });
+
+  it("preselects the agenda space used last time", () => {
+    window.localStorage.setItem(`meeting-space:${WORKSPACE_ID}`, "ENG");
+    renderCreate();
+    expect((screen.getByLabelText(en.meetings.space) as HTMLSelectElement).value).toBe("ENG");
   });
 
   it("creates the meeting in the chosen space and opens it", async () => {

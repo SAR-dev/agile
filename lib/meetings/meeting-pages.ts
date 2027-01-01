@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetingAttendees, meetings } from "@/db/schema/meetings";
 import { pageVersions } from "@/db/schema/wiki";
+import { isUniqueViolation } from "@/lib/db/unique";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
@@ -18,9 +19,11 @@ import {
   validateAttendees,
 } from "./access";
 import { agendaMissing, agendaSkeleton, loadAgendaRows } from "./agenda";
+import { carryOverActionItems } from "./carry-over";
 import { notifyMeetingUsers } from "./notify";
 import { getMeeting } from "./read";
 import type { CreateMeetingInput } from "./schemas";
+import { followUpAgenda, nextLink } from "./series";
 import type { MeetingDetailView } from "./types";
 
 export async function createMeeting(
@@ -39,12 +42,20 @@ export async function createMeeting(
   const meetingDate = resolveMeetingDate(input, timeZone);
   if (!meetingDate) throw new ValidationError({ key: "meetings.dateRequired" }, { meetingDate: "required" });
   const attendeeIds = await validateAttendees(workspaceId, input.attendeeIds);
+  // "Create next": the source must be a live meeting of this workspace without a follow-up yet.
+  const source = input.previousMeetingId ? (await meetingById(ctx, workspaceId, input.previousMeetingId)).meeting : null;
+  if (source) {
+    assertNotArchived(source);
+    if (await nextLink(workspaceId, source.id)) throw new ConflictError({ key: "meetings.nextExists" });
+  }
   const page = await createPage(ctx, workspaceId, input.spaceKey, { title, parentId: null });
   let row: MeetingRow;
   try {
     await publish(ctx, workspaceId, input.spaceKey, page.id, {
       title,
-      contentJson: agendaSkeleton(meetingDate, locale) as never,
+      contentJson: (source
+        ? await followUpAgenda(ctx, workspaceId, source, { spaceKey: input.spaceKey, meetingDate, locale })
+        : agendaSkeleton(meetingDate, locale)) as never,
       message: null,
       baseVersionId: null,
       force: false,
@@ -56,6 +67,8 @@ export async function createMeeting(
           workspaceId,
           projectId: project?.id ?? null,
           agendaPageId: page.id,
+          seriesId: source ? (source.seriesId ?? source.id) : null,
+          previousMeetingId: source?.id ?? null,
           title,
           meetingDate,
           startsAt: input.startsAt ? new Date(input.startsAt) : null,
@@ -70,11 +83,14 @@ export async function createMeeting(
       if (attendeeIds.length > 0) {
         await tx.insert(meetingAttendees).values(attendeeIds.map((userId) => ({ meetingId: inserted.id, userId })));
       }
+      if (source) await carryOverActionItems(tx, workspaceId, source.id, inserted.id);
       return inserted;
     });
   } catch (error) {
     // Nothing committed: don't leave the agenda page behind.
     await archivePage(ctx, workspaceId, input.spaceKey, page.id).catch(() => undefined);
+    // Two people creating the follow-up at once: the unique column lets only one through.
+    if (source && isUniqueViolation(error)) throw new ConflictError({ key: "meetings.nextExists" });
     throw error;
   }
   // Post-commit side effects: webhook + attendee invites. Failures here must

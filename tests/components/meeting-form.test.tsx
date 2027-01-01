@@ -50,13 +50,25 @@ describe("MeetingForm", () => {
   it("moves the date and the start time together, because the server derives the day from the start", () => {
     renderForm();
     const date = screen.getByLabelText("Date") as HTMLInputElement;
+    fireEvent.click(screen.getByRole("checkbox", { name: en.meetings.allDay }));
     const startsAt = screen.getByLabelText("Start time") as HTMLInputElement;
-
-    fireEvent.change(startsAt, { target: { value: "2026-12-20T10:00" } });
-    expect(date.value).toBe("2026-12-20");
+    fireEvent.change(startsAt, { target: { value: "10:00" } });
 
     fireEvent.change(date, { target: { value: "2026-12-22" } });
-    expect(startsAt.value).toBe("2026-12-22T10:00");
+    expect(startsAt.value).toBe("10:00");
+  });
+
+  it("starts all day; a start time brings a 30 minute default and can be removed again", () => {
+    const onSubmit = renderForm();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Sync" } });
+    const allDay = screen.getByRole("checkbox", { name: en.meetings.allDay });
+    expect(screen.queryByLabelText("Start time")).toBeNull();
+
+    fireEvent.click(allDay);
+    expect((screen.getByLabelText(en.meetings.durationMinutes) as HTMLInputElement).value).toBe("30");
+    fireEvent.click(allDay);
+    fireEvent.click(screen.getByRole("button", { name: "Create meeting" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ startsAt: "" }));
   });
 
   it("fills the duration from a preset and marks it pressed", () => {

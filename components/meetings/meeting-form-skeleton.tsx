@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { CardSkeleton } from "@/components/system/skeleton-variants";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Page fallback for the new and edit meeting pages: the header, the field card and the attendees card. */
+/** Page fallback for the new and edit meeting pages: the header, the title card and the grouped fields. */
 export async function MeetingFormSkeleton() {
   const t = await getTranslations("common");
   return (
@@ -12,15 +12,10 @@ export async function MeetingFormSkeleton() {
         <Skeleton className="h-7 w-48" />
         <Skeleton className="h-3 w-32" />
       </div>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <div className="grid gap-3 rounded-lg border border-border bg-card p-3 sm:grid-cols-2" data-slot="meeting-form-skeleton">
-          <Skeleton className="h-8 w-full sm:col-span-2" />
+      <div className="flex w-full max-w-2xl flex-col gap-3">
+        <div className="grid gap-3 rounded-lg border border-border bg-card p-3" data-slot="meeting-form-skeleton">
           <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-2/3" />
         </div>
         <CardSkeleton />
       </div>

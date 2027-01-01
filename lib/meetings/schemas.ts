@@ -52,6 +52,8 @@ export const createMeetingSchema = scope.extend({
   /** Meeting day as an ISO calendar date; required unless `startsAt` is given. */
   meetingDate: z.iso.date().optional(),
   attendeeIds: z.array(z.uuid()).max(50).default([]),
+  /** The meeting this one follows ("Create next"). */
+  previousMeetingId: z.uuid().optional(),
   ...meetingFieldSchema.shape,
 });
 
@@ -85,6 +87,18 @@ export const updateActionItemSchema = meetingScope.extend({
 });
 
 /** Reorder an action item one step (idea E; the non-drag fallback is the up/down buttons). */
+export const setActionItemDoneSchema = meetingScope.extend({
+  actionItemId: z.uuid(),
+  done: z.boolean(),
+});
+
+/** Add the picked suggestions (ticket numbers of the meeting's own project) to its agenda page. */
+export const addAgendaTopicsSchema = meetingScope.extend({
+  ticketNumbers: z.array(z.number().int().min(1).max(999_999_999)).min(1).max(30),
+  /** Required when the project is restricted: the page may be readable by people outside it. */
+  confirmedAudience: z.boolean().optional(),
+});
+
 export const moveActionItemSchema = meetingScope.extend({
   actionItemId: z.uuid(),
   direction: z.enum(["up", "down"]),
@@ -121,6 +135,7 @@ export const recreateAgendaSchema = meetingScope.extend({
 });
 
 export type ListMeetingsInput = z.infer<typeof listMeetingsSchema>;
+export type AddAgendaTopicsInput = z.infer<typeof addAgendaTopicsSchema>;
 export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
 export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
 export type AddActionItemInput = z.infer<typeof addActionItemSchema>;

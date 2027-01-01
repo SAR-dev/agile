@@ -15,7 +15,9 @@ import { avatarUrlFor } from "@/lib/profile/avatar";
 import { type MeetingProjectTag, type MeetingRow, meetingById } from "./access";
 import type { AgendaState } from "./agenda";
 import { loadAgendaRows, resolveAgendas } from "./agenda";
+import { carriedItemIds } from "./carry-over";
 import { likePattern } from "./like";
+import { loadSeriesLinks } from "./series";
 import type { MeetingAgendaView, MeetingAttendeeView, MeetingDetailView, MeetingKind, MeetingListItemView, MeetingScope } from "./types";
 
 export async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
@@ -132,6 +134,7 @@ export async function getMeeting(
       ticketTitle: I.title,
       ticketProjectId: I.projectId,
       ticketCategory: ST.category,
+      completedAt: meetingActionItems.completedAt,
     })
     .from(meetingActionItems)
     .leftJoin(U, eq(meetingActionItems.assigneeId, U.id))
@@ -145,17 +148,20 @@ export async function getMeeting(
   const isHidden = (projectId: string | null) => projectId !== null && effectiveProjectRole(ctx, { workspaceId, projectId }) === null;
   const [creator] = await db.select({ id: U.id, name: U.name }).from(U).where(eq(U.id, meeting.createdBy)).limit(1);
   const attachments = (await loadMeetingAttachments([meeting.id])).get(meeting.id) ?? [];
+  const carried = await carriedItemIds(itemRows.map((item) => item.id));
+  const counted = itemRows.filter((item) => !carried.has(item.id));
   return {
     ...toListItem(
       meeting,
       resolved.agenda,
       resolved.state,
       attendeesByMeeting.get(meeting.id) ?? [],
-      { total: itemRows.length, open: itemRows.filter((i) => !i.ticketId).length },
+      { total: counted.length, open: counted.filter((i) => !i.ticketId && !i.completedAt).length },
       attachments.length,
       { projectKey, projectName },
     ),
     outcomes: meeting.outcomes,
+    series: await loadSeriesLinks(workspaceId, meeting),
     attachments,
     actionItems: itemRows.map((item) => ({
       id: item.id,
@@ -171,6 +177,8 @@ export async function getMeeting(
       dueDate: item.dueDate,
       rank: item.rank,
       ticketHidden: isHidden(item.ticketProjectId),
+      completed: item.completedAt !== null,
+      carriedOver: carried.has(item.id),
       ticket:
         !isHidden(item.ticketProjectId) && item.ticketId && item.ticketNumber != null && item.ticketProjectKey
           ? {
