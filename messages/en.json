@@ -187,6 +187,7 @@
     "workspaces": "Workspaces",
     "yourWorkspaces": "Your workspaces",
     "noProjects": "No projects yet",
+    "noStarredProjects": "No starred projects",
     "notes": "Notes"
   },
   "shell": {

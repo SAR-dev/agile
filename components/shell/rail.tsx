@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, Star } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -163,6 +163,19 @@ export function Rail({
         </ul>
         {projectsLoaded && projects.length === 0 ? (
           <p className="hidden px-2.5 py-1 text-xs text-muted-foreground rail-wide:block">{t("noProjects")}</p>
+        ) : null}
+        {projectsLoaded && projects.length > 0 && !projects.some((project) => project.starred) ? (
+          <Tooltip label={t("noStarredProjects")} side="right" enabled={showTips}>
+            <Link
+              href={all.href}
+              title={nativeTitle(t("noStarredProjects"))}
+              className="flex size-[34px] shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground rail-wide:h-auto rail-wide:w-full rail-wide:justify-start rail-wide:px-2.5 rail-wide:py-1 rail-wide:text-xs"
+            >
+              <NavProgress />
+              <Star aria-hidden="true" strokeWidth={1.5} className="size-4 rail-wide:hidden" />
+              <span className="sr-only rail-wide:not-sr-only">{t("noStarredProjects")}</span>
+            </Link>
+          </Tooltip>
         ) : null}
       </div>
     );

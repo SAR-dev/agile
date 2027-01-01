@@ -39,6 +39,22 @@ describe("rail project list", () => {
     expect(screen.queryByText(en.nav.noProjects)).toBeNull();
   });
 
+  it("links to all projects when none is starred, even with one open", () => {
+    const project = { projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", starred: false, active: true };
+    show({ projectsLoaded: true, projects: [project] });
+    const link = screen.getByRole("link", { name: en.nav.noStarredProjects });
+    expect(link.getAttribute("href")).toBe("/w/acme/projects");
+  });
+
+  it("shows the no-starred message while loading, with a starred one, or with no projects", () => {
+    const project = { projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", starred: false, active: false };
+    const message = en.nav.noStarredProjects;
+    show({ projects: [project] });
+    show({ projectsLoaded: true, projects: [{ ...project, starred: true }] });
+    show({ projectsLoaded: true });
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
   it("starts compact by default, keeping project names accessible", () => {
     show({
       projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", starred: true, active: false }],
