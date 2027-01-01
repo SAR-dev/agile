@@ -2775,6 +2775,7 @@
     "daysLeft": "{days, plural, one {# day left} other {# days left}}",
     "sprintProgressAria": "{name} progress",
     "ticketsDone": "{completed} of {total, plural, one {# ticket} other {# tickets}} done",
+    "pointsDone": "{completed}/{total} pts done",
     "viewed": "Viewed",
     "noRecentTickets": "No recently viewed tickets.",
     "noStarredTickets": "No starred tickets yet.",

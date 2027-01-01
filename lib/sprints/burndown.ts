@@ -3,7 +3,7 @@ import { db } from "@/db/index";
 import { ticketEvents as IE } from "@/db/schema/tickets";
 import { formatDate } from "@/lib/format/date";
 import type { Ctx } from "@/lib/permissions/can";
-import { loadSprintScope, scopeWeight } from "./scope";
+import { isSprintEntryCompleted, loadSprintScope, scopeWeight } from "./scope";
 import type { BurndownPoint } from "./types";
 
 /**
@@ -39,20 +39,24 @@ export async function sprintBurndown(
   const points = (id: string) => (countMode ? 1 : snapshotPoints(id));
   const committed = countMode ? ticketIds.length : committedPoints;
 
-  // Earliest "done" per ticket; the event log is the history, `updatedAt` the fallback.
+  // Only tickets counted as completed by the sprint report burn down. A ticket
+  // removed mid-flight stays in committed scope but does not count as finished.
+  const completedIds = [...new Set(entries.filter(isSprintEntryCompleted).map((entry) => entry.ticketId))];
   const finishedAt = new Map<string, Date>();
-  const events = await db
-    .select({ ticketId: IE.ticketId, payload: IE.payload, createdAt: IE.createdAt })
-    .from(IE)
-    .where(and(inArray(IE.ticketId, ticketIds), eq(IE.type, "status_changed")));
-  for (const event of events) {
-    if (event.payload.toCategory !== "done" && event.payload.to !== "done") continue;
-    const previous = finishedAt.get(event.ticketId);
-    if (!previous || event.createdAt < previous) finishedAt.set(event.ticketId, event.createdAt);
-  }
-  for (const id of ticketIds) {
-    const row = scope.get(id);
-    if (row?.category === "done" && !finishedAt.has(id)) finishedAt.set(id, row.updatedAt);
+  if (completedIds.length > 0) {
+    const events = await db
+      .select({ ticketId: IE.ticketId, payload: IE.payload, createdAt: IE.createdAt })
+      .from(IE)
+      .where(and(inArray(IE.ticketId, completedIds), eq(IE.type, "status_changed")));
+    for (const event of events) {
+      if (event.payload.toCategory !== "done" && event.payload.to !== "done") continue;
+      const previous = finishedAt.get(event.ticketId);
+      if (!previous || event.createdAt < previous) finishedAt.set(event.ticketId, event.createdAt);
+    }
+    for (const id of completedIds) {
+      const row = scope.get(id);
+      if (row?.category === "done" && !finishedAt.has(id)) finishedAt.set(id, row.updatedAt);
+    }
   }
 
   const days: string[] = [];
