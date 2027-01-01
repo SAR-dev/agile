@@ -88,7 +88,7 @@ describe("rail", () => {
       </NextIntlClientProvider>,
     );
     expect(container.querySelector("nav")?.className).toContain("md:w-[52px]");
-    expect(screen.getByRole("link", { name: "home" }).className).toContain("max-md:sr-only");
+    expect(screen.getByRole("link", { name: "home" }).querySelector("span")?.className).toContain("sr-only");
   });
 
   it("shows the account avatar when signed in, and nothing at the foot when not", () => {

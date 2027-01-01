@@ -13,7 +13,8 @@ const ROW =
   "relative flex h-9 w-9 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-rail-foreground transition-colors hover:bg-card/70 hover:text-foreground md:h-[30px] md:w-full md:flex-row md:justify-start md:gap-2 md:rounded-md md:px-2.5 md:text-sm md:font-normal md:text-foreground md:hover:bg-accent [&_svg]:size-4 md:[&_svg]:size-4";
 const ROW_ACTIVE =
   "bg-card text-primary shadow-sm md:bg-primary md:text-primary-foreground md:shadow-none hover:bg-card md:hover:bg-primary md:hover:text-primary-foreground";
-const LABEL = "max-w-full truncate px-1 leading-none max-md:sr-only md:px-0";
+const labelClass = (collapsed: boolean) =>
+  cn("max-w-full truncate px-1 leading-none", collapsed ? "sr-only" : "max-md:sr-only md:px-0");
 
 export type RailProject = ProjectIconData & { name: string; href: string; active?: boolean };
 
@@ -58,7 +59,7 @@ export function Rail({
           >
             <NavProgress />
             <item.icon aria-hidden="true" strokeWidth={1.5} />
-            <span className={LABEL}>{item.shortLabel ?? item.label}</span>
+            <span className={labelClass(collapsed)}>{item.shortLabel ?? item.label}</span>
           </Link>
         ))}
         {projects.length > 0 ? (
@@ -83,7 +84,7 @@ export function Rail({
                   iconKey={project.iconKey}
                   className="size-4 shrink-0 rounded-full"
                 />
-                <span className={LABEL}>{project.name}</span>
+                <span className={labelClass(collapsed)}>{project.name}</span>
               </Link>
             ))}
           </>
