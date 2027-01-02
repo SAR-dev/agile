@@ -130,8 +130,10 @@ const wrap = (ui: React.ReactNode, locale: "en" | "ja" = "en") => (
 const renderActions = (overrides: Partial<React.ComponentProps<typeof PageActionsClient>> = {}, locale: "en" | "ja" = "en") =>
   render(wrap(<PageActionsClient {...baseProps} {...overrides} />, locale));
 
-const openMenu = (name = en.wikiPage.morePageActions) => {
-  fireEvent.pointerDown(screen.getByRole("button", { name }), { button: 0, pointerType: "mouse" });
+const openMenu = async (name = en.wikiPage.morePageActions) => {
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const trigger = await screen.findByRole("button", { name });
+  fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
   return screen.findByRole("menu");
 };
 
