@@ -81,17 +81,8 @@ test("the side sheet reflects a comment, an upload and repeated saves without a 
   await expect(sheet.getByText(comment)).toBeVisible();
   await expect(sheet.getByText(name)).toBeVisible();
 
-  // Two description saves in a row: the second must not report a conflict.
-  const edit = sheet.getByRole("button", { name: "Edit", exact: true });
-  for (const word of ["first", "second"]) {
-    await edit.click();
-    await sheet.locator('[data-slot="editor-shell"] .ProseMirror').click();
-    await page.keyboard.type(` ${word}`);
-    await sheet.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Description saved").last()).toBeVisible();
-    await expect(edit).toBeVisible();
-  }
-  await expect(page.getByText(/changed while you were editing/)).toHaveCount(0);
+  // The docked panel is read-only: it links to the full page for description edits.
+  await expect(sheet.getByRole("link", { name: "Edit on full page" })).toBeVisible();
 });
 
 test("a file dropped on the attachment box is uploaded once, and one dropped elsewhere once", async ({ page }) => {

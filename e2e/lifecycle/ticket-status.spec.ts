@@ -43,7 +43,11 @@ async function createGatedWorkflow(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Create workflow" }).click();
   await expect(page.locator("#workflow-name")).toHaveValue(name);
   const open = page.getByRole("switch", { name: "Allow from any status", checked: true });
-  while ((await open.count()) > 0) await open.first().click();
+  const count = await open.count();
+  for (let i = 0; i < count; i += 1) {
+    await open.first().click();
+    await expect(open).toHaveCount(count - i - 1);
+  }
   const fromTodo = page.getByRole("group", { name: "Statuses that To do can move to" });
   await fromTodo.getByRole("button", { name: "In progress" }).click();
   await saveWorkflow(page);
