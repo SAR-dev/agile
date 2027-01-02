@@ -49,8 +49,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 RUN rm -rf node_modules
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
-# Shared retention SQL required by worker.js at runtime.
-COPY --chown=nextjs:nodejs lib/jobs/cleanup-sql.mjs ./lib/jobs/
+# Shared retention SQL and error reporting required by worker.js at runtime.
+COPY --chown=nextjs:nodejs lib/jobs/cleanup-sql.mjs lib/jobs/error-reporting.mjs ./lib/jobs/
 # import.js is a build artifact (gitignored), so it comes from the builder.
 COPY --from=builder --chown=nextjs:nodejs /app/import.js ./import.js
 COPY --from=builder --chown=nextjs:nodejs /app/video-job.js ./video-job.js
@@ -59,7 +59,7 @@ COPY --chown=nextjs:nodejs db/migrations ./db/migrations
 # install needs, shipped inside the image so a server can run from the
 # published image alone, without a checkout of this repository. Extract with:
 #   docker run --rm --user root -v "$PWD:/out" <image> cp -rp /deploy/. /out/
-COPY --chown=nextjs:nodejs docker/docker-compose.yml docker/dev-host-ports.yml docker/docker-compose.bluegreen.yml /deploy/docker/
+COPY --chown=nextjs:nodejs docker/docker-compose.yml docker/dev-host-ports.yml docker/docker-compose.bluegreen.yml docker/docker-compose.errors.yml /deploy/docker/
 COPY --chown=nextjs:nodejs .env.example /deploy/.env.example
 COPY --chown=nextjs:nodejs scripts/dev-up.sh scripts/quickstart.sh scripts/backup.sh scripts/backup-rustfs.sh scripts/restore.sh scripts/deploy-blue-green.sh /deploy/scripts/
 COPY --chown=nextjs:nodejs docker/deploy-readme.md /deploy/README.md

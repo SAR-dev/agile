@@ -1,6 +1,6 @@
 ---
 source: runbook.md
-source_hash: df9e2a3db96ddf5516e4a1f48ea4709e4ba35912ed26a8cba5d745eec7af9332
+source_hash: ebc6d58871ae21702314fa40101d6c3f0854a1c940408820263d9dc121bbe734
 ---
 
 # ランブック（運用ガイド）
@@ -360,6 +360,43 @@ DB バックアップのリストアは、マイグレーションによって�
 - **Worker:** メールジョブ、ダイジェスト／スイープ、クリーンアップ（および関連するバックグラウンド処理）を担当
 - **シークレットのローテーション:** `AUTH_SECRET`、`TOTP_ENC_KEY`、`AI_ENC_KEY` のローテーションはユーザーに影響します（セッション／コード／2FA／AI キー） — 十分に計画してください
 - **画像／動画／ウイルス設定:** 管理者設定で構成します。一部の処理は worker で実行されます
+
+---
+
+## エラー報告
+
+任意の機能で、初期状態では無効です。アプリとワーカーは Sentry 互換サーバーへエラーを送ります。Compose のオーバーレイ `docker/docker-compose.errors.yml` で、[Bugsink](https://www.bugsink.com/docs/) をスタックと並べて実行できます。
+
+**送るもの:** Next.js が捕捉したサーバーエラー、アプリのロガーとワーカーの `error`・`fatal` ログすべて、未捕捉の例外。各イベントに含まれるのは、エラーの型、メッセージ、スタック、ログメッセージです。メールアドレスと失敗したクエリの値は取り除きます。リクエストのデータ、ユーザー情報、ログのフィールドは送りません。
+
+**送らないもの:** ブラウザーのエラー、`warn` ログ、`console.error`、`cli.js` と `migrate.js` の失敗。
+
+設定手順（本番の場合。他のスタックでは `$dc` の代わりに `bash scripts/stack.sh <mode> -f docker/docker-compose.errors.yml` を使います）:
+
+```bash
+dc="docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/docker-compose.errors.yml"
+
+# 1. .env.production に BUGSINK_SECRET_KEY、BUGSINK_ADMIN_PASSWORD、BUGSINK_DB_PASSWORD を設定します。
+
+# 2. Bugsink 用のデータベースを一度だけ作成します。パスワードは BUGSINK_DB_PASSWORD と同じにします。
+$dc up -d --wait postgres
+$dc exec postgres psql -U postgres \
+  -c "CREATE ROLE bugsink LOGIN PASSWORD '<BUGSINK_DB_PASSWORD>'" \
+  -c "CREATE DATABASE bugsink OWNER bugsink"
+
+# 3. Bugsink を起動します。
+$dc up -d bugsink
+```
+
+4. `http://localhost:8000` を開き（`stack.sh` の local は `8100`、prod は `8200`）、`admin` でログインしてプロジェクトを作成します。
+5. DSN を `SENTRY_DSN` にコピーし、`localhost:<ポート>` を `bugsink:8000` に置き換えます。
+6. アプリとワーカーを作り直します: `$dc up -d app worker`
+
+イメージは、エラー報告を含むバージョンからビルドされている必要があります。
+
+- ダッシュボードはループバックのみで待ち受けます。リモートサーバーでは SSH トンネルを使います: `ssh -L 8000:localhost:8000 user@server`
+- `scripts/backup.sh` は `bugsink` データベースをダンプしません。
+- 無効にするには、`SENTRY_DSN` を空にして `app` と `worker` を作り直し、`$dc stop bugsink` を実行します。
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: 77a78f8a69cbfcadfcf7963484cf6041cb2184dc764407929d082b8ddf441974
+source_hash: 7216fa85206360d6039e2f4aca0d03b790cc495b46da1c322c8c7b8e3a5b9aa8
 ---
 
 # アーキテクチャ
@@ -208,6 +208,8 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 - **スクリーンショット**（`pnpm screenshots`）は `scripts/screenshots.ts` にある全ページと全 `?tab=` / `?view=` 表示を 1280×900 で撮影します（[スクリーンショット](user-guide.md#スクリーンショット)を参照）。`scripts/update-user-guide-tutorial.mjs --from-screenshots` が両言語の図解チュートリアルを更新します。
 
 ## 運用
+
+エラー報告は任意です。`SENTRY_DSN` を設定すると、`instrumentation.ts`、`lib/logger.ts` のフック、`worker.js` のロガーのフックが、`lib/jobs/error-reporting.mjs` を通して秘匿処理済みのエラーを送ります（[ランブック](runbook.md#エラー報告) を参照）。
 
 リリースでは `ghcr.io/<owner>/<repo>:<tag>` を公開し、配備バンドルを `/deploy` に置きます。マイグレーションは `app` と `worker` を再起動する前に、1 回限りのコンテナで手動適用します。アプリ起動時の自動マイグレーションに依存しないでください。ブルー／グリーン配備は `scripts/deploy-blue-green.sh` から利用でき、切り替え時の破壊的なマイグレーションは禁止されています。夜間の Postgres ダンプと RustFS 同期はホスト側でスケジュールし、毎月のリストアテストで検証します。配備、バックアップ、リストア、ロールバックの手順は [ランブック](runbook.md) を参照してください。
 

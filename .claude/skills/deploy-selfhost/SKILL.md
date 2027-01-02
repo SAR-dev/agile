@@ -19,6 +19,7 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 | `postgres` | `postgres:16`                                 | Data volume; not exposed publicly                                                |
 | `rustfs`   | `rustfs/rustfs` (pin a version tag)           | S3-compatible object store; private bucket for attachments; not exposed publicly |
 | `diagrams` | `jgraph/drawio` (pin a version tag)           | Optional profile `diagrams`; self-hosted draw.io embed editor at `127.0.0.1:8081` |
+| `bugsink`  | `bugsink/bugsink:2.7.4`                           | Only with `docker/docker-compose.errors.yml`; error tracker on loopback `${BUGSINK_PORT:-8000}`, own `bugsink` database in `postgres` |
 | `mailpit`  | `axllent/mailpit`                             | Profile `dev`; local SMTP catcher (`127.0.0.1:11025` SMTP, `11125` UI)            |
 
 No Caddy or other proxy ships with the base stack. Published ports bind to loopback only. A public server needs an HTTPS proxy run by the operator (see Reverse proxy). The opt-in blue/green overlay adds a loopback nginx proxy inside Docker to switch between two warm app slots without dropping requests.
@@ -39,7 +40,7 @@ Use `scripts/stack.sh <dev|local|prod> <up|init|logs|down>`. Keep these separate
 | local (source build) | `jira-wiki-local` | `.env.docker-local` | `secrets/pg_password_local` | `127.0.0.1:4100` | 9100 |
 | prod | `jira-wiki` | `.env.production` | `secrets/pg_password` | `prod.localhost:4200` | 9200 |
 
-Files: `docker/docker-compose.yml` (base), `docker/dev-host-ports.yml` (dev), `docker/docker-compose.build.yml` (builds from source), `docker/docker-compose.bluegreen.yml` (opt-in zero-downtime overlay). A new published port needs a variable and a distinct value per mode in `stack.sh`. The prod values above are for one PC; on a server without them the base defaults apply (4000, 9000).
+Files: `docker/docker-compose.yml` (base), `docker/dev-host-ports.yml` (dev), `docker/docker-compose.build.yml` (builds from source), `docker/docker-compose.bluegreen.yml` (opt-in zero-downtime overlay), `docker/docker-compose.errors.yml` (opt-in error tracker). A new published port needs a variable and a distinct value per mode in `stack.sh`. The prod values above are for one PC; on a server without them the base defaults apply (4000, 9000).
 
 ## Reverse proxy (operator-provided)
 
@@ -90,6 +91,13 @@ How it works:
 Defaults and overrides: `COMPOSE_PROJECT_NAME` (`jira-wiki`), `ENV_FILE` (`.env.production`), `BLUEGREEN_STATE` (`.bluegreen`), `BLUEGREEN_CONF` (`$BLUEGREEN_STATE/nginx.conf`), `BLUEGREEN_DRAIN` (`3`). Keep `.bluegreen/` beside `.env.production` and gitignored. Verify with `curl -fsS http://127.0.0.1:4000/healthz`, `cat .bluegreen/active`, `docker compose ... ps`, and `/api/health` through the HTTPS tunnel.
 
 Because both app versions can serve requests during a cutover, **never use destructive migrations with blue/green**; restore from backup instead. Once enabled, deploy exclusively through `scripts/deploy-blue-green.sh` rather than mixing `scripts/stack.sh prod up` and blue/green compose invocations.
+
+## Error reporting
+
+- Off unless `SENTRY_DSN` is set. Setup and the one-off database creation: `docs/runbook.md`, "Error reporting".
+- `app` and `worker` reach the bundled tracker at `bugsink:8000`; keep `bugsink` in its `ALLOWED_HOSTS`.
+- `lib/jobs/error-reporting.mjs` is required by `worker.js`, so the Dockerfile must copy it.
+- Bugsink is not covered by `scripts/backup.sh`.
 
 ## Backups
 

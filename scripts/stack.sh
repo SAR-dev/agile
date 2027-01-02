@@ -47,7 +47,8 @@ if [ ! -f "$ENVF" ]; then
       setv RUSTFS_PUBLIC_ENDPOINT http://localhost:9100
       setv MAILPIT_SMTP_PORT 11026
       setv MAILPIT_UI_PORT 11126
-      setv DIAGRAMS_PORT 8181 ;;
+      setv DIAGRAMS_PORT 8181
+      setv BUGSINK_PORT 8100 ;;
     prod)
       setv APP_IMAGE jira-wiki:prod
       setv NODE_ENV production
@@ -56,6 +57,7 @@ if [ ! -f "$ENVF" ]; then
       setv RUSTFS_PORT 9200
       setv RUSTFS_PUBLIC_ENDPOINT http://localhost:9200
       setv DIAGRAMS_PORT 8281
+      setv BUGSINK_PORT 8200
       for k in AUTH_SECRET TOTP_ENC_KEY AI_ENC_KEY JOB_SECRET RUSTFS_ACCESS_KEY RUSTFS_SECRET_KEY; do
         setv "$k" "$(rand)"
       done

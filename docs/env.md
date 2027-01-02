@@ -63,6 +63,7 @@ The app refuses to start in production with the development defaults below. Gene
 | `GITLAB_PRIVATE_HOSTS` | unset | Comma-separated exact self-hosted GitLab hosts Agile may call on private networks for two-way sync only. Operator-owned; workspace owners cannot change it. Link-local/metadata stay blocked. |
 | `GITLAB_CA_CERT` | unset | Custom CA bundle (PEM) trusted for self-hosted GitLab TLS, in addition to system CAs. Certificate verification is never disabled. |
 | `LINK_EMBED_ALLOW_PRIVATE_NETWORK` | `0` | Allow wiki link-embed fetches to private/loopback addresses. Separate because any signed-in user can paste a URL. |
+| `SENTRY_DSN` | unset | Sentry-compatible DSN for error reporting from the app and worker (for example the bundled Bugsink). Unset disables it. In Compose the DSN host is `bugsink:8000`. See [Runbook](runbook.md#error-reporting). |
 | `ALLOW_MOCK_API` | `0` | Serve the read-only `/api/mock/*` fixture API in production. Demos and screenshots only; never enable on a real deployment. |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | unset | Optional OIDC SSO. All three must be set; the callback URL is `<APP_URL>/api/auth/oidc/callback`. |
 
@@ -91,6 +92,7 @@ Read by scripts, the worker and test tooling rather than `lib/env.ts`.
 | `SCREENSHOT_BASE_URL` | `scripts/screenshots.ts` | Use an already-running server instead of starting one. |
 | `DOMAIN`, `POSTGRES_DB`, `POSTGRES_USER`, `APP_IMAGE` | `docker/docker-compose.yml` | Compose configuration; `APP_IMAGE` selects the app/worker image. |
 | `COMPOSE_PROJECT_NAME`, `ENV_FILE`, `BLUEGREEN_STATE`, `BLUEGREEN_CONF`, `BLUEGREEN_DRAIN` | `scripts/deploy-blue-green.sh` | Blue/green deploy paths and drain delay (default `3` seconds). See [Docker](docker.md). |
+| `BUGSINK_SECRET_KEY`, `BUGSINK_ADMIN_PASSWORD`, `BUGSINK_DB_PASSWORD`, `BUGSINK_PORT` | `docker/docker-compose.errors.yml` | Bugsink signing key (50+ characters), first admin password, database role password (letters and digits) and loopback port (default `8000`). |
 | `BACKUP_DIR` | `scripts/backup.sh`, `scripts/backup-rustfs.sh` | Output directory for dumps and bucket mirrors. |
 | `REGISTRY`, `IMAGE_NAME`, `VERSION` | `scripts/release.sh` | Image target; defaults to `ghcr.io/<lowercase GITHUB_REPOSITORY>` and the git tag or SHA. |
 | `APP_VERSION` | `docker/Dockerfile` | Build argument stamped into `public/sw.js` by `scripts/stamp-sw.mjs`; `VERCEL_GIT_COMMIT_SHA` on Vercel, `dev` if unset. |

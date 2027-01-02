@@ -11,6 +11,7 @@ const pino = require("pino");
 const PgBoss = require("pg-boss");
 const { Pool } = require("pg");
 const { cleanupStatements } = require("./lib/jobs/cleanup-sql.mjs");
+const { flushErrorReporting, initErrorReporting, reportLogCall } = require("./lib/jobs/error-reporting.mjs");
 const {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -74,6 +75,12 @@ async function ensureBucket() {
 const logger = pino({
   level: process.env.NODE_ENV === "test" ? "silent" : "info",
   redact: { paths: ["email", "to", "token", "code", "password", "secret"], remove: true },
+  hooks: {
+    logMethod(args, method, level) {
+      if (level >= 50) reportLogCall(args);
+      method.apply(this, args);
+    },
+  },
 });
 
 /** Logs a job failure with the queue name and job ids, then rethrows so pg-boss still retries. */
@@ -740,6 +747,13 @@ module.exports = {
 };
 
 if (require.main === module) {
+  // "strict" keeps Node's default: an unhandled rejection still ends the process.
+  initErrorReporting({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.NODE_ENV,
+    runtime: "worker",
+    unhandledRejections: "strict",
+  });
   main().catch(async (error) => {
     logger.error({ err: error }, "worker startup failed");
     // Hard-exit instead of lingering half-started: pools/sockets can hold
@@ -750,6 +764,7 @@ if (require.main === module) {
     try {
       await pool.end();
     } catch {}
+    await flushErrorReporting();
     process.exit(1);
   });
 }

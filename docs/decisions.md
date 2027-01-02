@@ -96,6 +96,13 @@ This page records the reasoning behind choices that are not obvious from the cod
 - **Places are archived, not deleted**, and an archived place keeps its existing bookings.
 - **No mock fixtures for places.** The mock `Meeting` carries `place`, but the day view and management pages have no read API.
 
+## Error reporting
+
+- **Self-hosted and off by default.** Bugsink is one container that uses the existing Postgres and accepts Sentry SDKs, so the DSN can point elsewhere without code changes.
+- **`@sentry/node` only.** It serves both the Next.js server and the plain-Node worker, with no build plugin. Browser reporting is left out.
+- **Logged errors are reported too.** Server actions and route handlers catch their errors, so Next's `onRequestError` alone would miss them.
+- **Allowlist, not redaction.** Default integrations are off and errors are rebuilt from name, message and stack.
+
 ## Non-goals
 
 - Public sign-up, offline editing of workspace data, real-time co-editing and native mobile apps.

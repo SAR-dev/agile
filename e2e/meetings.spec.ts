@@ -56,12 +56,14 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await page.getByRole("button", { name: "Add item" }).click();
   const typoRow = page.locator('[data-slot="action-item-row"]', { hasText: typoLabel });
   await expect(typoRow).toBeVisible();
-  await typoRow.getByRole("button", { name: "Edit action item" }).click();
+  await typoRow.getByRole("button", { name: `Actions for ${typoLabel}` }).click();
+  await page.getByRole("menuitem", { name: "Edit action item" }).click();
   await page.getByLabel("Edit action item").fill(`Fixed ${stamp}`);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Action item updated")).toBeVisible();
   const fixedRow = page.locator('[data-slot="action-item-row"]', { hasText: `Fixed ${stamp}` });
-  await fixedRow.getByRole("button", { name: "Delete action item" }).click();
+  await fixedRow.getByRole("button", { name: `Actions for Fixed ${stamp}` }).click();
+  await page.getByRole("menuitem", { name: "Delete action item" }).click();
   await expect(page.getByText("Action item deleted")).toBeVisible();
   await expect(fixedRow).toHaveCount(0);
 

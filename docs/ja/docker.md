@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: 064b0b62bdaf53114caa00702c0dc5d868a1b4dfdc24f5dfc0dc6017f5bf4402
+source_hash: d4490f7b49156a591d9701791a30dc14f6dff965123e90f79374e4cdbc2a4344
 ---
 
 # Docker で Agile を動かす
@@ -34,6 +34,7 @@ source_hash: 064b0b62bdaf53114caa00702c0dc5d868a1b4dfdc24f5dfc0dc6017f5bf4402
 | `rustfs` | `rustfs/rustfs:1.0.7` | S3 互換の添付ファイルストレージ | `127.0.0.1:9000`（`RUSTFS_PORT` で変更可能） |
 | `diagrams` | バージョン固定の `jgraph/drawio` | セルフホストの draw.io エディター。図の編集に必須 | `127.0.0.1:8081`（プロファイル `diagrams`） |
 | `clamav` | バージョン固定の `clamav/clamav` | ウイルススキャナー（既定で有効） | 内部のみ |
+| `bugsink` | `bugsink/bugsink:2.7.4` | 任意のエラートラッカー。[ランブック](runbook.md#エラー報告) を参照 | `127.0.0.1:8000`（`BUGSINK_PORT`、`docker-compose.errors.yml`） |
 | `mailpit` | `axllent/mailpit` | 送信メールをローカルで受け止める（プロファイル `dev`） | `127.0.0.1:11025`（SMTP）、`127.0.0.1:11125`（Web UI） |
 
 Compose スタックにはリバースプロキシは同梱されません。公開されるポートはすべてループバックにバインドされます。公開サーバーでは、`127.0.0.1:4000`、`127.0.0.1:9000`、`127.0.0.1:8081` の前に HTTPS プロキシを用意します（例: Cloudflare Tunnel（[`cloudflare.md`](cloudflare.md)））。

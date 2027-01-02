@@ -71,6 +71,7 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 ## Errors and logging
 
 - Use the shared `logger` (pino) with the request id. No `console.log` in committed code.
+- `logger.error` and `logger.fatal` are sent to error reporting when `SENTRY_DSN` is set (`lib/jobs/error-reporting.mjs`). Use them for unexpected failures and `warn` for expected ones. Pass the error as `err`, and keep the log message a fixed string with no user data.
 - Never log login codes, tokens, session ids, TOTP secrets, or full request bodies.
 
 ## Dependencies

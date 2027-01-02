@@ -34,6 +34,16 @@ describe("container hardening", () => {
   });
 });
 
+describe("error tracker overlay", () => {
+  const overlay = readFileSync(path.join(process.cwd(), "docker", "docker-compose.errors.yml"), "utf8");
+
+  it("keeps Bugsink out of the base stack, pinned and on loopback", () => {
+    expect(compose).not.toContain("bugsink");
+    expect(overlay).toMatch(/image: bugsink\/bugsink:[\d.]+@sha256:[0-9a-f]{64}\n/);
+    expect(overlay).toMatch(/"127\.0\.0\.1:\$\{BUGSINK_PORT:-8000\}:8000"/);
+  });
+});
+
 describe("blue/green overlay", () => {
   const overlay = readFileSync(path.join(process.cwd(), "docker", "docker-compose.bluegreen.yml"), "utf8");
   const script = readFileSync(path.join(process.cwd(), "scripts", "deploy-blue-green.sh"), "utf8");

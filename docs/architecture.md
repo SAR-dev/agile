@@ -201,6 +201,8 @@ Todos, day plan, team view and private notes are per-user and never shared. Todo
 
 ## Operations
 
+Error reporting is optional: with `SENTRY_DSN` set, `instrumentation.ts`, the `lib/logger.ts` hook and the `worker.js` logger hook send sanitized errors through `lib/jobs/error-reporting.mjs` (see [Runbook](runbook.md#error-reporting)).
+
 Releases publish `ghcr.io/<owner>/<repo>:<tag>` with a deployment bundle at `/deploy`. Migrations are applied manually as a one-off container before restarting `app` and `worker`; never rely on app startup to migrate. Blue/green deploys are available via `scripts/deploy-blue-green.sh`, with destructive migrations forbidden during cutover. Nightly Postgres dumps and RustFS syncs are scheduled on the host and verified by monthly restore tests. See the [Runbook](runbook.md) for deployment, backup, restore and rollback steps.
 
 ## Non-goals

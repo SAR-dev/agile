@@ -85,6 +85,9 @@ const schema = z.object({
   // verification stays on; this only adds a trust anchor.
   GITLAB_CA_CERT: optionalText(z.string().trim().min(1)),
   APP_URL: z.string().url().default("http://localhost:4000"),
+  // Optional error reporting (Sentry-compatible DSN, e.g. Bugsink). Empty = off.
+  // worker.js reads the same variable.
+  SENTRY_DSN: optionalText(z.string().trim().url()),
   // Instance branding (docs/docker.md, Branding). All optional: unset keeps the shipped defaults.
   APP_NAME: optionalText(
     z
