@@ -111,6 +111,23 @@ describe("PageTree", () => {
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem("wiki.tree.expanded:docs") ?? "[]")).not.toContain("guide"));
   });
 
+
+  it("moves focus with arrow keys, Home and End", () => {
+    const { container } = ui();
+    const item = (id: string) => container.querySelector(`[data-tree-id="${id}"]`) as HTMLElement;
+    fireEvent.focus(item("guide"));
+    fireEvent.keyDown(item("guide"), { key: "ArrowDown" });
+    expect(document.activeElement?.getAttribute("data-tree-id")).toBe("install");
+    fireEvent.keyDown(item("install"), { key: "ArrowDown" });
+    expect(document.activeElement?.getAttribute("data-tree-id")).toBe("usage");
+    fireEvent.keyDown(item("usage"), { key: "ArrowUp" });
+    expect(document.activeElement?.getAttribute("data-tree-id")).toBe("install");
+    fireEvent.keyDown(item("install"), { key: "End" });
+    expect(document.activeElement?.getAttribute("data-tree-id")).toBe("lazy");
+    fireEvent.keyDown(item("lazy"), { key: "Home" });
+    expect(document.activeElement?.getAttribute("data-tree-id")).toBe("guide");
+  });
+
   it("selects through onSelect when no href is available", () => {
     const onSelect = vi.fn();
     render(

@@ -141,6 +141,21 @@ describe("GanttTimeline", () => {
     expect(mocks.reschedule).not.toHaveBeenCalled();
   });
 
+  it("creates a ticket inline from the composer and toasts a failure", async () => {
+    ui({ types: [{ key: "task", name: "Task", parentRule: "none" } as never] });
+    fireEvent.click(screen.getByRole("button", { name: en.roadmap.addEpic }));
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "New epic" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mocks.createTicket).toHaveBeenCalledWith(expect.objectContaining({ title: "New epic", parentId: null })));
+    expect(mocks.toastSuccess).toHaveBeenCalled();
+
+    mocks.createTicket.mockResolvedValueOnce({ ok: false, error: { message: "denied" } });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Another" } });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("denied"));
+  });
+
   it("reports a failed reschedule", async () => {
     mocks.reschedule.mockResolvedValueOnce({ ok: false, error: { message: "Stale" } });
     ui();
