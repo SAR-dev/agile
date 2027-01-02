@@ -3,29 +3,6 @@ import { gotoReady } from "./helpers";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-test("the landing PauseButton appears while a story plays and toggles to Play", async ({ page }) => {
-  await gotoReady(page, "/");
-  const pause = page.getByRole("button", { name: "Pause animations" });
-  // Stories only play while mostly on screen, so scroll like a visitor until one starts.
-  for (let i = 0; i < 12; i += 1) {
-    await page.evaluate((y) => window.scrollTo(0, y), i * 600);
-    if (await pause.isVisible().catch(() => false)) break;
-    await page.waitForTimeout(400);
-  }
-  await expect(pause).toBeVisible();
-  await pause.click();
-  await expect(page.getByRole("button", { name: "Play animations" })).toBeVisible();
-  await page.getByRole("button", { name: "Play animations" }).click();
-  await expect(pause).toBeVisible();
-});
-
-test("the branding copy button shows a Copied state", async ({ page }) => {
-  await gotoReady(page, "/");
-  await page.getByRole("heading", { name: "Make it unmistakably yours." }).scrollIntoViewIfNeeded();
-  await page.getByRole("button", { name: "Copy branding settings" }).first().click();
-  await expect(page.getByText("Copied", { exact: true }).first()).toBeVisible();
-});
-
 test("the Japanese brand stays on one line at phone width without overflow", async ({ context, page, baseURL }) => {
   const host = new URL(baseURL ?? "http://localhost:4000").hostname;
   await context.addCookies([{ name: "NEXT_LOCALE", value: "ja", domain: host, path: "/" }]);

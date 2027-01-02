@@ -164,7 +164,8 @@ async function planSprint(page: Page, name: string) {
 }
 
 async function confirmDelete(page: Page, row: Locator) {
-  await row.getByRole("button", { name: "Delete", exact: true }).click();
+  await row.getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   const response = page.waitForResponse((r) => r.request().method() === "POST");
   await confirm.getByRole("button", { name: "Delete sprint" }).click();

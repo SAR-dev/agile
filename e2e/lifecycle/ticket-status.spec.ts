@@ -79,8 +79,10 @@ test("D2: a workflow assigned to a type blocks illegal moves and required-field 
   try {
     // Isolated fresh type: configuring seeded types would break every other spec.
     await gotoReady(page, TYPES_URL);
-    await page.locator("#new-type-name").fill(typeName);
-    await page.getByRole("button", { name: "Add type" }).click();
+    await page.getByRole("button", { name: "Add type" }).first().click();
+    const typeDialog = page.getByRole("dialog", { name: "Add type" });
+    await typeDialog.locator("#new-type-name").fill(typeName);
+    await typeDialog.getByRole("button", { name: "Add type" }).click();
     await expect(page.getByText("Ticket type created")).toBeVisible();
 
     await createGatedWorkflow(page, typeName);
