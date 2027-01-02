@@ -141,7 +141,7 @@ test("E12: archiving an ticket removes it from board, list and search but keeps 
   await page.goto("/w/demo/p/DEMO/tickets");
   await expect(page.getByText(summary)).toHaveCount(0);
   await page.goto(`/w/demo/search?q=${encodeURIComponent(summary)}`);
-  await expect(page.getByText("No results. Check the spelling or clear a filter.")).toBeVisible();
+  await expect(page.getByText("No results. Check the spelling or clear a filter.").first()).toBeVisible();
 
   // The ticket is no longer viewable, but its activity history is retained.
   expect(await ticketEventFields(key)).toEqual(expect.arrayContaining([{ type: "field_changed", field: "deleted" }]));
