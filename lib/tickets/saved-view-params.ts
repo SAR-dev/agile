@@ -26,18 +26,6 @@ export type BoardViewState = {
   groupBy: string;
 };
 
-export const DEFAULT_BOARD_VIEW_STATE: BoardViewState = {
-  scope: "all",
-  q: "",
-  assigneeIds: [],
-  labels: [],
-  types: [],
-  epics: [],
-  mine: false,
-  blocked: false,
-  groupBy: "none",
-};
-
 export function parseBoardScope(value: string | null | undefined, _hasActiveSprint: boolean): BoardScope {
   if (value === "backlog" || value === "active") return value;
   // Default stays "all" (the historical board behaviour); active is opt-in

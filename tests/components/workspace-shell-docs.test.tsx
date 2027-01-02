@@ -17,13 +17,14 @@ vi.mock("@/app/actions/notifications", () => ({
   notificationCountsAction: vi.fn().mockResolvedValue({ ok: false }),
 }));
 vi.mock("@/app/actions/project-nav", () => ({
+  myWorkspacesAction: vi.fn().mockResolvedValue({ ok: false }),
   homeNavAction: vi.fn().mockResolvedValue({ ok: false }),
   projectNavAction: vi.fn().mockResolvedValue({ ok: false }),
   starredNavAction: vi.fn().mockResolvedValue({
     ok: true,
     data: {
       items: [{ id: "space:other", label: "Starred space", href: "/w/acme/wiki/OTHER", kind: "space" }],
-      projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering" }],
+      projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering", starred: true }],
       icons: [],
       names: { ENG: "Engineering" },
     },
@@ -43,8 +44,11 @@ async function renderAt(path: string) {
       </WorkspaceShell>
     </NextIntlClientProvider>,
   );
-  // The rail's project list arrives after first paint.
-  await waitFor(() => expect(view.container.querySelector('a[href="/w/acme/p/ENG/board"]')).not.toBeNull());
+  // The project list arrives after first paint; the rail then lists the project.
+  await waitFor(() => {
+    if (path.includes("/DOCS")) expect(screen.getByRole("link", { name: "Engineering" })).toBeTruthy();
+    else expect(view.container.querySelector("#sidebar-primary-nav")?.textContent).toContain("All spaces");
+  });
   return view;
 }
 
@@ -57,7 +61,9 @@ describe("WorkspaceShell on wiki spaces", () => {
     expect(sidebar().getByRole("link", { name: "Docs" }).getAttribute("aria-current")).toBe("page");
     expect(sidebar().getByRole("link", { name: "Board" }).getAttribute("href")).toBe("/w/acme/p/ENG/board");
     expect(sidebar().queryByRole("link", { name: "Starred space" })).toBeNull();
-    expect(container.querySelector('a[href="/w/acme/p/ENG/board"][aria-current="true"]')).not.toBeNull();
+    expect(sidebar().queryByText("Starred")).toBeNull();
+    expect(container.querySelector('a[href="/w/acme/projects"]')?.getAttribute("aria-current")).toBeNull();
+    expect(container.querySelector('a[href="/w/acme/p/ENG/board"]')?.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Wiki" }).getAttribute("aria-current")).toBeNull();
     expect(allSpacesButton()).not.toBeNull();
   });
@@ -70,8 +76,9 @@ describe("WorkspaceShell on wiki spaces", () => {
     expect(allSpacesButton()).toBeNull();
   });
 
-  it("calls the rail's help guides Documentation", async () => {
+  it("keeps Documentation out of the rail and wiki sidebar; the account sidebar carries it", async () => {
     await renderAt("/w/acme/wiki");
-    expect(screen.getByRole("link", { name: "Documentation" }).getAttribute("href")).toBe("/docs");
+    expect(screen.queryByRole("link", { name: "Docs" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Alice" }).getAttribute("href")).toBe("/account/profile");
   });
 });

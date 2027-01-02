@@ -25,6 +25,17 @@ const PUBLIC_DOC_SLUGS = new Set([
   "user-guide",
 ]);
 
+/** Every file in this docs/ folder is public too, as `architecture/<file>`. */
+const GUIDE_DIR = "architecture";
+/** The folder's README.md is served under this slug. */
+export const GUIDE_SLUG = `${GUIDE_DIR}/guide`;
+const GUIDE_PART = new RegExp(`^${GUIDE_DIR}/[a-z0-9-]+$`);
+
+/** A slug's markdown file, relative to docs/. */
+export function docFile(slug: string): string {
+  return `${slug === GUIDE_SLUG ? `${GUIDE_DIR}/README` : slug}.md`;
+}
+
 export type DocEntry = { slug: string; title: string; summary: string };
 
 export type DocContent = {
@@ -37,17 +48,25 @@ export type DocContent = {
   stale: boolean;
 };
 
-/** Public top-level docs/*.md files exposed under /docs. */
-export function docSlugs(): string[] {
-  return readdirSync(DOCS_DIR)
+const markdownNames = (dir: string) =>
+  readdirSync(dir)
     .filter((name) => name.endsWith(".md"))
-    .map((name) => name.slice(0, -3))
+    .map((name) => name.slice(0, -3));
+
+/** Public docs exposed under /docs: the top-level pages, then the architecture guide and its parts. */
+export function docSlugs(): string[] {
+  const top = markdownNames(DOCS_DIR)
     .filter((slug) => PUBLIC_DOC_SLUGS.has(slug))
     .sort();
+  const guide = markdownNames(path.join(DOCS_DIR, GUIDE_DIR))
+    .map((name) => (name === "README" ? GUIDE_SLUG : `${GUIDE_DIR}/${name}`))
+    // The overview first, then the numbered parts.
+    .sort((a, b) => Number(b === GUIDE_SLUG) - Number(a === GUIDE_SLUG) || a.localeCompare(b));
+  return [...top, ...guide];
 }
 
 export function isDocSlug(slug: string): boolean {
-  return /^[a-z0-9-]+$/.test(slug) && PUBLIC_DOC_SLUGS.has(slug) && existsSync(path.join(DOCS_DIR, `${slug}.md`));
+  return (PUBLIC_DOC_SLUGS.has(slug) || GUIDE_PART.test(slug)) && existsSync(path.join(DOCS_DIR, docFile(slug)));
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
@@ -75,8 +94,8 @@ function titleAndSummary(markdown: string): { title: string; summary: string } {
 /** Index cards in the viewer's language, falling back to English when no translation exists. */
 export function listDocs(locale = "en"): DocEntry[] {
   return docSlugs().map((slug) => {
-    const jaPath = path.join(JA_DIR, `${slug}.md`);
-    const file = locale === "ja" && existsSync(jaPath) ? jaPath : path.join(DOCS_DIR, `${slug}.md`);
+    const jaPath = path.join(JA_DIR, docFile(slug));
+    const file = locale === "ja" && existsSync(jaPath) ? jaPath : path.join(DOCS_DIR, docFile(slug));
     const { title, summary } = titleAndSummary(readFileSync(file, "utf8"));
     return { slug, title: title || slug, summary };
   });
@@ -88,8 +107,8 @@ export function listDocs(locale = "en"): DocEntry[] {
  */
 export function readDoc(slug: string, locale: string): DocContent | null {
   if (!isDocSlug(slug)) return null;
-  const english = readFileSync(path.join(DOCS_DIR, `${slug}.md`), "utf8");
-  const jaPath = path.join(JA_DIR, `${slug}.md`);
+  const english = readFileSync(path.join(DOCS_DIR, docFile(slug)), "utf8");
+  const jaPath = path.join(JA_DIR, docFile(slug));
   const wantsJapanese = locale === "ja" && existsSync(jaPath);
   const raw = wantsJapanese ? readFileSync(jaPath, "utf8") : english;
   const markdown = stripFrontmatter(raw);

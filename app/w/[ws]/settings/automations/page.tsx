@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { listRuleFormOptions } from "@/lib/automations/options";
@@ -15,8 +15,15 @@ import { AutomationsClient } from "./automations-client";
 
 export const instant = false;
 
-export default async function AutomationsSettingsPage({ params }: { params: Promise<{ ws: string }> }) {
+export default async function AutomationsSettingsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ws: string }>;
+  searchParams?: Promise<{ recipe?: string | string[] }>;
+}) {
   const { ws } = await params;
+  const { recipe } = (await searchParams) ?? {};
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
@@ -47,8 +54,8 @@ export default async function AutomationsSettingsPage({ params }: { params: Prom
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("automations")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("automations")} meta={t("automationsHint")} />
+      <PageHeader title={nav("automations")} meta={t("automationsHint")} />
+      <PageBody>
         {!canManage ? <ReadOnlyNotice reasonKey="readOnlyReasonAutomations" /> : null}
         {!isOwner && canManage ? <ReadOnlyNotice reasonKey="readOnlyReasonAutomationLead" /> : null}
         <AutomationsClient
@@ -62,8 +69,9 @@ export default async function AutomationsSettingsPage({ params }: { params: Prom
             options,
           }}
           runs={runs}
+          initialRecipeId={typeof recipe === "string" ? recipe : undefined}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

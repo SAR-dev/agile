@@ -7,7 +7,6 @@ import { buildTicketTimeline, type TimelineTicketInput } from "@/components/proj
 import en from "@/messages/en.json";
 
 // The real sheet loads the ticket through a server action; the timeline only needs to open it.
-vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
 vi.mock("@/components/tickets/ticket-sheet", () => ({
   TicketSheet: ({ ticketKey, open }: { ticketKey: string | null; open: boolean }) =>
     open ? <div data-testid="ticket-sheet">{ticketKey}</div> : null,

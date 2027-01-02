@@ -3,10 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SprintActions } from "@/components/board/sprint-actions";
 import { AccessRequestClient } from "@/components/projects/access-request-client";
-import { ProjectIcon } from "@/components/projects/project-icon";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
+import type { CardGitStatus } from "@/lib/devlinks/card-status";
+import { listCardGitStatus } from "@/lib/devlinks/service";
 import { formatDate } from "@/lib/format/date";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -20,9 +22,12 @@ import { listSavedFilters } from "@/lib/tickets/saved-filters";
 import { parseBoardViewParams } from "@/lib/tickets/saved-view-params";
 import type { TicketSummary } from "@/lib/tickets/types";
 import { daysUntil } from "@/lib/time";
+import { boardColumns } from "@/lib/workspaces/board-columns";
+import { projectStatusIds } from "@/lib/workspaces/project-statuses";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { listTypes } from "@/lib/workspaces/ticket-types";
+import { listTransitionRules } from "@/lib/workspaces/transition-list";
 import { BoardContent, type TicketView } from "./board-client";
 
 type Props = {
@@ -47,7 +52,11 @@ function count(value: unknown): number {
 }
 
 /** Normalize a service row into the plain shape the client board renders. */
-function toView(ticket: TicketSummary, labels: { untitled: string; unassigned: string }): TicketView {
+function toView(
+  ticket: TicketSummary,
+  labels: { untitled: string; unassigned: string },
+  gitStatus: Map<string, CardGitStatus>,
+): TicketView {
   const r = row(ticket);
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
@@ -73,6 +82,8 @@ function toView(ticket: TicketSummary, labels: { untitled: string; unassigned: s
     labels: labelNames,
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
+    gitStatus: gitStatus.get(ticket.id) ?? null,
+    reporterId: ticket.reporter.id,
     checklistDone: ticket.checklistDone,
     checklistTotal: ticket.checklistTotal,
     rank: str(r.rank) || null,
@@ -98,7 +109,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
     return (
       <>
         <ShellBreadcrumb items={[workspace.name, requestable.key, navGate("board")]} />
-        <div className="mx-auto w-full max-w-xl p-5">
+        <div className="w-full max-w-xl p-5">
           <AccessRequestClient
             workspaceId={workspace.id}
             projectKey={requestable.key}
@@ -140,15 +151,18 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (view.scope === "backlog") filters.sprintId = null;
   if (view.scope === "active") filters.sprintState = "active";
 
-  const [ticketRows, sprint, workspaceStatuses, totalTickets, savedViews, members, ticketTypes] = await Promise.all([
-    listTickets(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
-    getActiveSprint(ctx, workspace.id, project.key),
-    listStatuses(ctx, workspace.id),
-    countTickets(ctx, workspace.id, project.key, filters),
-    listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
-    workspaceService.listMembers(ctx, ws).catch(() => []),
-    listTypes(ctx, workspace.id),
-  ]);
+  const [ticketRows, sprint, workspaceStatuses, totalTickets, savedViews, members, ticketTypes, transitions, workflowStatusIds] =
+    await Promise.all([
+      listTickets(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
+      getActiveSprint(ctx, workspace.id, project.key),
+      listStatuses(ctx, workspace.id),
+      countTickets(ctx, workspace.id, project.key, filters),
+      listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
+      workspaceService.listMembers(ctx, ws).catch(() => []),
+      listTypes(ctx, workspace.id),
+      listTransitionRules(ctx, workspace.id, project.id),
+      projectStatusIds(workspace.id, project.id),
+    ]);
   const openSprints = sprintRows.filter((row) => row.state !== "completed");
   const [t, nav, ti, tc, locale] = await Promise.all([
     getTranslations("boardPage"),
@@ -157,7 +171,11 @@ export default async function BoardPage({ params, searchParams }: Props) {
     getTranslations("common"),
     getLocale(),
   ]);
-  const tickets = ticketRows.map((ticket) => toView(ticket, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
+  const gitStatus = await listCardGitStatus(
+    workspace.id,
+    ticketRows.map((ticket) => ticket.id),
+  );
+  const tickets = ticketRows.map((ticket) => toView(ticket, { untitled: tc("untitled"), unassigned: ti("unassigned") }, gitStatus));
   let meta: { range: string; points: string; goal: string | null } | null = null;
   if (sprint) {
     const start = formatDate(sprint.startDate, locale);
@@ -177,7 +195,8 @@ export default async function BoardPage({ params, searchParams }: Props) {
   // itself, so no server round trip is needed just to derive the key.
   const initialSelectedKey = selectedParam && TICKET_KEY.test(selectedParam) ? selectedParam : null;
 
-  const goalPercent = sprint && sprint.totalPoints > 0 ? Math.round((sprint.completedPoints / sprint.totalPoints) * 100) : 0;
+  const goalPercent =
+    sprint && sprint.totalPoints > 0 ? Math.min(100, Math.max(0, Math.round((sprint.completedPoints / sprint.totalPoints) * 100))) : 0;
 
   const people = members.map((member) => ({
     id: member.id,
@@ -191,38 +210,41 @@ export default async function BoardPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("board")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader
-          icon={<ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} className="size-6" />}
-          title={scopedSprint?.name ?? t("keyBoard", { key: project.key })}
-          meta={
-            scopedSprint && meta ? (
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span>{meta.range}</span>
-                <span>· {meta.points}</span>
-                {meta.goal ? (
-                  <span className="max-w-sm truncate" title={meta.goal}>
-                    {meta.goal}
-                  </span>
-                ) : null}
-              </span>
-            ) : view.scope === "backlog" ? (
-              <span>{t("scopeBacklog")}</span>
-            ) : view.scope === "all" ? (
-              <span>{t("scopeAll")}</span>
-            ) : (
-              <span>{t("noActiveSprint")}</span>
-            )
-          }
-          actions={
-            <SprintActions
-              workspaceId={workspace.id}
-              projectKey={project.key}
-              sprints={openSprints.map((row) => ({ id: row.id, name: row.name, state: row.state }))}
-              incompleteCount={sprint?.incompleteCount ?? 0}
-            />
-          }
-        />
+      <ProjectPageHeader
+        section="board"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
+        wide
+        meta={
+          scopedSprint && meta ? (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span>{meta.range}</span>
+              <span>· {meta.points}</span>
+              {meta.goal ? (
+                <span className="max-w-sm truncate" title={meta.goal}>
+                  {meta.goal}
+                </span>
+              ) : null}
+            </span>
+          ) : view.scope === "backlog" ? (
+            <span>{t("scopeBacklog")}</span>
+          ) : view.scope === "all" ? (
+            <span>{t("scopeAll")}</span>
+          ) : (
+            <span>{t("noActiveSprint")}</span>
+          )
+        }
+        actions={
+          <SprintActions
+            workspaceId={workspace.id}
+            projectKey={project.key}
+            sprints={openSprints.map((row) => ({ id: row.id, name: row.name, state: row.state }))}
+            incompleteCount={sprint?.incompleteCount ?? 0}
+          />
+        }
+      />
+      <PageBody wide>
         {scopedSprint && (scopedSprint.goal || scopedSprint.totalPoints > 0) ? (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3">
             <Target className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -246,7 +268,8 @@ export default async function BoardPage({ params, searchParams }: Props) {
           projectId={project.id}
           projectKey={project.key}
           tickets={tickets}
-          statuses={workspaceStatuses}
+          statuses={boardColumns(workspaceStatuses, workflowStatusIds, tickets)}
+          transitions={transitions}
           people={people}
           labels={labels}
           ticketTypes={ticketTypes.map((type) => ({ key: type.key, name: type.name }))}
@@ -273,7 +296,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
             params: viewRow.params,
           }))}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 
-/** Agenda link, restricted/missing states, and recreating a missing agenda in a chosen space. */
+/** Agenda link, restricted/missing states, and recreating a missing agenda in a chosen space. */ import { RowActionsMenu } from "./row-actions-menu";
+
 export function MeetingAgenda({
   ws,
   workspaceId,
@@ -60,11 +62,10 @@ export function MeetingAgenda({
             <Button asChild variant="secondary" size="sm">
               <Link href={agendaHref}>{t("openAgenda")}</Link>
             </Button>
-            {meeting.agenda?.canEdit ? (
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`${agendaHref}/edit`}>{t("editAgenda")}</Link>
-              </Button>
-            ) : null}
+            <RowActionsMenu
+              label={t("actionsFor", { name: t("agenda") })}
+              groups={[{ items: [meeting.agenda?.canEdit && { label: t("editAgenda"), icon: Pencil, href: `${agendaHref}/edit` }] }]}
+            />
           </>
         ) : null}
       </div>
@@ -96,7 +97,6 @@ export function MeetingAgenda({
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
                   disabled={recreating}
                   aria-busy={recreating || undefined}
                   onClick={() => void recreateAgenda()}

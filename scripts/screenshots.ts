@@ -4,19 +4,23 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { and, eq, isNull } from "drizzle-orm";
 import { chromium } from "playwright";
+import { SETTINGS_TABS } from "../app/w/[ws]/p/[key]/settings/tabs";
 import { db } from "../db/index";
 import { workspaceAiSettings } from "../db/schema/ai";
+import { feedbackPosts } from "../db/schema/feedback";
 import { loginCodes, users } from "../db/schema/identity";
 import { notes } from "../db/schema/notes";
 import { invites } from "../db/schema/workspaces";
 import { seedBase } from "../db/seed";
 import { SEED_EMAILS } from "../db/seed-ids";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
+import { DAY_PLAN_VIEWS } from "../lib/day-plan/view";
+import { docSlugs } from "../lib/docs/site";
+import { DEFAULT_HOME_VIEW, DEFAULT_REPORT_VIEW, HOME_VIEWS, REPORT_VIEWS } from "../lib/nav/views";
 import { now } from "../lib/time";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const isMobile = process.env.SCREENSHOT_VIEWPORT === "mobile";
-const outputDir = path.join(root, "screenshots", isMobile ? "mobile" : "desktop");
+const outputDir = path.join(root, "screenshots", "desktop");
 const port = Number(process.env.SCREENSHOT_PORT ?? 3100);
 /** Comma-separated substrings: only capture routes containing one (local review runs). */
 const only = (process.env.SCREENSHOT_ONLY ?? "")
@@ -30,12 +34,19 @@ const email = SEED_EMAILS.owner;
 const adminEmail = SEED_EMAILS.admin;
 const loginCode = "424242";
 const inviteToken = "screenshot-invite-token";
+export const FEEDBACK_POST_ID = "00000000-0000-4000-8000-0000000000f0";
 
-/** Every app route (see docs/user-guide.md), plus the component showcase. */
+/** URL-driven views of one page. Default views are captured by the bare route. */
+const otherReportViews = REPORT_VIEWS.map((view) => view.id).filter((id) => id !== DEFAULT_REPORT_VIEW);
+
+/** Every app page and URL-driven tab or view (see docs/user-guide.md), plus the component showcase. */
 export const ROUTES: readonly string[] = [
   "/",
   "/docs",
-  "/docs/docker",
+  // Top-level docs only: the architecture guide parts share one page layout.
+  ...docSlugs()
+    .filter((slug) => !slug.includes("/"))
+    .map((slug) => `/docs/${slug}`),
   "/showcase",
   "/login",
   `/login/code?email=${encodeURIComponent(email)}`,
@@ -45,6 +56,7 @@ export const ROUTES: readonly string[] = [
   "/auth/magic/expired",
   "/account/profile",
   "/feedback",
+  `/feedback/${FEEDBACK_POST_ID}`,
   "/account/security",
   "/account/workspaces",
   "/account/notifications",
@@ -53,10 +65,12 @@ export const ROUTES: readonly string[] = [
   "/500",
   "/w",
   "/w/demo",
+  ...HOME_VIEWS.filter((view) => view !== DEFAULT_HOME_VIEW).map((view) => `/w/demo?view=${view}`),
   "/w/demo/projects",
   "/w/demo/search?q=DEMO-1",
   "/w/demo/notifications",
   "/w/demo/p/DEMO",
+  "/w/demo/p/DEMO?view=overview",
   "/w/demo/p/DEMO/board",
   "/w/demo/p/DEMO/backlog",
   "/w/demo/p/DEMO/tickets",
@@ -70,18 +84,22 @@ export const ROUTES: readonly string[] = [
   "/w/demo/p/DEMO/calendar",
   "/w/demo/meetings",
   "/w/demo/day-plan",
-  "/w/demo/team-now",
-  "/w/demo/todos",
+  ...DAY_PLAN_VIEWS.filter((view) => view !== "mine").map((view) => `/w/demo/day-plan?view=${view}`),
   "/w/demo/people/00000000-0000-4000-8000-000000000002",
   "/w/demo/meetings/calendar",
+  "/w/demo/meetings/places",
+  "/w/demo/meetings/people",
   "/w/demo/meetings/new",
   "/w/demo/meetings/00000000-0000-4000-8000-000000000074",
   "/w/demo/meetings/00000000-0000-4000-8000-000000000074/edit",
   "/w/demo/p/DEMO/baselines",
   "/w/demo/dashboard",
   "/w/demo/reports",
+  ...otherReportViews.map((view) => `/w/demo/reports?view=${view}`),
   "/w/demo/p/DEMO/reports",
+  ...otherReportViews.map((view) => `/w/demo/p/DEMO/reports?view=${view}`),
   "/w/demo/p/DEMO/settings",
+  ...SETTINGS_TABS.filter((tab) => tab !== "general").map((tab) => `/w/demo/p/DEMO/settings?tab=${tab}`),
   "/w/demo/tickets/DEMO-1",
   "/w/demo/wiki",
   "/w/demo/wiki/pages",
@@ -92,6 +110,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071",
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit",
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/history",
+  "/print/demo/DOCS/00000000-0000-4000-8000-000000000071",
   "/w/demo/wiki/DOCS/settings",
   "/w/demo/wiki/DOCS/settings/templates/00000000-0000-4000-8000-000000000090/edit",
   "/w/demo/settings",
@@ -99,9 +118,12 @@ export const ROUTES: readonly string[] = [
   "/w/demo/settings/invites",
   "/w/demo/settings/statuses",
   "/w/demo/settings/types",
+  "/w/demo/settings/places",
   "/w/demo/settings/tokens",
   "/w/demo/settings/webhooks",
   "/w/demo/settings/automations",
+  "/w/demo/settings/git",
+  "/w/demo/settings/workflows",
   "/w/demo/settings/storage",
   "/w/demo/settings/ai",
   "/admin",
@@ -158,6 +180,18 @@ async function prepareFixtures() {
       tokenHash: sha256Hex(inviteToken),
       invitedBy: owner.id,
       expiresAt: new Date(now().getTime() + 7 * 24 * 60 * 60 * 1000),
+    })
+    .onConflictDoNothing();
+
+  // A feedback post so its detail page has something to show.
+  await db
+    .insert(feedbackPosts)
+    .values({
+      id: FEEDBACK_POST_ID,
+      authorId: owner.id,
+      kind: "feature",
+      title: "Keyboard shortcut to star a project",
+      body: "It would help to star the current project without opening the sidebar.",
     })
     .onConflictDoNothing();
 
@@ -222,10 +256,14 @@ async function waitForServer(timeoutMs = 120_000) {
   throw new Error(`Server did not become ready at ${baseUrl}`);
 }
 
-function filename(route: string, index: number) {
+export function filename(route: string, index: number) {
+  const [pathname = "", query] = route.split("?");
+  const params = new URLSearchParams(query);
+  // Tabs and views share a path, so their name goes into the file name.
   const slug =
-    route
-      .split("?")[0]
+    [pathname, params.get("tab"), params.get("view")]
+      .filter(Boolean)
+      .join("-")
       .replace(/^\//, "")
       .replace(/[^a-zA-Z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "root";
@@ -264,10 +302,8 @@ async function main() {
     await waitForServer();
     const browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({
-      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      viewport: { width: 1280, height: 900 },
       deviceScaleFactor: 1,
-      isMobile,
-      hasTouch: isMobile,
     });
 
     const login = await context.request.post(`${baseUrl}/api/auth/verify-code`, {
@@ -278,10 +314,8 @@ async function main() {
 
     // System admins hold no workspace membership, so /admin/* needs its own session.
     const adminContext = await browser.newContext({
-      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      viewport: { width: 1280, height: 900 },
       deviceScaleFactor: 1,
-      isMobile,
-      hasTouch: isMobile,
     });
     const adminLogin = await adminContext.request.post(`${baseUrl}/api/auth/verify-code`, {
       data: { email: adminEmail, code: loginCode },
@@ -291,19 +325,22 @@ async function main() {
     const adminPage = await adminContext.newPage();
 
     const page = await context.newPage();
+    // The print view opens the print dialog as soon as it renders.
+    await page.addInitScript(() => {
+      window.print = () => undefined;
+    });
     // The marketing landing page only renders for signed-out visitors (signed-in
     // users are redirected to their workspaces), so capture "/" without a session.
     const landingContext = await browser.newContext({
-      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      viewport: { width: 1280, height: 900 },
       deviceScaleFactor: 1,
-      isMobile,
-      hasTouch: isMobile,
     });
     const landingPage = await landingContext.newPage();
     const results: { route: string; file: string; status: number }[] = [];
     const failures: { route: string; error: string }[] = [];
 
     for (const [index, route] of selectedRoutes.entries()) {
+      console.log(`[${index + 1}/${selectedRoutes.length}] ${route}`);
       const capturePage = route.startsWith("/admin") ? adminPage : route.split("?")[0] === "/" ? landingPage : page;
       try {
         const response = await capturePage.goto(`${baseUrl}${route}`, { waitUntil: "networkidle", timeout: 120_000 });

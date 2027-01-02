@@ -61,37 +61,6 @@ export function pickAndInsertAudio(editor: Editor, upload: (file: File) => Promi
   input.click();
 }
 
-/** Toolbar buttons: upload an audio file, or record one from the microphone. */
-export function AudioInsertButton({ editor, upload }: { editor: Editor; upload: (file: File) => Promise<string | null> }) {
-  const te = useTranslations("editor");
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <ToolButton label={te("insertAudio")} onClick={() => inputRef.current?.click()}>
-        <Music className="size-4" />
-      </ToolButton>
-      <AudioRecordButton
-        failedMessage={te("audioUploadFailed")}
-        onRecorded={(file) => void uploadAndInsertAudio(editor, [file], upload, te("audioUploadFailed"))}
-      />
-      <input
-        ref={inputRef}
-        type="file"
-        accept="audio/*"
-        multiple
-        className="sr-only"
-        aria-label={te("insertAudio")}
-        tabIndex={-1}
-        onChange={(event) => {
-          const files = Array.from(event.target.files ?? []);
-          event.target.value = "";
-          if (files.length > 0) void uploadAndInsertAudio(editor, files, upload, te("audioUploadFailed"));
-        }}
-      />
-    </>
-  );
-}
-
 function AudioView({ editor, node, deleteNode, selected }: NodeViewProps) {
   const attrs = node.attrs as AudioAttrs;
   const attachmentId = typeof attrs.attachmentId === "string" ? attrs.attachmentId : "";

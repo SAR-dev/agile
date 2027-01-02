@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowDown, ArrowUp, AtSign, Cat, Loader2, Paperclip, Pencil, RefreshCw, Square, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, AtSign, Cat, Loader2, Paperclip, Square } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { COMPOSER_FRAME, COMPOSER_PLAIN_FIELD } from "@/components/comments/comment-composer-frame";
@@ -10,23 +10,26 @@ import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { chatFileAccept, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
+import { MAX_QUESTION_CHARS } from "@/lib/ai/chat-limits";
 import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
-import { formatDateTime, formatTimeOfDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { CHAT_COLUMN } from "./chat-column";
 import { ProjectChatEdit } from "./project-chat-edit";
 import { ProjectChatEmpty } from "./project-chat-empty";
 import { FileLinks, PendingFileChips } from "./project-chat-files";
 import { ProjectChatHistory } from "./project-chat-history";
+import { MessageAvatar } from "./project-chat-message-meta";
 import { ReplyNotes } from "./project-chat-notes";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
 import { NewSubjectChat, SubjectContextChip } from "./project-chat-subject";
 import { ProjectChatText } from "./project-chat-text";
-import { ProjectChatTitle } from "./project-chat-title";
 
 /** Replies whose chip changes were applied. Outlives the view, so a removed chip is not added back on return. */
 const appliedReplies = new WeakMap<object, Set<string>>();
+
+/** The very small text buttons under a message. */
+const ACTION = "h-6 px-1.5 text-[11px] font-normal hover:text-foreground [&_svg]:hidden";
 
 /** `historyInView`: history is already listed beside the chat, so it never replaces the conversation. */
 type ProjectChatProps = {
@@ -49,7 +52,6 @@ export function ProjectChat({ sampleTicketKey = null, historyInView = false, roo
   if (view === "history" && !historyInView) return <ProjectChatHistory />;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ProjectChatTitle />
       <NewSubjectChat />
       <div className="min-h-0 flex-1">
         <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} roomy={roomy} />
@@ -60,7 +62,6 @@ export function ProjectChat({ sampleTicketKey = null, historyInView = false, roo
 
 function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | null; roomy: boolean }) {
   const t = useTranslations("projectChat");
-  const tc = useTranslations("common");
   const {
     chat,
     status: loadStatus,
@@ -71,7 +72,6 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
     user,
     assistantName,
     retryLoad,
-    deleteChat,
     subject,
     references,
     addReferences,
@@ -90,8 +90,7 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
   const [input, setInput] = React.useState(() => getDraft(chat.id));
   React.useEffect(() => setDraft(chat.id, input), [chat.id, input, setDraft]);
   const [announced, setAnnounced] = React.useState("");
-  const [confirmDelete, setConfirmDelete] = React.useState(false);
-  const [deleteFailed, setDeleteFailed] = React.useState(false);
+  const [dragging, setDragging] = React.useState(false);
   const [removeFailed, setRemoveFailed] = React.useState(false);
   const [showScrollDown, setShowScrollDown] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -186,7 +185,6 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
   const busy = status === "submitted" || status === "streaming";
   const submitted = status === "submitted";
   const lastMessage = messages.at(-1);
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const lastQuestionId = messages.findLast((message) => message.role === "user")?.id;
 
   const scrollToBottom = () => {
@@ -206,12 +204,10 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
   /** With `messageId`, replaces that question and everything after it, keeping the composer's draft. */
   const submitText = (value: string, messageId?: string) => {
     const trimmed = value.trim();
-    if (!trimmed || busy || !ready || (!messageId && filesWaiting)) return;
+    if (!trimmed || trimmed.length > MAX_QUESTION_CHARS || busy || !ready || (!messageId && filesWaiting)) return;
     setEditingId(null);
     stickToBottomRef.current = true;
     setShowScrollDown(false);
-    setConfirmDelete(false);
-    setDeleteFailed(false);
     setRemoveFailed(false);
     setAnnounced("");
     // A rewritten question keeps its original time, as the saved copy does.
@@ -225,6 +221,24 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
       clearFiles(chat.id);
     }
     textareaRef.current?.focus();
+  };
+
+  /** Puts a suggestion in the message box to be read over or changed; nothing is sent. */
+  const fill = (value: string) => {
+    setInput(value);
+    setCaret(value.length);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(value.length, value.length);
+    });
+  };
+
+  /** Asks for the rest of a cut-off answer, leaving the draft and its files where they are. */
+  const continueReply = () => {
+    stickToBottomRef.current = true;
+    setShowScrollDown(false);
+    setAnnounced("");
+    void sendMessage({ text: t("continuePrompt"), metadata: { createdAt: new Date().toISOString() } });
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -290,12 +304,8 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
     : t(({ page: "placeholderPage", project: "placeholder", general: "placeholderGeneral" } as const)[hint]);
   const centered = roomy && loadStatus === "ready" && messages.length === 0;
 
-  const onDeleteConfirmed = async () => {
-    setConfirmDelete(false);
-    setDeleteFailed(false);
-    // On success the provider swaps in an empty chat, which replaces this view.
-    if (!(await deleteChat(chat.id))) setDeleteFailed(true);
-  };
+  const length = input.trim().length;
+  const tooLong = length > MAX_QUESTION_CHARS;
 
   return (
     <div className={cn("flex h-full min-h-0 flex-col", centered && "justify-center")}>
@@ -328,8 +338,8 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
             name={subject?.label ?? references[0]?.label ?? ""}
             attached={attached}
             sampleTicketKey={sampleTicketKey}
-            disabled={busy || filesWaiting}
-            onAsk={submitText}
+            disabled={busy || !ready}
+            onAsk={fill}
           />
         ) : (
           <div className={cn(CHAT_COLUMN, "space-y-6 px-4 py-4 sm:px-5")}>
@@ -343,29 +353,22 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
               const editable = message.id === lastQuestionId && ready && !busy;
               const editing = editable && editingId === message.id;
               const mine = message.role === "user";
-              const createdAt = message.metadata?.createdAt;
+              const senderName = mine ? (user?.name ?? t("you")) : (assistantName ?? t("generalTitle"));
               const canRegenerate = !mine && message.id === lastMessage?.id && ready && !busy && !error;
               const showActions = !editing && !streamingReply && Boolean(text);
               return (
-                <div key={message.id} data-role={message.role} className="flex gap-2.5">
-                  {mine ? (
-                    <UserAvatar id={user?.id} name={user?.name ?? t("you")} src={user?.avatarUrl} className="size-7" />
-                  ) : (
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted">
-                      <Cat className="size-4" aria-hidden="true" />
-                    </span>
-                  )}
-                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                    <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                      <span className="font-semibold">{mine ? t("you") : (assistantName ?? t("generalTitle"))}</span>
-                      {createdAt ? (
-                        <time dateTime={createdAt} title={formatDateTime(createdAt, locale, timeZone)} className="text-muted-foreground">
-                          {new Date(createdAt).toDateString() === new Date().toDateString()
-                            ? formatTimeOfDay(createdAt, locale, timeZone)
-                            : formatDateTime(createdAt, locale, timeZone)}
-                        </time>
-                      ) : null}
-                    </p>
+                <div key={message.id} data-role={message.role} className={cn("flex gap-2.5", mine ? "pr-9" : "flex-row-reverse pl-9")}>
+                  <MessageAvatar name={senderName}>
+                    {mine ? (
+                      <UserAvatar id={user?.id} name={user?.name ?? t("you")} src={user?.avatarUrl} className="size-7" />
+                    ) : (
+                      <span className="flex size-7 items-center justify-center rounded-full border border-border bg-muted">
+                        <Cat className="size-4" aria-hidden="true" />
+                      </span>
+                    )}
+                  </MessageAvatar>
+                  <div className={cn("flex min-w-0 flex-1 flex-col gap-1", mine ? "items-start" : "items-end")}>
+                    <span className="sr-only">{senderName}</span>
                     {editing ? (
                       <ProjectChatEdit
                         text={text}
@@ -380,11 +383,11 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
                         {text}
                       </div>
                     ) : streamingReply && !text ? (
-                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <p className="flex items-center gap-2 rounded-lg rounded-tr-sm bg-primary-subtle px-3 py-2 text-sm text-muted-foreground">
                         <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t("thinking")}
                       </p>
                     ) : (
-                      <div className="w-full min-w-0 text-sm leading-relaxed">
+                      <div className="max-w-full min-w-0 rounded-lg rounded-tr-sm bg-primary-subtle px-3 py-2 text-sm leading-relaxed">
                         <ProjectChatText text={text} projectKey={projectKey} workspaceSlug={workspaceSlug} />
                       </div>
                     )}
@@ -398,51 +401,40 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
                       <UsedReferences references={message.metadata.references} workspaceSlug={workspaceSlug} />
                     ) : null}
                     <ReplyNotes metadata={message.metadata} />
-                    {incomplete ? <p className="text-xs text-muted-foreground">{t("incomplete")}</p> : null}
-                    {message.metadata?.contextShortened?.length ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t("context.cut", { names: message.metadata.contextShortened.join(", ") })}
+                    {incomplete ? (
+                      <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        {t("incomplete")}
+                        {canRegenerate && text ? (
+                          <Button type="button" variant="secondary" size="sm" onClick={continueReply}>
+                            {t("continue")}
+                          </Button>
+                        ) : null}
                       </p>
-                    ) : null}
-                    {message.metadata?.contextCommentsCut ? (
-                      <p className="text-xs text-muted-foreground">{t("context.commentsCut")}</p>
                     ) : null}
                     {message.role === "assistant" && typeof omitted === "number" && omitted > 0 ? (
                       <p className="text-xs text-muted-foreground">{t("omittedNote", { count: omitted })}</p>
                     ) : null}
                     {showActions ? (
-                      <div className="-ml-1.5 flex items-center text-muted-foreground">
+                      <div className="flex flex-wrap items-center text-muted-foreground/70">
                         {editable ? (
                           <Button
                             type="button"
                             variant="ghost"
-                            size="icon-sm"
+                            size="sm"
+                            className={ACTION}
                             aria-label={t("editQuestion")}
-                            title={t("editQuestion")}
                             onClick={() => setEditingId(message.id)}
                           >
-                            <Pencil className="size-3.5" aria-hidden="true" />
+                            {t("editShort")}
                           </Button>
                         ) : null}
-                        <CopyButton
-                          value={text}
-                          label={t("copy")}
-                          copiedLabel={t("copied")}
-                          iconOnly
-                          variant="ghost"
-                          className="[&_svg]:size-3.5"
-                        />
+                        {showActions ? (
+                          <CopyButton value={text} label={t("copy")} copiedLabel={t("copied")} variant="ghost" className={ACTION} />
+                        ) : null}
                         {/* With an error showing, its Retry does the same thing. */}
                         {canRegenerate ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t("regenerate")}
-                            title={t("regenerate")}
-                            onClick={() => void regenerateLast()}
-                          >
-                            <RefreshCw className="size-3.5" aria-hidden="true" />
+                          <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={() => void regenerateLast()}>
+                            {t("regenerate")}
                           </Button>
                         ) : null}
                       </div>
@@ -479,11 +471,6 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
             <ArrowDown className="size-4" aria-hidden="true" />
           </Button>
         ) : null}
-        {deleteFailed ? (
-          <p role="alert" className="pb-2 text-xs text-destructive">
-            {t("deleteError")}
-          </p>
-        ) : null}
         {removeFailed ? (
           <p role="alert" className="pb-2 text-xs text-destructive">
             {t("removeReferenceError")}
@@ -493,18 +480,29 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking the frame padding only focuses the textarea, which is itself keyboard reachable */}
         <div
           onDragOver={(event) => {
-            if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+            if (!event.dataTransfer.types.includes("Files")) return;
+            event.preventDefault();
+            if (ready) setDragging(true);
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
           }}
           onDrop={(event) => {
+            setDragging(false);
             if (!event.dataTransfer.files.length) return;
             event.preventDefault();
             if (ready) addFiles(chat.id, Array.from(event.dataTransfer.files));
           }}
-          className={cn(COMPOSER_FRAME, "rounded-xl bg-background p-2 focus-within:border-ring/60 focus-within:bg-background")}
+          className={cn(COMPOSER_FRAME, "rounded-xl bg-background p-2 focus-within:border-ring/60 focus-within:bg-background", "relative")}
           onClick={(event) => {
             if (event.target === event.currentTarget) textareaRef.current?.focus();
           }}
         >
+          {dragging ? (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-ring bg-background/90 text-sm font-medium">
+              {t("dropFiles")}
+            </div>
+          ) : null}
           <SubjectContextChip disabled={busy} />
           <ReferenceChips
             references={references}
@@ -580,58 +578,29 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
               >
                 <Paperclip className="size-4" aria-hidden="true" />
               </Button>
-              {confirmDelete ? (
-                <>
-                  <span className="text-xs">{t("deleteConfirm")}</span>
-                  <Button type="button" variant="destructive" size="sm" onClick={() => void onDeleteConfirmed()}>
-                    {t("delete")}
-                  </Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
-                    {tc("cancel")}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  {ready && messages.length > 0 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("deleteChat")}
-                      title={t("deleteChat")}
-                      // A reply still arriving would save the chat again.
-                      disabled={busy}
-                      onClick={() => setConfirmDelete(true)}
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </Button>
-                  ) : null}
-                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={t("enterToSend")}>
-                    {t("enterToSend")}
-                  </span>
-                </>
-              )}
             </span>
+            {length > MAX_QUESTION_CHARS - 500 ? (
+              <span role="status" className={cn("text-xs tabular-nums", tooLong ? "text-destructive" : "text-muted-foreground")}>
+                {t("charCount", { count: length, max: MAX_QUESTION_CHARS })}
+              </span>
+            ) : null}
             {busy ? (
               <Button type="button" variant="secondary" size="icon-sm" aria-label={t("stop")} title={t("stop")} onClick={() => stop()}>
                 <Square className="size-3.5" aria-hidden="true" />
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="icon-sm"
-              className="rounded-full"
-              disabled={!input.trim() || busy || !ready || filesWaiting}
-              onClick={() => submitText(input)}
-              aria-label={busy && submitted ? t("thinking") : t("send")}
-              title={t("send")}
-            >
-              {submitted ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
+            ) : (
+              <Button
+                type="button"
+                size="icon-sm"
+                className="rounded-full"
+                disabled={!length || tooLong || !ready || filesWaiting}
+                onClick={() => submitText(input)}
+                aria-label={t("send")}
+                title={t("enterToSend")}
+              >
                 <ArrowUp className="size-4" aria-hidden="true" />
-              )}
-            </Button>
+              </Button>
+            )}
           </div>
         </div>
       </div>

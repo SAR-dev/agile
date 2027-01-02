@@ -24,7 +24,10 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
   const [space, tree, templates, nav, tc, locale] = await Promise.all([
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     listTree(ctx, workspace.id, spaceParam).catch(() => [] as PageNode[]),
-    listTemplates(ctx, workspace.id),
+    listTemplates(ctx, workspace.id).catch((error) => {
+      console.error("wiki templates failed", error);
+      return [] as Awaited<ReturnType<typeof listTemplates>>;
+    }),
     getTranslations("nav"),
     getTranslations("common"),
     getLocale(),

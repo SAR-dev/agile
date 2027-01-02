@@ -41,7 +41,7 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
   await page.goto("/w/demo/projects");
   await page.getByRole("button", { name: "Create project" }).click();
   const dialog = page.getByRole("dialog", { name: "Create project" });
-  await dialog.getByLabel("Name").fill(`Restricted ${stamp}`);
+  await dialog.getByLabel("Name").fill(`R${stamp.toString(36).slice(-8)}`);
   await dialog.getByLabel("Key").fill(key);
   await dialog.locator("#project-lead").click();
   await page.getByRole("option", { name: "Demo Member", exact: true }).click();
@@ -50,7 +50,7 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
 
   // Restrict it explicitly: flip the switch (Demo Member is a listed lead),
   // park a spare lead, then list only Demo Member, as a viewer.
-  await page.goto(`/w/demo/p/${key}/settings`);
+  await page.goto(`/w/demo/p/${key}/settings?tab=members`);
   await page.waitForLoadState("networkidle");
   await page.locator("#project-restricted").click();
   await expect(page.getByText("Project is now restricted")).toBeVisible();
@@ -76,13 +76,13 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
   await expect(page.getByRole("button", { name: "Request access" })).toBeVisible();
   await page.goto("/w/demo/projects");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText(`Restricted ${stamp}`)).toHaveCount(0);
+  await expect(page.getByText(`R${stamp.toString(36).slice(-8)}`)).toHaveCount(0);
 });
 
 test("starring a project persists across reload (projects list)", async ({ page }) => {
   const stamp = Date.now();
   const key = newProjectKey("S");
-  const name = `Star me ${stamp}`;
+  const name = `S${stamp.toString(36).slice(-8)}`;
   await page.goto("/w/demo/projects");
   await page.getByRole("button", { name: "Create project" }).click();
   const dialog = page.getByRole("dialog", { name: "Create project" });

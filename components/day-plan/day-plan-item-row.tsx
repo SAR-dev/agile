@@ -3,6 +3,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  CalendarClock,
   Clock,
   Eye,
   EyeOff,
@@ -31,10 +32,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Lozenge } from "@/components/ui/lozenge";
-import type { PlanItemView, SessionView } from "@/lib/day-plan/types";
+import type { BlockerPatch, PlanItemView, PlannedPatch, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
 import { cn } from "@/lib/utils";
+import { DayPlanBlockerDialog } from "./day-plan-blocker-dialog";
+import { DayPlanPlannedDialog } from "./day-plan-planned-dialog";
 import { DayPlanSessionDialog } from "./day-plan-session-dialog";
-import { formatDuration, useTick } from "./duration";
 
 type Actions = {
   onStart: () => void;
@@ -45,8 +47,10 @@ type Actions = {
   onMoveDown: () => void;
   onDone: (done: boolean) => void;
   onNote: (note: string | null) => void;
-  onEditSession: (sessionId: string, startedAt: Date, endedAt: Date | null) => void;
+  onEditSession: (sessionId: string, patch: SessionEditPatch) => void;
   onDeleteSession: (sessionId: string) => void;
+  onPlanned: (patch: PlannedPatch) => void;
+  onBlock: (patch: BlockerPatch) => void;
   first: boolean;
   last: boolean;
   busy: boolean;
@@ -58,8 +62,9 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
   const t = useTranslations("dayPlan");
   const format = useFormatter();
   const running = item.sessions.find((session) => !session.endedAt);
-  const now = useTick(Boolean(running));
   const [editing, setEditing] = React.useState<SessionView | null>(null);
+  const [plannedOpen, setPlannedOpen] = React.useState(false);
+  const [blockerOpen, setBlockerOpen] = React.useState(false);
   const [confirmRemove, setConfirmRemove] = React.useState(false);
   const [note, setNote] = React.useState(item.note ?? "");
 
@@ -77,7 +82,6 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
     if (noteOpen) noteRef.current?.focus();
   }, [noteOpen]);
 
-  const runningSeconds = running ? Math.min(Math.max(0, Math.round((now - Date.parse(running.startedAt)) / 1000)), 12 * 60 * 60) : 0;
   const saveNote = () => {
     const value = note.trim();
     if ((item.note ?? "") !== value) actions.onNote(value || null);
@@ -101,10 +105,12 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className={cn("truncate text-sm font-medium", item.status === "done" && "text-muted-foreground line-through")}>
-            {item.source ? (
+            {item.source?.href ? (
               <a href={item.source.href} className="outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
                 {item.source.target}
               </a>
+            ) : item.source || item.plainText ? (
+              <span>{item.source?.target ?? item.plainText}</span>
             ) : (
               <span className="text-muted-foreground">{t("unavailable")}</span>
             )}
@@ -113,6 +119,22 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
             <span>{t(`source.${item.sourceType}`)}</span>
             {item.carried ? <Lozenge tone="neutral">{t("fromDay", { day: item.day })}</Lozenge> : null}
             {item.hidden ? <Lozenge tone="neutral">{t("hidden")}</Lozenge> : null}
+            {item.blocked && item.blockerReason ? (
+              <span className="flex min-w-0 items-center gap-1 text-destructive">
+                <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
+                <span className="truncate">
+                  {t("blocked")}: {item.blockerReason}
+                </span>
+              </span>
+            ) : null}
+            {item.plannedStartsAt && item.plannedEndedAt ? (
+              <span className="flex items-center gap-1 tabular-nums">
+                <CalendarClock aria-hidden="true" className="size-3" />
+                {t("plannedTime")}
+                {": "}
+                {time(item.plannedStartsAt)} – {time(item.plannedEndedAt)}
+              </span>
+            ) : null}
             {item.note && !noteOpen ? (
               <button type="button" className="max-w-full truncate hover:underline" onClick={() => setNoteOpen(true)}>
                 {item.note}
@@ -125,10 +147,9 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
             ) : null}
           </span>
         </div>
-        {item.seconds > 0 ? <span className="text-xs text-muted-foreground tabular-nums">{formatDuration(item.seconds)}</span> : null}
         {running ? (
           <Button type="button" size="sm" variant="secondary" disabled={actions.busy} onClick={() => actions.onEnd(running.id)}>
-            <Square className="size-3.5" /> {t("end")}
+            <Square className="size-3.5" /> {t("stop")}
           </Button>
         ) : actions.canStart ? (
           <Button type="button" size="sm" variant="secondary" disabled={actions.busy} onClick={actions.onStart}>
@@ -158,6 +179,12 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
               }}
             >
               <StickyNote /> {item.note ? t("editNote") : t("addNote")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={actions.busy} onSelect={() => setPlannedOpen(true)}>
+              <CalendarClock /> {t("plannedTime")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={actions.busy} onSelect={() => setBlockerOpen(true)}>
+              <TriangleAlert /> {item.blocked ? t("clearBlocker") : t("markBlocked")}
             </DropdownMenuItem>
             {item.sessions.length > 0 && !flagged ? (
               <DropdownMenuItem onSelect={() => setSessionsOpen((open) => !open)}>
@@ -209,9 +236,6 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
               <span className="tabular-nums">
                 {time(session.startedAt)} – {session.endedAt ? time(session.endedAt) : t("running")}
               </span>
-              <span className="tabular-nums" suppressHydrationWarning>
-                {formatDuration(session.endedAt ? session.seconds : runningSeconds)}
-              </span>
               {session.flagged ? (
                 <span className="flex items-center gap-1 text-destructive">
                   <TriangleAlert className="size-3" /> {t("flagged")}
@@ -255,13 +279,36 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
         busy={actions.busy}
-        onSave={(startedAt, endedAt) => {
-          if (editing) actions.onEditSession(editing.id, startedAt, endedAt);
+        onSave={(patch) => {
+          if (editing) actions.onEditSession(editing.id, patch);
           setEditing(null);
         }}
         onDelete={() => {
           if (editing) actions.onDeleteSession(editing.id);
           setEditing(null);
+        }}
+      />
+
+      <DayPlanPlannedDialog
+        timeZone={timeZone}
+        item={plannedOpen ? item : null}
+        open={plannedOpen}
+        onOpenChange={setPlannedOpen}
+        busy={actions.busy}
+        onSave={(patch) => {
+          actions.onPlanned(patch);
+          setPlannedOpen(false);
+        }}
+      />
+
+      <DayPlanBlockerDialog
+        item={blockerOpen ? item : null}
+        open={blockerOpen}
+        onOpenChange={setBlockerOpen}
+        busy={actions.busy}
+        onSave={(patch) => {
+          actions.onBlock(patch);
+          setBlockerOpen(false);
         }}
       />
     </li>

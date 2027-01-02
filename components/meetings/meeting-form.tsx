@@ -17,10 +17,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { todayISO, tomorrowISO } from "@/lib/format/date";
+import type { RecurrenceFrequency } from "@/lib/meetings/recurrence";
 import type { MeetingDetailView, MeetingKind } from "@/lib/meetings/types";
-import { type AttendeeOption, MeetingAttendeesCard } from "./meeting-attendees-card";
-import { MeetingFormFields } from "./meeting-form-fields";
+import type { AttendeeOption } from "./meeting-attendees-card";
+import { MeetingFormSections, MeetingWhenFields, SELECT_CLASS } from "./meeting-form-fields";
 import { useBeforeUnload } from "./meeting-hooks";
+import type { PlaceOption } from "./meeting-place-field";
+import { MeetingRepeatFields, MeetingScopeFields } from "./meeting-repeat-fields";
+import { type CheckAvailability, useAttendeeNotes } from "./use-attendee-notes";
 
 /** Everything the form edits, as the strings the inputs hold. */
 export type MeetingFormValues = {
@@ -33,13 +37,24 @@ export type MeetingFormValues = {
   duration: string;
   kind: MeetingKind;
   location: string;
+  /** A listed place id, or "" for none (then `location` is free text). */
+  placeId: string;
   videoUrl: string;
   /** Agenda space; only used when creating (the agenda page already exists on edit). */
   spaceKey: string;
   /** Optional project tag key, or "" for none. */
   projectKey: string;
   attendeeIds: string[];
+  /** How a new meeting repeats, or "" for once. */
+  repeat: RecurrenceFrequency | "";
+  repeatEnds: "count" | "until";
+  repeatCount: string;
+  repeatUntil: string;
+  /** On an occurrence of a series: how far an edit reaches. */
+  seriesScope: "this" | "following";
 };
+
+const NO_REPEAT = { repeat: "", repeatEnds: "count", repeatCount: "10", repeatUntil: "", seriesScope: "this" } as const;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -51,10 +66,11 @@ export function toLocalInput(iso: string | null): string {
 }
 
 /**
- * A blank form for a new meeting: today, no start time, no attendees. A server-rendered
+ * A blank form for a new meeting: today, no start time, and the creator preselected
+ * as an attendee so the meeting shows up in their own Day plan. A server-rendered
  * page passes `today` (in the user's zone) so the first paint and hydration agree.
  */
-export function emptyMeetingFormValues(spaceKey: string, today: string = todayISO(), projectKey = ""): MeetingFormValues {
+export function emptyMeetingFormValues(spaceKey: string, today: string = todayISO(), projectKey = "", creatorId = ""): MeetingFormValues {
   return {
     title: "",
     date: today,
@@ -62,10 +78,12 @@ export function emptyMeetingFormValues(spaceKey: string, today: string = todayIS
     duration: "",
     kind: "other",
     location: "",
+    placeId: "",
     videoUrl: "",
     spaceKey,
     projectKey,
-    attendeeIds: [],
+    attendeeIds: creatorId ? [creatorId] : [],
+    ...NO_REPEAT,
   };
 }
 
@@ -78,10 +96,12 @@ export function meetingFormValues(meeting: MeetingDetailView): MeetingFormValues
     duration: meeting.durationMinutes ? String(meeting.durationMinutes) : "",
     kind: meeting.kind,
     location: meeting.location ?? "",
+    placeId: meeting.place?.id ?? "",
     videoUrl: meeting.videoUrl ?? "",
     spaceKey: "",
     projectKey: meeting.projectKey ?? "",
     attendeeIds: meeting.attendees.map((person) => person.id),
+    ...NO_REPEAT,
   };
 }
 
@@ -92,11 +112,21 @@ export function meetingFieldsPayload(values: MeetingFormValues) {
     meetingDate: values.date || undefined,
     startsAt: values.startsAt ? new Date(values.startsAt).toISOString() : null,
     durationMinutes: values.duration ? Number(values.duration) : null,
-    location: values.location.trim() || null,
+    location: values.placeId ? null : values.location.trim() || null,
+    placeId: values.placeId || null,
     videoUrl: values.videoUrl.trim() || null,
     kind: values.kind,
     attendeeIds: values.attendeeIds,
     projectKey: values.projectKey || null,
+  };
+}
+
+/** The `repeat` a create sends; undefined for a single meeting. */
+export function repeatPayload(values: MeetingFormValues) {
+  if (!values.repeat) return undefined;
+  return {
+    frequency: values.repeat,
+    ...(values.repeatEnds === "count" ? { count: Number(values.repeatCount) } : { until: values.repeatUntil }),
   };
 }
 
@@ -110,9 +140,11 @@ function isDirty(current: MeetingFormValues, initial: MeetingFormValues): boolea
     current.duration !== initial.duration ||
     current.kind !== initial.kind ||
     current.location !== initial.location ||
+    current.placeId !== initial.placeId ||
     current.videoUrl !== initial.videoUrl ||
     current.spaceKey !== initial.spaceKey ||
     current.projectKey !== initial.projectKey ||
+    current.repeat !== initial.repeat ||
     !sameAttendees
   );
 }
@@ -128,6 +160,16 @@ type Props = {
   spaces?: { key: string; name: string }[];
   /** Projects the viewer can tag the meeting with (the current tag is added if it is missing). */
   projects?: { key: string; name: string }[];
+  /** Places that can be picked (the meeting's current one included). */
+  places?: PlaceOption[];
+  /** The meeting holds a place the viewer may not move: time and place are read-only. */
+  bookingLocked?: boolean;
+  /** A new meeting may be made repeating (not a "Create next" follow-up). */
+  repeatable?: boolean;
+  /** Looks up who is busy or away at the chosen time; no notes without it. */
+  checkAvailability?: CheckAvailability;
+  /** The edited meeting is an occurrence of a series. */
+  recurring?: boolean;
   busy: boolean;
   submitLabel: string;
   onSubmit: (values: MeetingFormValues) => void | Promise<void>;
@@ -138,10 +180,9 @@ type Props = {
 };
 
 /**
- * One meeting form for creating and editing: the fields on the left, the
- * attendees card on the right. It lays itself out from its own width (a
- * container query), so the same form is two columns on a page and one column
- * inside a dialog or on a phone.
+ * One meeting form for creating and editing: title and "When" up front, everything
+ * else in collapsible groups. Fields pair up from the form's own width (a container
+ * query), so they stack inside a dialog or on a phone.
  */
 export function MeetingForm({
   idPrefix,
@@ -150,6 +191,11 @@ export function MeetingForm({
   members,
   spaces = [],
   projects = [],
+  places = [],
+  bookingLocked = false,
+  repeatable = false,
+  recurring = false,
+  checkAvailability,
   busy,
   submitLabel,
   onSubmit,
@@ -165,6 +211,8 @@ export function MeetingForm({
   useBeforeUnload(guarded);
   const [discardOpen, setDiscardOpen] = React.useState(false);
 
+  const attendeeNotes = useAttendeeNotes(values, checkAvailability);
+
   const patch = (next: Partial<MeetingFormValues>) => setValues((current) => ({ ...current, ...next }));
 
   // The server derives the day from a timed start, so the date and the start time move together.
@@ -177,8 +225,10 @@ export function MeetingForm({
   const changeStartsAt = (startsAt: string) =>
     setValues((current) => ({ ...current, startsAt, date: startsAt ? startsAt.slice(0, 10) : current.date }));
 
-  const canSubmit =
-    !busy && values.title.trim() !== "" && (values.date !== "" || values.startsAt !== "") && (mode === "edit" || values.spaceKey !== "");
+  // The remembered agenda space is only known after mount; take it over when it arrives.
+  React.useEffect(() => setValues((current) => ({ ...current, spaceKey: initial.spaceKey })), [initial.spaceKey]);
+
+  const canSubmit = !busy && values.title.trim() !== "" && values.date !== "" && (mode === "edit" || values.spaceKey !== "");
 
   // "Today" is the browser's day, so it is read after mount; the server-rendered form never guesses it.
   const [days, setDays] = React.useState<{ today: string; tomorrow: string } | null>(null);
@@ -190,20 +240,27 @@ export function MeetingForm({
     <>
       <form
         data-slot="meeting-form"
-        className="@container flex flex-col gap-3"
+        className="@container flex w-full max-w-2xl flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (canSubmit) void onSubmit(values);
         }}
       >
-        <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:items-start">
-          <div className="grid gap-3 rounded-lg border border-border bg-card p-3 @lg:grid-cols-2">
-            <div className="grid gap-1.5 @lg:col-span-2">
-              <Label htmlFor={id("title")}>{t("title")}</Label>
-              <Input id={id("title")} value={values.title} onChange={(e) => patch({ title: e.target.value })} maxLength={255} required />
-            </div>
-
-            <MeetingFormFields
+        <div className="grid gap-3 rounded-lg border border-border bg-card p-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor={id("title")}>{t("title")}</Label>
+            <Input
+              id={id("title")}
+              value={values.title}
+              onChange={(e) => patch({ title: e.target.value })}
+              maxLength={255}
+              required
+              autoFocus={mode === "create"}
+            />
+          </div>
+          {bookingLocked ? <p className="text-xs text-muted-foreground">{t("bookingLocked")}</p> : null}
+          <fieldset disabled={bookingLocked} className="m-0 min-w-0 border-0 p-0">
+            <MeetingWhenFields
               values={values}
               patch={patch}
               id={id}
@@ -212,45 +269,23 @@ export function MeetingForm({
               today={today}
               tomorrow={tomorrow}
             />
-
-            <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("project")}>{t("project")}</Label>
-              <select
-                id={id("project")}
-                value={values.projectKey}
-                onChange={(e) => patch({ projectKey: e.target.value })}
-                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                <option value="">{t("noProject")}</option>
-                {projects.map((project) => (
-                  <option key={project.key} value={project.key}>
-                    {project.name} ({project.key})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {mode === "create" ? (
-              <div className="grid content-start gap-1.5">
-                <Label htmlFor={id("space")}>{t("space")}</Label>
-                <select
-                  id={id("space")}
-                  value={values.spaceKey}
-                  onChange={(e) => patch({ spaceKey: e.target.value })}
-                  className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                >
-                  {spaces.map((space) => (
-                    <option key={space.key} value={space.key}>
-                      {space.name} ({space.key})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-          </div>
-
-          <MeetingAttendeesCard members={members} selectedIds={values.attendeeIds} onChange={(attendeeIds) => patch({ attendeeIds })} />
+          </fieldset>
+          {repeatable ? <MeetingRepeatFields values={values} patch={patch} id={id} selectClassName={SELECT_CLASS} /> : null}
+          {recurring ? <MeetingScopeFields values={values} patch={patch} id={id} /> : null}
         </div>
+
+        <MeetingFormSections
+          values={values}
+          patch={patch}
+          id={id}
+          mode={mode}
+          members={members}
+          spaces={spaces}
+          projects={projects}
+          places={places}
+          bookingLocked={bookingLocked}
+          attendeeNotes={attendeeNotes}
+        />
 
         {mode === "create" ? <p className="text-xs text-muted-foreground">{t("attachmentsAfterSave")}</p> : null}
 

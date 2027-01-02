@@ -10,4 +10,5 @@ export * from "./agenda";
 export * from "./list";
 export * from "./meeting-pages";
 export * from "./read";
+export * from "./suggestions";
 export * from "./write";

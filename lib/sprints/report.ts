@@ -1,5 +1,12 @@
 import type { Ctx } from "@/lib/permissions/can";
-import { loadSprintScope, type SprintScopeEntry, scopeWeight } from "./scope";
+import {
+  completedEntryWeight,
+  isRemovedMidSprint,
+  isSprintEntryCompleted,
+  loadSprintScope,
+  type SprintScopeEntry,
+  scopeWeight,
+} from "./scope";
 
 export type SprintScopeChangeEntry = {
   ticketId: string;
@@ -26,16 +33,6 @@ export type SprintReportData = {
   scopeChanges: SprintScopeChangeEntry[];
 };
 
-/** Left the sprint mid-flight: removedAt stamped, outcome still null (completion writes outcomes for everyone still in). */
-function isRemovedMidSprint(entry: SprintScopeEntry): boolean {
-  return entry.removedAt !== null && entry.outcome === null;
-}
-
-function isCompleted(entry: SprintScopeEntry): boolean {
-  if (entry.outcome === "completed") return true;
-  return !isRemovedMidSprint(entry) && entry.outcome === null && entry.category === "done";
-}
-
 /**
  * Sprint report figures from `sprint_ticket_history` (A1): committed scope is
  * every ticket that ever belonged to the sprint, weighted by its estimate
@@ -50,15 +47,12 @@ export async function sprintReportData(ctx: Ctx, workspaceId: string, projectKey
 
   const boundary = sprint.startedAt ?? (sprint.startDate ? new Date(`${sprint.startDate}T00:00:00Z`) : sprint.createdAt);
 
-  const completed = entries.filter(isCompleted);
+  const completed = entries.filter(isSprintEntryCompleted);
   const removed = entries.filter(isRemovedMidSprint);
-  const remaining = entries.filter((entry) => !isCompleted(entry) && !isRemovedMidSprint(entry));
+  const remaining = entries.filter((entry) => !isSprintEntryCompleted(entry) && !isRemovedMidSprint(entry));
   const carried = entries.filter((entry) => entry.outcome === "incomplete_to_backlog" || entry.outcome === "incomplete_to_sprint");
 
-  const completedPoints = completed.reduce((sum, entry) => {
-    const atEnd = entry.outcome === "completed" && entry.estimateAtEnd !== null ? Number(entry.estimateAtEnd) : null;
-    return sum + (atEnd ?? scopeWeight(entry));
-  }, 0);
+  const completedPoints = completed.reduce((sum, entry) => sum + completedEntryWeight(entry), 0);
 
   const scopeChanges: SprintScopeChangeEntry[] = [];
   for (const entry of entries) {

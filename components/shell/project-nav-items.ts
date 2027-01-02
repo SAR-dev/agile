@@ -103,7 +103,7 @@ export function projectSidebarItems({
       href: `${project}/reports`,
       icon: BarChart3,
       active: section === "project-reports",
-      group: "insights",
+      group: "team",
     },
     {
       id: "baselines",
@@ -111,7 +111,7 @@ export function projectSidebarItems({
       href: `${project}/baselines`,
       icon: GitCompareArrows,
       active: section === "baselines",
-      group: "insights",
+      group: "team",
     },
     // The settings page is not found for everyone else, so they get no link to it.
     ...(canManageProject

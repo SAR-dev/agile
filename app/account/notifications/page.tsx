@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { NotificationSettingRow } from "@/components/notifications/notification-settings-matrix";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { hasFeedToken } from "@/lib/feeds/service";
 import { IN_APP_ONLY_TYPES } from "@/lib/notifications/types";
@@ -91,10 +91,10 @@ export default async function NotificationSettingsPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("account"), nav("notifications")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader title={nav("notifications")} meta={t("notificationsMeta")} />
+      <PageHeader title={nav("notifications")} meta={t("notificationsMeta")} />
+      <PageBody>
         <NotificationSettingsClient rows={rows} digest={digest} hasFeedToken={await hasFeedToken(ctx)} />
-      </div>
+      </PageBody>
     </>
   );
 }

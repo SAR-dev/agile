@@ -178,7 +178,7 @@ export function ActionBuilderRow({
         )}
       </span>
       {onRemove ? (
-        <Button type="button" variant="ghost" size="icon-sm" disabled={locked} aria-label={t("removeRow")} onClick={onRemove}>
+        <Button type="button" variant="ghost" size="icon" disabled={locked} aria-label={t("removeRow")} onClick={onRemove}>
           <X className="size-4" />
         </Button>
       ) : null}

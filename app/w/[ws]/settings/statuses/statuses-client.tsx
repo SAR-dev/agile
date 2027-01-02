@@ -11,14 +11,17 @@ import {
   updateStatusAction,
 } from "@/app/actions/workspaces";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { STATUS_FILL } from "@/components/ui/status-colors";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ActionResult } from "@/lib/action-result";
 import { useActionFeedback } from "@/lib/client/use-action-feedback";
 import { cn } from "@/lib/utils";
+import { STATUS_COLORS } from "@/lib/workspaces/status-colors";
 import type { StatusCategory, StatusColor, StatusView } from "@/lib/workspaces/statuses";
 
 const CATEGORIES: StatusCategory[] = ["todo", "doing", "done"];
@@ -27,7 +30,15 @@ const CATEGORY_LABELS: Record<StatusCategory, "ticketStatus.todo" | "ticketStatu
   doing: "ticketStatus.in_progress",
   done: "ticketStatus.done",
 };
-const COLORS: StatusColor[] = ["todo", "progress", "done"];
+const COLOR_LABELS = {
+  todo: "statusColorTodo",
+  progress: "statusColorProgress",
+  done: "statusColorDone",
+  amber: "statusColorAmber",
+  red: "statusColorRed",
+  purple: "statusColorPurple",
+  pink: "statusColorPink",
+} as const satisfies Record<StatusColor, string>;
 
 /** Owner-managed workspace statuses: rename, recolor, recategorize, reorder, archive. */
 export function StatusesClient({ slug, initial, canManage }: { slug: string; initial: StatusView[]; canManage: boolean }) {
@@ -35,6 +46,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
   const te = useTranslations("enums");
   const [rows, setRows] = React.useState(initial);
   const [name, setName] = React.useState("");
+  const [createOpen, setCreateOpen] = React.useState(false);
   const [category, setCategory] = React.useState<StatusCategory>("todo");
   const [color, setColor] = React.useState<StatusColor>("todo");
   const { pending: busy, run: runAction } = useActionFeedback();
@@ -42,8 +54,12 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
   React.useEffect(() => setRows(initial), [initial]);
 
   const categoryLabel = (value: StatusCategory) => te(CATEGORY_LABELS[value]);
-  const colorLabel = (value: StatusColor) =>
-    t(value === "todo" ? "statusColorTodo" : value === "progress" ? "statusColorProgress" : "statusColorDone");
+  const colorLabel = (value: StatusColor) => (
+    <span className="flex items-center gap-2">
+      <span className={cn("size-2.5 shrink-0 rounded-full", STATUS_FILL[value])} aria-hidden="true" />
+      {t(COLOR_LABELS[value])}
+    </span>
+  );
 
   const replace = (updated: StatusView) => setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
 
@@ -59,6 +75,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
     if (!result.ok) return;
     setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
     setName("");
+    setCreateOpen(false);
   };
 
   const saveField = async (row: StatusView, patch: { name?: string; category?: StatusCategory; color?: StatusColor }): Promise<boolean> => {
@@ -95,7 +112,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
   const rowLine = (row: StatusView, activeIndex: number | null) => (
     <TableRow key={row.id} className={cn("h-11", row.archived && "opacity-60")}>
       <TableCell>
-        <StatusLozenge category={row.category} label={row.name} />
+        <StatusLozenge category={row.category} label={row.name} color={row.color} />
       </TableCell>
       <TableCell>
         <Input
@@ -141,7 +158,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {COLORS.map((value) => (
+            {STATUS_COLORS.map((value) => (
               <SelectItem key={value} value={value}>
                 {colorLabel(value)}
               </SelectItem>
@@ -206,52 +223,65 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
           </TableBody>
         </Table>
         {canManage ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void create();
-            }}
-          >
-            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-status-name">{t("statusName")}</Label>
-                <Input id="new-status-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-status-category">{t("statusCategory")}</Label>
-                <Select value={category} onValueChange={(value) => setCategory(value as StatusCategory)}>
-                  <SelectTrigger id="new-status-category" className="w-36">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CATEGORIES.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {categoryLabel(value)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-status-color">{t("statusColor")}</Label>
-                <Select value={color} onValueChange={(value) => setColor(value as StatusColor)}>
-                  <SelectTrigger id="new-status-color" className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {COLORS.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {colorLabel(value)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-                <Plus className="size-4" /> {t("addStatus")}
-              </Button>
-            </fieldset>
-          </form>
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-4" /> {t("addStatus")}
+            </Button>
+            <DialogContent className="sm:max-w-md">
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void create();
+                }}
+                className="contents"
+              >
+                <DialogHeader>
+                  <DialogTitle>{t("addStatus")}</DialogTitle>
+                </DialogHeader>
+                <fieldset disabled={busy} className="m-0 grid min-w-0 gap-3 border-0 p-0">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-status-name">{t("statusName")}</Label>
+                    <Input id="new-status-name" value={name} onChange={(event) => setName(event.target.value)} />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-status-category">{t("statusCategory")}</Label>
+                    <Select value={category} onValueChange={(value) => setCategory(value as StatusCategory)}>
+                      <SelectTrigger id="new-status-category">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CATEGORIES.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {categoryLabel(value)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-status-color">{t("statusColor")}</Label>
+                    <Select value={color} onValueChange={(value) => setColor(value as StatusColor)}>
+                      <SelectTrigger id="new-status-color">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STATUS_COLORS.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {colorLabel(value)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <DialogFooter>
+                    <Button type="submit" disabled={busy || !name.trim()}>
+                      {t("addStatus")}
+                    </Button>
+                  </DialogFooter>
+                </fieldset>
+              </form>
+            </DialogContent>
+          </Dialog>
         ) : null}
       </section>
     </div>

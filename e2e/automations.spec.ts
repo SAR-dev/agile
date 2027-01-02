@@ -5,6 +5,11 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
+/** The settings page opens on Recipes until a rule exists; switch to Rules explicitly. */
+async function openRules(page: import("playwright/test").Page) {
+  await page.getByRole("tab", { name: "Automation rules" }).click();
+}
+
 test("D16: webhook subscriptions and automation rules can be managed and fire", async ({ page }) => {
   const stamp = Date.now();
   const hookUrl = `https://example.com/hooks/e2e-${stamp}`;
@@ -18,6 +23,7 @@ test("D16: webhook subscriptions and automation rules can be managed and fire", 
 
   await page.goto("/w/demo/settings/automations");
   await page.waitForLoadState("networkidle");
+  await openRules(page);
   await page.locator("#new-rule-name").fill(`Bugs are high ${stamp}`);
   // Structured pickers (A11b): add a type=bug condition row.
   await page.getByRole("button", { name: "Add condition" }).click();
@@ -58,6 +64,7 @@ test("D16: webhook subscriptions and automation rules can be managed and fire", 
 
   // The firing is recorded in the run history (A11b).
   await gotoReady(page, "/w/demo/settings/automations");
+  await page.getByRole("tab", { name: "History" }).click();
   await expect(page.getByRole("heading", { name: "Run history" })).toBeVisible();
   const runRow = page
     .locator("div")
@@ -71,6 +78,7 @@ test("D16: webhook subscriptions and automation rules can be managed and fire", 
 
 test("automations: dry run reports a match count without creating a rule", async ({ page }) => {
   await gotoReady(page, "/w/demo/settings/automations");
+  await openRules(page);
   const ruleRowsBefore = await page.getByText("Delete", { exact: true }).count();
   await page.getByRole("button", { name: "Add condition" }).click();
   await page.getByLabel("Field").first().click();
@@ -92,6 +100,7 @@ test("automations: a rule can be edited, saved and reopened with its changes", a
   const ruleName = `Editable rule ${stamp}`;
   const renamed = `Renamed rule ${stamp}`;
   await gotoReady(page, "/w/demo/settings/automations");
+  await openRules(page);
   await page.locator("#new-rule-name").fill(ruleName);
   await page.getByRole("button", { name: "Create rule" }).click();
   await expect(page.getByText("Rule created")).toBeVisible();
@@ -121,6 +130,7 @@ test("automations: a manual rule runs as a custom action from the ticket page", 
   const stamp = Date.now();
   const ruleName = `Start work ${stamp}`;
   await gotoReady(page, "/w/demo/settings/automations");
+  await openRules(page);
   await page.locator("#new-rule-name").fill(ruleName);
   await page.locator("#new-rule-trigger").click();
   await page.getByRole("option", { name: "Manual (run from the ticket)" }).click();

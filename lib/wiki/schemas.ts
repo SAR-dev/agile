@@ -104,15 +104,11 @@ export const setPagePermissionsSchema = pageScope.extend({
     .max(200)
     .default([]),
 });
-export const listPageLabelsSchema = pageScope;
 export const addPageLabelSchema = pageScope.extend({ label: pageLabelSchema });
 export const removePageLabelSchema = pageScope.extend({ label: pageLabelSchema });
 /** Space-wide label management (admins): rename every use in the space, or delete the label there. */
 export const renamePageLabelSchema = spaceScope.extend({ from: pageLabelSchema, to: pageLabelSchema });
 export const deletePageLabelSchema = spaceScope.extend({ label: pageLabelSchema });
-/** Label browse view: no label lists the space's labels, a label lists its pages. */
-export const listSpaceLabelsSchema = spaceScope;
-export const listPagesByLabelSchema = spaceScope.extend({ label: pageLabelSchema });
 export const togglePageReactionSchema = pageScope.extend({ emoji: z.string().trim().min(1).max(16) });
 export const movePageSchema = pageScope.extend(movePageFields.shape);
 /** Lazy page tree (large spaces): children of one page, or the branch down to one page. */

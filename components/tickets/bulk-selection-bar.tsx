@@ -15,8 +15,17 @@ import type { PerItemResult } from "@/components/ui/per-item-results";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { BulkTicketChange } from "@/lib/tickets/bulk";
 import { formatTicketKey } from "@/lib/utils";
+import { canMove, missingTransitionFields, type TransitionRule } from "@/lib/workspaces/transition-rules";
 
-type SelectedTicket = { id: string; projectKey: string; number: number };
+type SelectedTicket = {
+  id: string;
+  projectKey: string;
+  number: number;
+  type?: string;
+  status?: string;
+  assignee?: { id: string } | null;
+  reporter?: { id: string } | null;
+};
 type Person = { id: string; name: string; deactivated?: boolean };
 type Status = string;
 
@@ -36,6 +45,7 @@ export function BulkSelectionBar({
   selected,
   people,
   statuses: statusList,
+  transitions = [],
   sprints = [],
   releases = [],
   components = [],
@@ -48,6 +58,7 @@ export function BulkSelectionBar({
   selected: SelectedTicket[];
   people: Person[];
   statuses?: { key: string; name: string }[];
+  transitions?: TransitionRule[];
   sprints?: { id: string; name: string; state?: string }[];
   releases?: { id: string; name: string }[];
   components?: { id: string; name: string }[];
@@ -66,6 +77,15 @@ export function BulkSelectionBar({
           { value: "in_progress", label: te("ticketStatus.in_progress") },
           { value: "done", label: te("ticketStatus.done") },
         ];
+  // Only statuses every selected ticket can move to.
+  const movable = statuses.filter((status) =>
+    selected.every((ticket) =>
+      canMove(transitions, ticket.type ?? "", ticket.status ?? "", status.value, {
+        assigneeId: ticket.assignee?.id,
+        reporterId: ticket.reporter?.id,
+      }),
+    ),
+  );
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
@@ -90,6 +110,15 @@ export function BulkSelectionBar({
             ? t("bulkDuplicate")
             : message;
 
+  const failureMessage = (message: string, errorFields?: Record<string, string>) => {
+    if (errorFields?.status === "transition_not_allowed") return t("transitionNotAllowed");
+    if (errorFields?.status === "transition_not_permitted") return t("transitionNotPermitted");
+    if (errorFields?.status === "transition_subtasks_open") return t("transitionSubtasksOpen");
+    const missing = missingTransitionFields(errorFields);
+    if (missing.length === 0) return resultMessage(message);
+    return t("transitionRequires", { fields: missing.map((field) => t(`transitionField.${field}`)).join(", ") });
+  };
+
   const runBulk = async (change: BulkTicketChange, keys: string[] = selectedKeys) => {
     setBusy(true);
     setLastChange({ keys, change });
@@ -99,7 +128,9 @@ export function BulkSelectionBar({
       toast.error(result.error.message);
       return;
     }
-    setResults(result.data.map((row) => ({ id: row.key, label: row.key, status: row.status, message: resultMessage(row.message) })));
+    setResults(
+      result.data.map((row) => ({ id: row.key, label: row.key, status: row.status, message: failureMessage(row.message, row.fields) })),
+    );
     setDialog(null);
     if (result.data.every((row) => row.status === "success")) onClear();
     router.refresh();
@@ -190,9 +221,10 @@ export function BulkSelectionBar({
             <DialogDescription>{t("appliesToSelected", { count: selected.length })}</DialogDescription>
           </DialogHeader>
 
+          {dialog === "status" && movable.length === 0 ? <p className="text-sm text-muted-foreground">{t("noSharedStatus")}</p> : null}
           {dialog === "status"
             ? optionButtons(
-                statuses.map((status) => ({ value: status.value, label: status.label })),
+                movable.map((status) => ({ value: status.value, label: status.label })),
                 (value) => runBulk({ status: value ?? undefined }),
               )
             : null}

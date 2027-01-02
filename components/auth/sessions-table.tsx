@@ -44,8 +44,6 @@ function SessionRow({ session, onRevoke, pending }: { session: SessionInfo; onRe
             {session.signedIn ? (
               <span className="block text-xs text-muted-foreground">{t("signedInAt", { time: session.signedIn })}</span>
             ) : null}
-            {/* On phones the Last active column is hidden, so the time moves under the device name. */}
-            <span className="text-xs text-muted-foreground sm:hidden">{t("activeAt", { time: session.lastActive })}</span>
           </span>
           {session.current ? <Lozenge>{t("thisDevice")}</Lozenge> : null}
         </span>
@@ -105,8 +103,8 @@ function SessionsTable({
       <TableHeader sticky={scroll}>
         <TableRow className="hover:bg-transparent">
           <TableHead>{t("columnDevice")}</TableHead>
-          <TableHead className="hidden sm:table-cell">{t("columnIp")}</TableHead>
-          <TableHead className="hidden sm:table-cell">{t("columnLastActive")}</TableHead>
+          <TableHead className="table-cell">{t("columnIp")}</TableHead>
+          <TableHead className="table-cell">{t("columnLastActive")}</TableHead>
           <TableHead>
             <span className="sr-only">{t("actions")}</span>
           </TableHead>

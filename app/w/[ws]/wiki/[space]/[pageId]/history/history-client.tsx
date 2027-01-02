@@ -8,7 +8,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { getVersionAction, publishDraftAction, restoreVersionAction } from "@/app/actions/wiki-pages";
 import { PersonLink } from "@/components/people/person-link";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -168,7 +168,7 @@ export function HistoryClient({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-4 md:p-5">
+    <>
       <PageHeader
         title={tw("versionHistory")}
         meta={pageTitle}
@@ -188,164 +188,165 @@ export function HistoryClient({
           </>
         }
       />
-
-      {versions.length && selected ? (
-        <>
-          <VersionList
-            versions={versions}
-            showCaption={false}
-            selectedId={selected.id}
-            onCompare={(id) => setSelectedId(id)}
-            onRestore={
-              canEdit
-                ? (id) => {
-                    const version = versions.find((item) => item.id === id);
-                    if (version) setRestoreNumber(version.versionNumber);
-                  }
-                : undefined
-            }
-          />
-          {versionPageCount > 1 ? (
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <span>{t("pageOf", { page: versionPage, pages: versionPageCount })}</span>
-              <div className="flex items-center gap-2">
-                {versionPage > 1 ? (
-                  <Button asChild variant="secondary" size="sm">
-                    <Link href={`${base}/${pageId}/history?page=${versionPage - 1}`}>
-                      <ChevronLeft className="size-4" /> {t("previousPage")}
-                    </Link>
-                  </Button>
-                ) : null}
-                {versionPage < versionPageCount ? (
-                  <Button asChild variant="secondary" size="sm">
-                    <Link href={`${base}/${pageId}/history?page=${versionPage + 1}`}>
-                      {t("nextPage")} <ChevronRight className="size-4" />
-                    </Link>
-                  </Button>
-                ) : null}
+      <PageBody>
+        {versions.length && selected ? (
+          <>
+            <VersionList
+              versions={versions}
+              showCaption={false}
+              selectedId={selected.id}
+              onCompare={(id) => setSelectedId(id)}
+              onRestore={
+                canEdit
+                  ? (id) => {
+                      const version = versions.find((item) => item.id === id);
+                      if (version) setRestoreNumber(version.versionNumber);
+                    }
+                  : undefined
+              }
+            />
+            {versionPageCount > 1 ? (
+              <div className="flex items-center justify-between text-sm text-muted-foreground">
+                <span>{t("pageOf", { page: versionPage, pages: versionPageCount })}</span>
+                <div className="flex items-center gap-2">
+                  {versionPage > 1 ? (
+                    <Button asChild variant="secondary" size="sm">
+                      <Link href={`${base}/${pageId}/history?page=${versionPage - 1}`}>
+                        <ChevronLeft className="size-4" /> {t("previousPage")}
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {versionPage < versionPageCount ? (
+                    <Button asChild variant="secondary" size="sm">
+                      <Link href={`${base}/${pageId}/history?page=${versionPage + 1}`}>
+                        {t("nextPage")} <ChevronRight className="size-4" />
+                      </Link>
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">{t("compareWith")}</span>
-            <Select value={compareId} onValueChange={setCompareId}>
-              <SelectTrigger className="h-7 w-56" aria-label={t("compareWith")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="current">
-                  {t("versionLabel", { number: versionTotal ?? current?.versionNumber ?? 0 })} · {t("current")}
-                </SelectItem>
-                {versions.map((version) => (
-                  <SelectItem key={version.id} value={version.id}>
-                    {version.label}
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">{t("compareWith")}</span>
+              <Select value={compareId} onValueChange={setCompareId}>
+                <SelectTrigger className="h-7 w-56" aria-label={t("compareWith")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="current">
+                    {t("versionLabel", { number: versionTotal ?? current?.versionNumber ?? 0 })} · {t("current")}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {beforeText !== null && afterText !== null ? (
-            <DiffViewer before={beforeText} after={afterText} title={t("compareTitle", { before: selected.label, after: afterLabel })} />
-          ) : loadError !== null ? (
-            <div className="flex items-center gap-3 text-sm">
-              <span role="alert" className="text-destructive">
-                {loadError}
-              </span>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setRetryNonce((n) => n + 1)}>
-                {tc("retry")}
-              </Button>
+                  {versions.map((version) => (
+                    <SelectItem key={version.id} value={version.id}>
+                      {version.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          ) : (
-            <span className="flex items-center gap-2 text-sm text-muted-foreground" aria-busy="true">
-              <Spinner /> {t("loadingVersion")}
-            </span>
-          )}
-        </>
-      ) : (
-        <EmptyState title={t("noVersions")} />
-      )}
-
-      {canEdit && drafts.length > 0 ? (
-        <section aria-labelledby="page-drafts-title" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
-          <h2 id="page-drafts-title" className="text-base font-semibold">
-            {t("drafts")}
-          </h2>
-          <ul className="flex flex-col divide-y divide-border">
-            {drafts.map((draft) => (
-              <li key={draft.authorId} className="flex items-center gap-3 py-2">
-                <PersonLink id={draft.authorId} className="shrink-0">
-                  <UserAvatar id={draft.authorId} name={draft.author} src={draft.authorAvatarUrl} className="size-6 shrink-0" />
-                </PersonLink>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{draft.title || draft.author}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {draft.author} · {draft.updatedAt}
-                  </span>
+            {beforeText !== null && afterText !== null ? (
+              <DiffViewer before={beforeText} after={afterText} title={t("compareTitle", { before: selected.label, after: afterLabel })} />
+            ) : loadError !== null ? (
+              <div className="flex items-center gap-3 text-sm">
+                <span role="alert" className="text-destructive">
+                  {loadError}
                 </span>
-                <Button type="button" size="sm" variant="secondary" onClick={() => setPublishDraftTarget(draft)}>
-                  {t("publishDraft")}
+                <Button type="button" variant="secondary" size="sm" onClick={() => setRetryNonce((n) => n + 1)}>
+                  {tc("retry")}
                 </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+              </div>
+            ) : (
+              <span className="flex items-center gap-2 text-sm text-muted-foreground" aria-busy="true">
+                <Spinner /> {t("loadingVersion")}
+              </span>
+            )}
+          </>
+        ) : (
+          <EmptyState title={t("noVersions")} />
+        )}
 
-      <AlertDialog
-        open={publishDraftTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && publishingDraft) return;
-          if (!open) setPublishDraftTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("publishDraftTitle", { author: publishDraftTarget?.author ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("publishDraftBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={publishingDraft}>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={publishingDraft}
-              aria-busy={publishingDraft || undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                void publishDraft();
-              }}
-            >
-              {t("publishDraft")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        {canEdit && drafts.length > 0 ? (
+          <section aria-labelledby="page-drafts-title" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+            <h2 id="page-drafts-title" className="text-base font-semibold">
+              {t("drafts")}
+            </h2>
+            <ul className="flex flex-col divide-y divide-border">
+              {drafts.map((draft) => (
+                <li key={draft.authorId} className="flex items-center gap-3 py-2">
+                  <PersonLink id={draft.authorId} className="shrink-0">
+                    <UserAvatar id={draft.authorId} name={draft.author} src={draft.authorAvatarUrl} className="size-6 shrink-0" />
+                  </PersonLink>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{draft.title || draft.author}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {draft.author} · {draft.updatedAt}
+                    </span>
+                  </span>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setPublishDraftTarget(draft)}>
+                    {t("publishDraft")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
-      <AlertDialog
-        open={restoreNumber !== null}
-        onOpenChange={(open) => {
-          if (!open && restoring) return;
-          if (!open) setRestoreNumber(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("restoreTitle", { label: pending?.label ?? t("thisVersion") })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("restoreDescription")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={restoring}>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={restoring}
-              aria-busy={restoring || undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                void restore();
-              }}
-            >
-              {restoring ? t("restoring") : t("restore")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+        <AlertDialog
+          open={publishDraftTarget !== null}
+          onOpenChange={(open) => {
+            if (!open && publishingDraft) return;
+            if (!open) setPublishDraftTarget(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("publishDraftTitle", { author: publishDraftTarget?.author ?? "" })}</AlertDialogTitle>
+              <AlertDialogDescription>{t("publishDraftBody")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={publishingDraft}>{t("cancel")}</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={publishingDraft}
+                aria-busy={publishingDraft || undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void publishDraft();
+                }}
+              >
+                {t("publishDraft")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog
+          open={restoreNumber !== null}
+          onOpenChange={(open) => {
+            if (!open && restoring) return;
+            if (!open) setRestoreNumber(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("restoreTitle", { label: pending?.label ?? t("thisVersion") })}</AlertDialogTitle>
+              <AlertDialogDescription>{t("restoreDescription")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={restoring}>{t("cancel")}</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={restoring}
+                aria-busy={restoring || undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void restore();
+                }}
+              >
+                {restoring ? t("restoring") : t("restore")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </PageBody>
+    </>
   );
 }

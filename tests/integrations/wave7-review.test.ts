@@ -96,8 +96,9 @@ describe("branch events link by ticket key (exit criterion: pushing a branch)", 
     ]);
   });
 
-  it("ignores branch deletions and tag pushes", () => {
-    expect(normalizeEvent("github", { ref: "refs/heads/ENG-5-fix", deleted: true, commits: [], repository: repo })).toBeNull();
+  it("reports branch deletions without creating links, and ignores tag pushes", () => {
+    const deleted = { provider: expect.any(String), action: "branch_deleted", devLinks: [], ticketKeys: [] };
+    expect(normalizeEvent("github", { ref: "refs/heads/ENG-5-fix", deleted: true, commits: [], repository: repo })).toMatchObject(deleted);
     expect(
       normalizeEvent("gitlab", {
         object_kind: "push",
@@ -106,7 +107,7 @@ describe("branch events link by ticket key (exit criterion: pushing a branch)", 
         commits: [],
         project: { path_with_namespace: "x/y", web_url: "https://gitlab.example/x/y" },
       }),
-    ).toBeNull();
+    ).toMatchObject(deleted);
     expect(normalizeEvent("github", { ref: "refs/tags/ENG-5", commits: [{ id: "a1", message: "x" }], repository: repo })).toBeNull();
   });
 

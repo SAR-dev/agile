@@ -2,9 +2,12 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { updateTicketAction } from "@/app/actions/tickets";
+import { getTicketViewAction, updateTicketAction } from "@/app/actions/tickets";
+import type { RequiredValues } from "@/components/tickets/required-fields-dialog";
 import { setLeaveGuard } from "@/lib/navigation/leave-guard";
+import { appendParagraphs } from "@/lib/tickets/description";
 import { moveCard, type PendingMove, type PendingMoves } from "@/lib/tickets/pending-moves";
+import { missingTransitionFields } from "@/lib/workspaces/transition-rules";
 
 /** What one held move writes; the board sends a status, the backlog a sprint. */
 export type MovePatch = { status?: string; sprintId?: string | null; rank?: string };
@@ -17,7 +20,7 @@ type Options = {
   workspaceId: string;
   toPatch: (move: PendingMove) => MovePatch;
   onSaved: (saved: SavedMove) => void;
-  messages: { conflict: string; unexpected: string };
+  messages: { conflict: string; unexpected: string; subtasksOpen?: string };
 };
 
 /** Holds drag moves until they are submitted, and guards against losing them. */
@@ -48,41 +51,66 @@ export function usePendingMoves({ workspaceId, toPatch, onSaved, messages }: Opt
     if (!submittingRef.current) setMoves(new Map());
   };
 
-  /** Saves one card at a time. Failed cards stay pending with the reason. */
-  const submit = async () => {
+  const settle = (entry: PendingMove, error?: string, missing?: PendingMove["missing"]) =>
+    setMoves((current) => {
+      const next = new Map(current);
+      if (error) next.set(entry.id, { ...entry, error, missing });
+      else next.delete(entry.id);
+      return next;
+    });
+
+  /** Writes one held move, with any values asked for after a refusal. */
+  const save = async (entry: PendingMove, values?: RequiredValues): Promise<boolean> => {
+    try {
+      let extra: Record<string, unknown> = { ...values };
+      if (values?.description) {
+        // The board does not load descriptions; keep whatever non-text content is there.
+        const view = await getTicketViewAction({ workspaceId, key: entry.key });
+        if (!view.ok) {
+          settle(entry, view.error.message, entry.missing);
+          return false;
+        }
+        extra = { ...extra, descriptionJson: appendParagraphs(view.data.ticket.descriptionJson, values.description) };
+      }
+      const result = await updateTicketAction({
+        workspaceId,
+        key: entry.key,
+        ...toPatch(entry),
+        ...extra,
+        expectedUpdatedAt: entry.updatedAt,
+      });
+      if (!result.ok) {
+        const missing = missingTransitionFields(result.error.fields);
+        settle(
+          entry,
+          result.error.code === "conflict"
+            ? messages.conflict
+            : result.error.fields?.status === "transition_subtasks_open"
+              ? (messages.subtasksOpen ?? result.error.message)
+              : result.error.message,
+          missing.length > 0 ? missing : undefined,
+        );
+        return false;
+      }
+      onSaved({ id: entry.id, ...entry.to, updatedAt: result.data.updatedAt });
+      settle(entry);
+      return true;
+    } catch {
+      settle(entry, messages.unexpected);
+      return false;
+    }
+  };
+
+  const run = async (entries: PendingMove[], values?: RequiredValues) => {
     if (submittingRef.current) return { saved: 0, failed: 0 };
     submittingRef.current = true;
     setSubmitting(true);
     let saved = 0;
     let failed = 0;
-    const settle = (entry: PendingMove, error?: string) =>
-      setMoves((current) => {
-        const next = new Map(current);
-        if (error) next.set(entry.id, { ...entry, error });
-        else next.delete(entry.id);
-        return next;
-      });
     try {
-      for (const entry of moves.values()) {
-        try {
-          const result = await updateTicketAction({
-            workspaceId,
-            key: entry.key,
-            ...toPatch(entry),
-            expectedUpdatedAt: entry.updatedAt,
-          });
-          if (result.ok) {
-            saved += 1;
-            onSaved({ id: entry.id, ...entry.to, updatedAt: result.data.updatedAt });
-            settle(entry);
-          } else {
-            failed += 1;
-            settle(entry, result.error.code === "conflict" ? messages.conflict : result.error.message);
-          }
-        } catch {
-          failed += 1;
-          settle(entry, messages.unexpected);
-        }
+      for (const entry of entries) {
+        if (await save(entry, values)) saved += 1;
+        else failed += 1;
       }
     } finally {
       submittingRef.current = false;
@@ -91,6 +119,15 @@ export function usePendingMoves({ workspaceId, toPatch, onSaved, messages }: Opt
       if (failed > 0) router.refresh();
     }
     return { saved, failed };
+  };
+
+  /** Saves one card at a time. Failed cards stay pending with the reason. */
+  const submit = () => run([...moves.values()]);
+
+  /** Retries one refused card together with the values it was missing. */
+  const resolve = (id: string, values: RequiredValues) => {
+    const entry = moves.get(id);
+    return entry ? run([entry], values) : Promise.resolve({ saved: 0, failed: 0 });
   };
 
   useEffect(() => {
@@ -135,6 +172,7 @@ export function usePendingMoves({ workspaceId, toPatch, onSaved, messages }: Opt
     undo,
     discard,
     submit,
+    resolve,
     leaving: leave !== null,
     stay: () => setLeave(null),
     confirmLeave: () => {

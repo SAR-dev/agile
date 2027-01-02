@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetingAttendees, meetings } from "@/db/schema/meetings";
 import { pageVersions } from "@/db/schema/wiki";
+import { isUniqueViolation } from "@/lib/db/unique";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
@@ -17,10 +18,14 @@ import {
   resolveProjectTag,
   validateAttendees,
 } from "./access";
-import { agendaMissing, agendaSkeleton, loadAgendaRows } from "./agenda";
+import { agendaMissing, agendaSkeleton, loadAgendaRows, seriesAgendaSkeleton } from "./agenda";
+import { assertPlaceBookable, assertPlaceFree, assertSeriesFree, mapBookingError } from "./booking";
+import { carryOverActionItems } from "./carry-over";
 import { notifyMeetingUsers } from "./notify";
 import { getMeeting } from "./read";
 import type { CreateMeetingInput } from "./schemas";
+import { followUpAgenda, nextLink } from "./series";
+import { insertRecurrence, planOccurrences } from "./series-write";
 import type { MeetingDetailView } from "./types";
 
 export async function createMeeting(
@@ -39,43 +44,88 @@ export async function createMeeting(
   const meetingDate = resolveMeetingDate(input, timeZone);
   if (!meetingDate) throw new ValidationError({ key: "meetings.dateRequired" }, { meetingDate: "required" });
   const attendeeIds = await validateAttendees(workspaceId, input.attendeeIds);
+  // "Create next": the source must be a live meeting of this workspace without a follow-up yet.
+  const source = input.previousMeetingId ? (await meetingById(ctx, workspaceId, input.previousMeetingId)).meeting : null;
+  if (source) {
+    assertNotArchived(source);
+    if (await nextLink(workspaceId, source.id)) throw new ConflictError({ key: "meetings.nextExists" });
+  }
+  // A series is its own chain: it neither follows another meeting nor grows one.
+  if (source && (input.repeat || source.recurrenceId)) throw new ValidationError({ key: "meetings.seriesNoFollowUp" });
+  const startsAt = input.startsAt ? new Date(input.startsAt) : null;
+  const occurrences = input.repeat ? planOccurrences(input.repeat, meetingDate, startsAt, timeZone) : [{ date: meetingDate, startsAt }];
+  // Checked before the agenda page is created, so a refused booking leaves nothing behind.
+  if (input.placeId) {
+    await assertPlaceBookable(workspaceId, input.placeId);
+    const durationMinutes = input.durationMinutes ?? null;
+    if (input.repeat) {
+      const slots = occurrences.map((slot) => ({ ...slot, durationMinutes }));
+      await assertSeriesFree(workspaceId, input.placeId, slots, timeZone);
+    } else {
+      await assertPlaceFree(workspaceId, {
+        placeId: input.placeId,
+        startsAt: input.startsAt ?? null,
+        durationMinutes,
+        meetingDate,
+        timeZone,
+      });
+    }
+  }
   const page = await createPage(ctx, workspaceId, input.spaceKey, { title, parentId: null });
   let row: MeetingRow;
   try {
     await publish(ctx, workspaceId, input.spaceKey, page.id, {
       title,
-      contentJson: agendaSkeleton(meetingDate, locale) as never,
+      contentJson: (source
+        ? await followUpAgenda(ctx, workspaceId, source, { spaceKey: input.spaceKey, meetingDate, locale })
+        : input.repeat
+          ? seriesAgendaSkeleton(meetingDate, locale)
+          : agendaSkeleton(meetingDate, locale)) as never,
       message: null,
       baseVersionId: null,
       force: false,
     });
     row = await db.transaction(async (tx) => {
-      const [inserted] = await tx
+      const recurrenceId = input.repeat ? await insertRecurrence(tx, workspaceId, input.repeat, timeZone) : null;
+      const inserted = await tx
         .insert(meetings)
-        .values({
-          workspaceId,
-          projectId: project?.id ?? null,
-          agendaPageId: page.id,
-          title,
-          meetingDate,
-          startsAt: input.startsAt ? new Date(input.startsAt) : null,
-          durationMinutes: input.durationMinutes ?? null,
-          location: input.location?.trim() ? input.location.trim() : null,
-          videoUrl: input.videoUrl ?? null,
-          kind: input.kind ?? "other",
-          createdBy: ctx.userId,
-        })
+        .values(
+          occurrences.map((slot) => ({
+            workspaceId,
+            projectId: project?.id ?? null,
+            agendaPageId: page.id,
+            seriesId: source ? (source.seriesId ?? source.id) : null,
+            previousMeetingId: source?.id ?? null,
+            recurrenceId,
+            occurrenceDate: recurrenceId ? slot.date : null,
+            title,
+            meetingDate: slot.date,
+            startsAt: slot.startsAt,
+            durationMinutes: input.durationMinutes ?? null,
+            location: !input.placeId && input.location?.trim() ? input.location.trim() : null,
+            placeId: input.placeId ?? null,
+            timeZone,
+            videoUrl: input.videoUrl ?? null,
+            kind: input.kind ?? "other",
+            createdBy: ctx.userId,
+          })),
+        )
         .returning();
-      if (!inserted) throw new ValidationError({ key: "meetings.createFailed" });
+      // The first occurrence stands for the series: it is returned, announced and invited to.
+      const first = inserted.find((item) => item.meetingDate === meetingDate);
+      if (!first) throw new ValidationError({ key: "meetings.createFailed" });
       if (attendeeIds.length > 0) {
-        await tx.insert(meetingAttendees).values(attendeeIds.map((userId) => ({ meetingId: inserted.id, userId })));
+        await tx.insert(meetingAttendees).values(inserted.flatMap((item) => attendeeIds.map((userId) => ({ meetingId: item.id, userId }))));
       }
-      return inserted;
+      if (source) await carryOverActionItems(tx, workspaceId, source.id, first.id);
+      return first;
     });
   } catch (error) {
     // Nothing committed: don't leave the agenda page behind.
     await archivePage(ctx, workspaceId, input.spaceKey, page.id).catch(() => undefined);
-    throw error;
+    // Two people creating the follow-up at once: the unique column lets only one through.
+    if (source && isUniqueViolation(error)) throw new ConflictError({ key: "meetings.nextExists" });
+    mapBookingError(error);
   }
   // Post-commit side effects: webhook + attendee invites. Failures here must
   // never un-create the meeting, so they are logged, not thrown.
@@ -196,7 +246,9 @@ export async function recreateAgendaPage(
   try {
     await publish(ctx, workspaceId, input.spaceKey, page.id, {
       title: meeting.title,
-      contentJson: agendaSkeleton(meeting.meetingDate, locale) as never,
+      contentJson: (meeting.recurrenceId
+        ? seriesAgendaSkeleton(meeting.meetingDate, locale)
+        : agendaSkeleton(meeting.meetingDate, locale)) as never,
       message: null,
       baseVersionId: null,
       force: false,
@@ -206,7 +258,8 @@ export async function recreateAgendaPage(
     const relinked = await db
       .update(meetings)
       .set({ agendaPageId: page.id })
-      .where(and(eq(meetings.id, meeting.id), eq(meetings.agendaPageId, meeting.agendaPageId)))
+      // All occurrences of a series share one agenda page, so they are relinked together.
+      .where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.agendaPageId, meeting.agendaPageId)))
       .returning({ id: meetings.id });
     if (relinked.length === 0) {
       throw new ConflictError({ key: "meetings.agendaRecreated" });

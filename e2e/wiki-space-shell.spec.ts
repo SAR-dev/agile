@@ -17,23 +17,6 @@ test("the page tree stays in the shell sidebar on view, edit, history and settin
   }
 });
 
-test("below lg the Pages button opens the tree drawer, Escape closes it and returns focus", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gotoReady(page, WELCOME_PAGE);
-
-  const trigger = page.getByRole("button", { name: "Pages", exact: true });
-  await expect(trigger).toBeVisible();
-  await trigger.click();
-
-  const drawer = page.getByRole("dialog");
-  await expect(drawer.getByRole("navigation", { name: "Pages" })).toBeVisible();
-  await expect(drawer.getByRole("treeitem").first()).toBeVisible();
-
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
-  await expect(trigger).toBeFocused();
-});
-
 test("the tree is one tab stop with arrow-key navigation and remembered expansion", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   // The base seed has a single page in DOCS; add one from the tree so there are two.

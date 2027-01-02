@@ -72,7 +72,6 @@ export function WikiCommentComposer({
   const [mentionQuery, setMentionQuery] = React.useState("");
   const [mentionRange, setMentionRange] = React.useState<MentionRange | null>(null);
   const [files, setFiles] = React.useState<{ id: number; file: File }[]>([]);
-  const [toolbarOpen, setToolbarOpen] = React.useState(false);
   const { focused, focusProps, clearFocus } = useFocusWithin();
   const nextFileId = React.useRef(0);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -84,7 +83,7 @@ export function WikiCommentComposer({
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
   const pristine = !hasCommentContent(doc) && files.length === 0;
   // A resting composer is one quiet line. Replies and edits (they have onCancel) are opened on purpose, so they keep their buttons.
-  const showActions = Boolean(onCancel) || focused || !pristine || toolbarOpen || mentionOpen || sending || Boolean(error);
+  const showActions = Boolean(onCancel) || focused || !pristine || mentionOpen || sending || Boolean(error);
   // Escape leaves an untouched main composer; with a draft it does nothing, so a draft is never lost by accident.
   const leaveComposer = () => editorRef.current?.commands.blur();
   const onEscape = compact ? onCancel : pristine ? leaveComposer : undefined;
@@ -141,7 +140,6 @@ export function WikiCommentComposer({
     redacted.clear();
     setError(null);
     setMentionOpen(false);
-    setToolbarOpen(false);
     onCancel?.();
   };
 
@@ -190,7 +188,6 @@ export function WikiCommentComposer({
         compact={compact}
         disabled={sending}
         autoFocus={autoFocus}
-        showToolbar={toolbarOpen}
         onEscape={onEscape}
         onSearchTickets={searchTickets}
         onUploadImage={canAttach ? uploadImage : undefined}
@@ -257,21 +254,12 @@ export function WikiCommentComposer({
               onQueryChange={setMentionQuery}
               onSelect={insertMention}
             >
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="max-md:size-10"
-                disabled={sending}
-                aria-label={t("mentionSomeone")}
-              >
+              <Button type="button" variant="ghost" size="icon-sm" className="" disabled={sending} aria-label={t("mentionSomeone")}>
                 <AtSign className="size-4" />
               </Button>
             </MentionPopover>
           }
           onAttach={canAttach ? () => fileInputRef.current?.click() : undefined}
-          toolbarOpen={toolbarOpen}
-          onToggleToolbar={() => setToolbarOpen((open) => !open)}
           compact={compact}
           sending={sending}
           length={bodyLength}

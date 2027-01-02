@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { getUploadLimits } from "@/lib/images/policy";
@@ -20,8 +20,8 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("general")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("general")} meta={workspace.name} />
+      <PageHeader title={nav("general")} meta={workspace.name} />
+      <PageBody>
         {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonGeneral" /> : null}
 
         <section className="rounded-lg border border-border bg-card p-4">
@@ -39,7 +39,7 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
           <h2 className="mb-1 text-base font-semibold">{t("lifecycle")}</h2>
           <p className="text-sm text-muted-foreground">{t("lifecycleDescription")}</p>
         </section>
-      </div>
+      </PageBody>
     </>
   );
 }

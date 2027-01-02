@@ -16,16 +16,18 @@ import { ProjectChatActions } from "./project-chat-actions";
 import { ProjectChatFull } from "./project-chat-full";
 import { useProjectChat } from "./project-chat-provider";
 import { ChatPageSubjectContext } from "./project-chat-subject";
+import { ProjectChatTitle } from "./project-chat-title";
 import { useWideScreen } from "./use-wide-screen";
 
 type ProjectChatPanelProps = {
   workspaceSlug: string;
   projectKey: string | null;
+  projectName?: string;
   /** Set on a ticket or wiki page: opening the chat there continues the chat about it. */
   subject?: ChatSubject;
 };
 
-export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: ProjectChatPanelProps) {
+export function ProjectChatPanel({ workspaceSlug, projectKey, projectName, subject }: ProjectChatPanelProps) {
   const t = useTranslations("projectChat");
   const pathname = usePathname();
   const dockable = useWideScreen();
@@ -130,6 +132,12 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
     </Button>
   );
 
+  const project = projectKey ? (
+    <span className="shrink-0 font-mono text-xs text-muted-foreground" title={projectName ?? projectKey}>
+      {projectKey}
+    </span>
+  ) : null;
+
   const chat = (
     <div className="min-h-0 flex-1 overflow-hidden">
       <ChatPageSubjectContext.Provider value={subject ?? null}>
@@ -154,13 +162,14 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
                 const target = event.target as HTMLElement;
                 if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) close();
               }}
-              className="sticky top-[var(--banner-height)] flex w-80 lg:w-[var(--chat-width)] h-[calc(100dvh-var(--banner-height))] shrink-0 flex-col self-start border-l border-border bg-card"
+              className="sticky top-[calc(44px+var(--banner-height))] flex w-80 lg:w-[var(--chat-width)] h-[calc(100dvh-44px-var(--banner-height))] shrink-0 flex-col self-start border-l border-border bg-card"
             >
               <ResizeHandle label={t("resizePanel")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 hidden lg:flex" />
               <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-                <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
+                <ProjectChatTitle />
                 <div className="flex shrink-0 items-center gap-1">
-                  <ProjectChatActions onOpenFullPage={openFull} />
+                  {project}
+                  <ProjectChatActions onOpenFullPage={openFull} quick />
                   <Tooltip label={t("closePanel")}>
                     <Button type="button" variant="ghost" size="icon-sm" aria-label={t("closePanel")} onClick={close}>
                       <X className="size-4" aria-hidden="true" />
@@ -189,9 +198,11 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
           className="w-full sm:max-w-[30rem]"
         >
           <SheetHeader className="flex flex-row items-center justify-between gap-2 pr-12">
-            <SheetTitle className="min-w-0 truncate text-base">{title}</SheetTitle>
+            <SheetTitle className="sr-only">{title}</SheetTitle>
+            <ProjectChatTitle />
             <div className="flex shrink-0 items-center gap-1">
-              <ProjectChatActions onOpenFullPage={openFull} />
+              {project}
+              <ProjectChatActions onOpenFullPage={openFull} quick />
             </div>
           </SheetHeader>
           {chat}

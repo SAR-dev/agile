@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { headingSlug, renderDocMarkdown } from "@/lib/docs/render";
-import { docSlugs, listDocs, readDoc } from "@/lib/docs/site";
+import { docFile, docSlugs, listDocs, readDoc } from "@/lib/docs/site";
 
 describe("docs site", () => {
   it("lists only the user-facing docs with a title", () => {
     const docs = listDocs();
     const slugs = docSlugs();
-    expect(slugs).toEqual(["architecture", "cloudflare", "docker", "features", "glossary", "notifications", "runbook", "user-guide"]);
+    expect(slugs.filter((slug) => !slug.includes("/"))).toEqual([
+      "architecture",
+      "cloudflare",
+      "docker",
+      "features",
+      "glossary",
+      "notifications",
+      "runbook",
+      "user-guide",
+    ]);
     expect(docs.every((doc) => doc.title.length > 0)).toBe(true);
   });
 
@@ -40,5 +49,33 @@ describe("docs site", () => {
     expect(html).not.toContain("<script");
     expect(headingSlug("Running with Docker")).toBe("running-with-docker");
     expect(headingSlug("API、Webhook、自動化")).toBe("apiwebhook自動化");
+  });
+
+  it("publishes the nested architecture guide, with working links and screenshots", () => {
+    expect(docSlugs()).toContain("architecture/guide");
+    expect(docSlugs()).toContain("architecture/01-overview");
+    expect(readDoc("architecture/01-overview", "ja")?.translated).toBe(true);
+    expect(readDoc("architecture/README", "en")).toBeNull();
+    expect(readDoc("architecture/../env", "en")).toBeNull();
+
+    const html = renderDocMarkdown(
+      "[a](02-identity.md) [b](README.md) [c](../runbook.md#top) [d](../env.md) ![s](../../screenshots/a.png)",
+      "architecture/01-overview.md",
+    );
+    expect(html).toContain('href="/docs/architecture/02-identity"');
+    expect(html).toContain('href="/docs/architecture/guide"');
+    expect(html).toContain('href="/docs/runbook#top"');
+    expect(html).not.toContain("/docs/env");
+    expect(html).toContain('src="/docs/screenshots/a.png"');
+  });
+
+  it("has no dead /docs links anywhere in the architecture guide", () => {
+    const slugs = docSlugs();
+    for (const locale of ["en", "ja"]) {
+      for (const slug of slugs.filter((entry) => entry.startsWith("architecture/"))) {
+        const html = renderDocMarkdown(readDoc(slug, locale)?.markdown ?? "", docFile(slug));
+        for (const [, target] of html.matchAll(/href="\/docs\/([^"#]+)/g)) expect(slugs).toContain(target);
+      }
+    }
   });
 });

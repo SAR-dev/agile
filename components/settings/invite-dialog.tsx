@@ -79,54 +79,62 @@ export function InviteDialog({
         </Button>
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("invitePeople")}</DialogTitle>
-          <DialogDescription>{t("inviteDialogDescription")}</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="invite-emails">{t("emailAddresses")}</Label>
-            <Input
-              id="invite-emails"
-              type="text"
-              disabled={pending}
-              value={emails}
-              onChange={(event) => {
-                setEmails(event.target.value);
-                setError("");
-              }}
-              placeholder={t("emailsPlaceholder")}
-              aria-invalid={error ? true : undefined}
-              aria-describedby="invite-error"
-            />
-            <p id="invite-error" role={error ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-              {error}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {parsed.length === 0 ? t("noAddressesYet") : t("addressesReady", { count: parsed.length })}
-            </p>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+          }}
+          className="contents"
+        >
+          <DialogHeader>
+            <DialogTitle>{t("invitePeople")}</DialogTitle>
+            <DialogDescription>{t("inviteDialogDescription")}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="invite-emails">{t("emailAddresses")}</Label>
+              <Input
+                id="invite-emails"
+                type="text"
+                disabled={pending}
+                value={emails}
+                onChange={(event) => {
+                  setEmails(event.target.value);
+                  setError("");
+                }}
+                placeholder={t("emailsPlaceholder")}
+                aria-invalid={error ? true : undefined}
+                aria-describedby="invite-error"
+              />
+              <p id="invite-error" role={error ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+                {error}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {parsed.length === 0 ? t("noAddressesYet") : t("addressesReady", { count: parsed.length })}
+              </p>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="invite-role">{t("role")}</Label>
+              <Select value={role} disabled={pending} onValueChange={(value) => setRole(value === "owner" ? "owner" : "member")}>
+                <SelectTrigger id="invite-role" aria-label={t("inviteRole")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="member">{e("workspaceRole.member")}</SelectItem>
+                  <SelectItem value="owner">{e("workspaceRole.owner")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="invite-role">{t("role")}</Label>
-            <Select value={role} disabled={pending} onValueChange={(value) => setRole(value === "owner" ? "owner" : "member")}>
-              <SelectTrigger id="invite-role" aria-label={t("inviteRole")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="member">{e("workspaceRole.member")}</SelectItem>
-                <SelectItem value="owner">{e("workspaceRole.owner")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="secondary" disabled={pending} onClick={() => setOpen(false)}>
-            {t("cancel")}
-          </Button>
-          <Button type="button" onClick={() => void send()} disabled={pending} aria-busy={pending || undefined}>
-            {t("sendInvitations")}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => setOpen(false)}>
+              {t("cancel")}
+            </Button>
+            <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
+              {t("sendInvitations")}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

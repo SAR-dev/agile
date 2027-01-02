@@ -43,7 +43,14 @@ vi.mock("@dnd-kit/core", async (importOriginal) => {
 });
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useParams: () => ({ ws: "demo" }), useRouter: () => ({ refresh, push: vi.fn() }) }));
-vi.mock("next/link", () => ({ default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a> }));
+vi.mock("next/link", () => ({
+  // Passes the other props on, as the real Link does: menu items need their role and handlers.
+  default: ({ children, href, ...props }: { children: ReactNode; href: string }) => (
+    <a {...props} href={href}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock("@/components/tickets/ticket-chip", () => ({ TicketChip: () => <span data-slot="ticket-chip" /> }));
 
 import { MeetingDetailClient } from "@/components/meetings/meeting-detail-client";
@@ -57,6 +64,7 @@ const meeting: MeetingDetailView = {
   startsAt: null,
   durationMinutes: null,
   location: null,
+  place: null,
   videoUrl: null,
   kind: "other",
   archivedAt: null,
@@ -104,32 +112,68 @@ function renderDetail(overrides: Partial<{ canEdit: boolean; canArchive: boolean
   );
 }
 
+/** Opens the ⋯ menu for `name` (the header's when omitted). */
+const openMenu = (name?: string) =>
+  fireEvent.pointerDown(
+    screen.getByRole("button", { name: name ? en.meetings.actionsFor.replace("{name}", name) : en.meetings.moreActions }),
+    { button: 0, pointerType: "mouse" },
+  );
+const menuItem = (name: string) => screen.findByRole("menuitem", { name });
+
 beforeEach(() => {
   for (const fn of [deleteActionItemAction, deleteAttachmentAction, refresh, toast.error, toast.success, toast.warning]) fn.mockReset();
 });
 afterEach(() => cleanup());
 
 describe("MeetingDetailClient", () => {
-  it("links to the edit page for editors, and keeps the form off the reading page", () => {
+  it("links to the edit page for editors, and keeps the form off the reading page", async () => {
     renderDetail();
-    const edit = screen.getByRole("link", { name: en.meetings.editMeeting });
+    openMenu();
+    const edit = await menuItem(en.meetings.editMeeting);
     expect(edit.getAttribute("href")).toBe(`/w/demo/meetings/${meeting.id}/edit`);
     // Editing moved to its own page: no inline form, so nothing here holds unsaved fields.
     expect(screen.queryByLabelText("Title")).toBeNull();
     expect(screen.queryByRole("button", { name: en.meetings.saveMeeting })).toBeNull();
   });
 
-  it("offers no edit link to viewers or on an archived meeting", () => {
-    renderDetail({ canEdit: false });
-    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
+  it("ticks open items and leaves carried ones read-only", () => {
+    renderDetail();
+    expect(screen.getByRole("checkbox", { name: "Done: Draft notes" })).toBeTruthy();
     cleanup();
-    renderDetail({ meeting: { ...meeting, archivedAt: "2026-12-17T00:00:00.000Z" } });
-    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
+    renderDetail({ meeting: { ...meeting, actionItems: meeting.actionItems.map((item) => ({ ...item, carriedOver: true })) } });
+    expect(screen.getByText(en.meetings.carriedOver)).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Done: Draft notes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Actions for Draft notes" })).toBeNull();
   });
 
-  it("deletes an open action item through its row button, and offers no edit controls to viewers", async () => {
+  it("offers Create next until a follow-up exists, then opens and links it", async () => {
+    renderDetail();
+    openMenu();
+    expect((await menuItem(en.meetings.createNext)).getAttribute("href")).toBe(`/w/demo/meetings/new?from=${meeting.id}`);
+    cleanup();
+    renderDetail({ meeting: { ...meeting, series: { previous: null, next: { id: "n1", title: "Next", meetingDate: "2026-12-23" } } } });
+    expect(screen.getByRole("navigation", { name: en.meetings.series })).toBeTruthy();
+    openMenu();
+    expect((await menuItem(en.meetings.openNext)).getAttribute("href")).toBe("/w/demo/meetings/n1");
+    expect(screen.queryByRole("menuitem", { name: en.meetings.createNext })).toBeNull();
+  });
+
+  it("offers no edit link to viewers or on an archived meeting", () => {
+    renderDetail({ canEdit: false });
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: en.meetings.editMeeting })).toBeNull();
+    cleanup();
+    renderDetail({ meeting: { ...meeting, archivedAt: "2026-12-17T00:00:00.000Z" } });
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: en.meetings.editMeeting })).toBeNull();
+  });
+
+  it("deletes an open action item through its row menu, after confirming, and offers no edit controls to viewers", async () => {
     deleteActionItemAction.mockResolvedValue({ ok: true, data: meeting });
     renderDetail();
+    openMenu("Draft notes");
+    fireEvent.click(await menuItem(en.meetings.deleteItem));
+    expect(deleteActionItemAction).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: en.meetings.deleteItem }));
     });
@@ -142,9 +186,7 @@ describe("MeetingDetailClient", () => {
 
     cleanup();
     renderDetail({ canEdit: false });
-    expect(screen.queryByRole("button", { name: en.meetings.deleteItem })).toBeNull();
-    expect(screen.queryByRole("button", { name: en.meetings.editItem })).toBeNull();
-    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.meetings.actionsFor.replace("{name}", "Draft notes") })).toBeNull();
   });
   describe("drag-and-drop reorder", () => {
     const item = (id: string, label: string, rank: string, ticket: MeetingDetailView["actionItems"][number]["ticket"] = null) => ({
@@ -196,7 +238,7 @@ describe("MeetingDetailClient", () => {
       expect(labels).toEqual(["Alpha", "Bravo", "Charlie"]);
     });
 
-    it("offers a drag handle only on open rows of an editable meeting, and keeps the move buttons", () => {
+    it("offers a drag handle only on open rows of an editable meeting, and keeps move actions in the menu", async () => {
       const converted: MeetingDetailView = {
         ...three,
         actionItems: [
@@ -207,7 +249,8 @@ describe("MeetingDetailClient", () => {
       renderDetail({ meeting: converted });
       expect(screen.getAllByRole("button", { name: /^Drag / })).toHaveLength(1);
       expect(screen.getByRole("button", { name: "Drag Bravo" })).toBeTruthy();
-      expect(screen.getAllByRole("button", { name: en.meetings.moveUp }).length).toBeGreaterThan(0);
+      openMenu("Bravo");
+      expect(await menuItem(en.meetings.moveUp)).toBeTruthy();
 
       cleanup();
       renderDetail({ meeting: three, canEdit: false });
@@ -237,13 +280,14 @@ describe("MeetingDetailClient", () => {
       expect(screen.getByText(`${en.meetings.attachments} (1)`)).toBeTruthy();
       expect(screen.getByText("notes.pdf")).toBeTruthy();
       expect(screen.getByText(en.tickets.dropFiles)).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Delete notes.pdf" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Actions for notes.pdf" })).toBeTruthy();
     });
 
     it("confirms before deleting, then removes the file and refreshes", async () => {
       deleteAttachmentAction.mockResolvedValue({ ok: true, data: { id: withFile.attachments[0]?.id } });
       renderDetail({ meeting: withFile });
-      fireEvent.click(screen.getByRole("button", { name: "Delete notes.pdf" }));
+      openMenu("notes.pdf");
+      fireEvent.click(await menuItem(en.meetings.attachmentDelete));
       expect(deleteAttachmentAction).not.toHaveBeenCalled();
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: en.meetings.attachmentDelete }));
@@ -256,7 +300,9 @@ describe("MeetingDetailClient", () => {
     it("shows viewers the files to download but no upload or delete controls", () => {
       renderDetail({ meeting: withFile, canEdit: false });
       expect(screen.getByText("notes.pdf")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Download notes.pdf" })).toBeTruthy();
+      openMenu("notes.pdf");
+      expect(screen.getByRole("menuitem", { name: en.meetings.attachmentDownload })).toBeTruthy();
+      expect(screen.queryByRole("menuitem", { name: en.meetings.attachmentDelete })).toBeNull();
       expect(screen.queryByText(en.tickets.dropFiles)).toBeNull();
       expect(screen.queryByRole("button", { name: "Delete notes.pdf" })).toBeNull();
     });
@@ -307,7 +353,8 @@ describe("MeetingDetailClient", () => {
         timeZone: "UTC",
       });
       await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: en.meetings.copyInvite }));
+        openMenu();
+        fireEvent.click(await menuItem(en.meetings.copyInvite));
       });
       expect(writeText).toHaveBeenCalledWith(["Sprint planning", "Dec 16 03:00 PM", "Room 4B", "https://meet.google.com/abc"].join("\n"));
     });
@@ -342,10 +389,11 @@ describe("MeetingDetailClient", () => {
   describe("outcomes", () => {
     const withOutcomes: MeetingDetailView = { ...meeting, outcomes: "Shipped the checkout" };
 
-    it("reads outcomes and opens an inline editor for editors", () => {
+    it("reads outcomes and opens an inline editor for editors", async () => {
       renderDetail({ meeting: withOutcomes });
       expect(screen.getByText("Shipped the checkout")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.editOutcomes }));
+      openMenu(en.meetings.outcomes);
+      fireEvent.click(await menuItem(en.meetings.editOutcomes));
       expect(screen.getByRole("textbox", { name: en.meetings.outcomes })).toBeTruthy();
       expect(screen.getByRole("button", { name: en.meetings.saveOutcomes })).toBeTruthy();
     });
@@ -353,7 +401,7 @@ describe("MeetingDetailClient", () => {
     it("never offers the editor to viewers", () => {
       renderDetail({ meeting: withOutcomes, canEdit: false });
       expect(screen.getByText("Shipped the checkout")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: en.meetings.editOutcomes })).toBeNull();
+      expect(screen.queryByRole("button", { name: en.meetings.actionsFor.replace("{name}", en.meetings.outcomes) })).toBeNull();
     });
   });
 });

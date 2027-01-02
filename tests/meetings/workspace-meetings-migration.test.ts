@@ -19,6 +19,11 @@ vi.mock("@/db/index", async () => {
 
 const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../db/migrations");
 
+/** Dropping the scratch database can race a closing pool client; 57P01/57P03 are benign here. */
+function ignoreAdminShutdown(error: Error & { code?: string }) {
+  if (error.code !== "57P01" && error.code !== "57P03") throw error;
+}
+
 /** Applies the checked-in migrations from `0000` up to and including `lastTag`, in journal order. */
 async function migrateUpTo(pool: pg.Pool, lastTag: string): Promise<void> {
   const journal = JSON.parse(await readFile(path.join(migrationsDir, "meta", "_journal.json"), "utf8")) as { entries: { tag: string }[] };
@@ -113,13 +118,18 @@ describe("0020_workspace_meetings (upgrade from project-scoped meetings)", () =>
 
   beforeAll(async () => {
     admin = new pg.Pool({ connectionString: adminUrl.toString() });
+    admin.on("error", ignoreAdminShutdown);
     await admin.query(`CREATE DATABASE "${scratchName}"`);
     scratch = new pg.Pool({ connectionString: scratchUrl.toString() });
+    scratch.on("error", ignoreAdminShutdown);
   });
 
   afterAll(async () => {
     await scratch?.end();
-    await admin?.query(`DROP DATABASE IF EXISTS "${scratchName}" WITH (FORCE)`);
+    await admin?.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`, [
+      scratchName,
+    ]);
+    await admin?.query(`DROP DATABASE IF EXISTS "${scratchName}"`);
     await admin?.end();
   }, 30_000);
 

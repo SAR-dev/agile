@@ -81,6 +81,8 @@ type GridProps = {
   onDelete?: (attachment: Attachment) => void;
   /** Same permission rule as the file rows; omit to allow deleting every tile. */
   canDelete?: (attachment: Attachment) => boolean;
+  /** Replaces the delete button of each tile. */
+  renderActions?: (attachment: Attachment) => React.ReactNode;
   className?: string;
 };
 
@@ -88,7 +90,7 @@ type GridProps = {
  * Thumbnail grid for image attachments. Each tile is a div holding two sibling
  * buttons (preview and delete); buttons are never nested.
  */
-function AttachmentGrid({ attachments, onOpen, onDelete, canDelete, className }: GridProps) {
+function AttachmentGrid({ attachments, onOpen, onDelete, canDelete, renderActions, className }: GridProps) {
   const t = useTranslations("tickets");
   return (
     <div data-slot="attachment-grid" className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4", className)}>
@@ -118,7 +120,9 @@ function AttachmentGrid({ attachments, onOpen, onDelete, canDelete, className }:
               <span className="truncate px-1 text-xs">{attachment.name}</span>
               <span className="px-1 text-[11px] text-muted-foreground">{formatBytes(attachment.size)}</span>
             </button>
-            {deletable ? (
+            {renderActions ? (
+              <span className="absolute top-2 right-2 rounded-md bg-card">{renderActions(attachment)}</span>
+            ) : deletable ? (
               // Always visible (touch screens have no hover) and reachable by keyboard.
               <Button
                 type="button"
@@ -144,11 +148,13 @@ type RowProps = {
   onDownload?: (attachment: Attachment) => void;
   onDelete?: (attachment: Attachment) => void;
   canDelete?: boolean;
+  /** Replaces the download and delete buttons. */
+  renderActions?: (attachment: Attachment) => React.ReactNode;
   className?: string;
 };
 
 /** File row with size, uploader and actions. */
-function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = true, className }: RowProps) {
+function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = true, renderActions, className }: RowProps) {
   const t = useTranslations("tickets");
   const Icon = attachment.kind === "image" ? FileImage : FileText;
   return (
@@ -177,27 +183,33 @@ function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = t
         </PersonLink>
         <span>{attachment.uploadedAt}</span>
       </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("downloadNamed", { name: attachment.name })}
-        onClick={() => onDownload?.(attachment)}
-      >
-        <Download className="size-4" />
-      </Button>
-      {canDelete ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("deleteNamed", { name: attachment.name })}
-          onClick={() => onDelete?.(attachment)}
-          className="text-destructive"
-        >
-          <Trash2 className="size-4" />
-        </Button>
-      ) : null}
+      {renderActions ? (
+        renderActions(attachment)
+      ) : (
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("downloadNamed", { name: attachment.name })}
+            onClick={() => onDownload?.(attachment)}
+          >
+            <Download className="size-4" />
+          </Button>
+          {canDelete ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("deleteNamed", { name: attachment.name })}
+              onClick={() => onDelete?.(attachment)}
+              className="text-destructive"
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

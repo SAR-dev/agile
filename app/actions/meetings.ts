@@ -6,6 +6,7 @@ import { getUserTimeZone } from "@/lib/auth/user";
 import { todayISO } from "@/lib/format/date";
 import {
   addActionItemSchema,
+  addAgendaTopicsSchema,
   archiveMeetingSchema,
   createMeetingSchema,
   createTicketFromActionItemSchema,
@@ -15,11 +16,13 @@ import {
   recreateAgendaSchema,
   reorderActionItemSchema,
   restoreMeetingSchema,
+  setActionItemDoneSchema,
   updateActionItemSchema,
   updateMeetingSchema,
 } from "@/lib/meetings/schemas";
 import {
   addActionItem,
+  addAgendaTopics,
   archiveMeeting,
   createMeeting,
   createTicketFromActionItem,
@@ -29,6 +32,7 @@ import {
   recreateAgendaPage,
   reorderActionItem,
   restoreMeeting,
+  setActionItemDone,
   updateActionItem,
   updateMeeting,
 } from "@/lib/meetings/service";
@@ -49,6 +53,7 @@ export async function listMeetingsAction(input: unknown): Promise<ActionResult<M
       includeArchived: data.includeArchived,
       query: data.query,
       kind: data.kind,
+      placeId: data.placeId,
     });
   });
 }
@@ -110,6 +115,28 @@ export async function deleteActionItemAction(input: unknown): Promise<ActionResu
     const updated = await deleteActionItem(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+/** Tick an open action item off, or reopen it. */
+export async function setActionItemDoneAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+  return runAction(async () => {
+    const data = setActionItemDoneSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await setActionItemDone(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Publish the picked suggested tickets as links in the meeting's agenda page. */
+export async function addAgendaTopicsAction(input: unknown): Promise<ActionResult<{ added: number; conflict: boolean }>> {
+  return runAction(async () => {
+    const data = addAgendaTopicsSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await addAgendaTopics(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return result;
   });
 }
 

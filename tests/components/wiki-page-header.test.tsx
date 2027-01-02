@@ -65,8 +65,11 @@ describe("PageHeader singleRow", () => {
       <PageHeader singleRow title="Handbook" meta={<span>meta</span>} actions={<button type="button">act</button>} />,
     );
     const root = container.firstElementChild as HTMLElement;
-    expect(root.className).toContain("md:flex-nowrap");
-    const [title, meta, actions] = Array.from(root.children) as HTMLElement[];
+    expect(root.className).toContain("border-b");
+    const inner = root.firstElementChild as HTMLElement;
+    expect(inner.className).toContain("md:flex-nowrap");
+    expect(inner.className).toContain("max-w-page");
+    const [title, meta, actions] = Array.from(inner.children) as HTMLElement[];
     expect(title.className).toContain("order-1");
     expect(actions.className).toContain("order-2");
     expect(meta.className).toContain("order-3");

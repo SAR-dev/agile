@@ -10,7 +10,6 @@ import { createCommentAction } from "@/app/actions/comments";
 import { CommentComposerActions } from "@/components/comments/comment-composer-actions";
 import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comment-composer-frame";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { useRedactedOriginals } from "@/components/wiki/editor/use-redacted-originals";
 import { useTicketChipSearch } from "@/components/wiki/editor/use-ticket-chip-search";
@@ -75,13 +74,12 @@ function CommentComposer({
   const t = useTranslations("tickets");
   const validateFile = useValidateFile();
   const redacted = useRedactedOriginals();
-  const placeholderText = placeholder ?? t("leaveComment");
+  const placeholderText = placeholder ?? (compact ? t("leaveComment") : t("leaveCommentShortcut"));
   const [doc, setDoc] = React.useState<EditorJson>({ type: "doc", content: [{ type: "paragraph" }] });
   const [resetNonce, setResetNonce] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
   const [files, setFiles] = React.useState<PendingFile[]>([]);
-  const [toolbarOpen, setToolbarOpen] = React.useState(false);
   const { focused, focusProps, clearFocus } = useFocusWithin();
   // A retry after a partial failure must not upload the files that already succeeded.
   const uploadedRef = React.useRef(new Map<number, string>());
@@ -166,7 +164,6 @@ function CommentComposer({
     createdNodeRef.current = null;
     setError(null);
     setMentionOpen(false);
-    setToolbarOpen(false);
     clearFocus();
     onCancel?.();
   };
@@ -265,7 +262,7 @@ function CommentComposer({
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
   const pristine = !hasCommentContent(doc) && files.length === 0;
   // A resting composer is one quiet line. Replies and edits (they have onCancel) are opened on purpose, so they keep their buttons.
-  const showActions = Boolean(onCancel) || focused || !pristine || toolbarOpen || mentionOpen || sending || Boolean(error);
+  const showActions = Boolean(onCancel) || focused || !pristine || mentionOpen || sending || Boolean(error);
   // Escape leaves an untouched main composer; with a draft it does nothing, so a draft is never lost by accident.
   const leaveComposer = () => editorRef.current?.commands.blur();
   const onEscape = compact ? onCancel : pristine ? leaveComposer : undefined;
@@ -279,7 +276,6 @@ function CommentComposer({
         compact={compact}
         disabled={sending}
         autoFocus={autoFocus}
-        showToolbar={toolbarOpen}
         onEscape={onEscape}
         onDocChange={handleDocChange}
         onMentionChange={(query, range) => {
@@ -294,15 +290,6 @@ function CommentComposer({
         onUploadImage={uploadCommentImage}
         onImageRedacted={redacted.add}
       />
-      {!compact && !showActions ? (
-        // Visible only where the page listens for M (the hook marks its scope) and there is room for it.
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-3 hidden items-center gap-1 text-xs text-muted-foreground sm:[[data-composer-shortcut]_&]:flex"
-        >
-          {t.rich("commentShortcutHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
-        </span>
-      ) : null}
       <InlineError message={error} />
       {files.length > 0 ? (
         <ul aria-label={t("filesToAttach")} className="flex flex-wrap gap-1">
@@ -340,21 +327,12 @@ function CommentComposer({
               onQueryChange={setMentionQuery}
               onSelect={insertMention}
             >
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="max-md:size-10"
-                disabled={sending}
-                aria-label={t("mentionSomeone")}
-              >
+              <Button type="button" variant="ghost" size="icon-sm" className="" disabled={sending} aria-label={t("mentionSomeone")}>
                 <AtSign className="size-4" />
               </Button>
             </MentionPopover>
           }
           onAttach={() => fileInputRef.current?.click()}
-          toolbarOpen={toolbarOpen}
-          onToggleToolbar={() => setToolbarOpen((open) => !open)}
           compact={compact}
           sending={sending}
           length={bodyLength}

@@ -8,6 +8,7 @@ import { statuses as ST } from "@/db/schema/workspaces";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, effectiveProjectRole } from "@/lib/permissions/can";
 import { daysUntil } from "@/lib/time";
+import { sprintPointTotals } from "./scope";
 import type { ActiveSprintCard, ActiveSprintView, SprintStats } from "./types";
 
 /**
@@ -30,15 +31,15 @@ export async function getActiveSprint(ctx: Ctx, workspaceId: string, projectKey:
     .where(and(eq(S.projectId, project.id), eq(S.state, "active")))
     .limit(1);
   if (!sprint) return null;
-  const [stats] = await db
-    .select({
-      incomplete: count(sql`case when ${ST.category} <> 'done' then 1 end`),
-      points: sql<number>`coalesce(sum(${I.estimate}), 0)`.mapWith(Number),
-      completedPoints: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)`.mapWith(Number),
-    })
-    .from(I)
-    .leftJoin(ST, eq(ST.id, I.statusId))
-    .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
+  const [[stats], points] = await Promise.all([
+    db
+      .select({ incomplete: count(sql`case when ${ST.category} <> 'done' then 1 end`) })
+      .from(I)
+      .leftJoin(ST, eq(ST.id, I.statusId))
+      .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt))),
+    sprintPointTotals(workspaceId, [sprint.id]),
+  ]);
+  const total = points.get(sprint.id) ?? { committed: 0, completed: 0 };
   return {
     id: sprint.id,
     name: sprint.name,
@@ -46,8 +47,8 @@ export async function getActiveSprint(ctx: Ctx, workspaceId: string, projectKey:
     startDate: sprint.startDate,
     endDate: sprint.endDate,
     incompleteCount: stats?.incomplete ?? 0,
-    totalPoints: stats?.points ?? 0,
-    completedPoints: stats?.completedPoints ?? 0,
+    totalPoints: total.committed,
+    completedPoints: total.completed,
   };
 }
 
@@ -61,29 +62,30 @@ export async function listActiveForWorkspace(ctx: Ctx, workspaceId: string): Pro
       name: S.name,
       startDate: S.startDate,
       endDate: S.endDate,
-      committed: sql<number>`coalesce(sum(${I.estimate}), 0)`.mapWith(Number),
-      completed: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)`.mapWith(Number),
     })
     .from(S)
     .innerJoin(P, eq(P.id, S.projectId))
-    .leftJoin(I, and(eq(I.sprintId, S.id), isNull(I.deletedAt)))
-    .leftJoin(ST, eq(ST.id, I.statusId))
     .where(and(eq(P.workspaceId, workspaceId), eq(S.state, "active")))
-    .groupBy(S.id)
     .orderBy(asc(S.startDate));
   // Restricted projects the caller is not listed on contribute no card.
-  return rows
-    .filter((row) => effectiveProjectRole(ctx, { workspaceId, projectId: row.projectId }) !== null)
-    .map((row) => ({
+  const visible = rows.filter((row) => effectiveProjectRole(ctx, { workspaceId, projectId: row.projectId }) !== null);
+  const points = await sprintPointTotals(
+    workspaceId,
+    visible.map((row) => row.id),
+  );
+  return visible.map((row) => {
+    const total = points.get(row.id) ?? { committed: 0, completed: 0 };
+    return {
       projectId: row.projectId,
       id: row.id,
       name: row.name,
       startDate: row.startDate,
       endDate: row.endDate,
       daysLeft: daysUntil(row.endDate),
-      pointsCommitted: row.committed,
-      pointsCompleted: row.completed,
-    }));
+      pointsCommitted: total.committed,
+      pointsCompleted: total.completed,
+    };
+  });
 }
 
 /** Every sprint in a project with ticket and point totals — the sprint list page. */
@@ -106,8 +108,6 @@ export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: 
       state: S.state,
       ticketCount: count(I.id),
       openCount: sql<number>`count(${I.id}) filter (where ${ST.category} <> 'done')`.mapWith(Number),
-      committed: sql<number>`coalesce(sum(${I.estimate}), 0)`.mapWith(Number),
-      completed: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)`.mapWith(Number),
     })
     .from(S)
     .innerJoin(P, eq(P.id, S.projectId))
@@ -121,18 +121,25 @@ export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: 
       sql`${S.startDate} asc nulls last`,
       sql`${S.createdAt} asc`,
     );
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    goal: row.goal,
-    startDate: row.startDate,
-    endDate: row.endDate,
-    state: row.state,
-    ticketCount: row.ticketCount,
-    openCount: row.openCount,
-    pointsCommitted: row.committed,
-    pointsCompleted: row.completed,
-  }));
+  const points = await sprintPointTotals(
+    workspaceId,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => {
+    const total = points.get(row.id) ?? { committed: 0, completed: 0 };
+    return {
+      id: row.id,
+      name: row.name,
+      goal: row.goal,
+      startDate: row.startDate,
+      endDate: row.endDate,
+      state: row.state,
+      ticketCount: row.ticketCount,
+      openCount: row.openCount,
+      pointsCommitted: total.committed,
+      pointsCompleted: total.completed,
+    };
+  });
 }
 
 /**

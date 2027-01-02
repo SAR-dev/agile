@@ -6,9 +6,11 @@ import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
 
+const route = vi.hoisted(() => ({ path: "/w/acme" }));
+
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
-  usePathname: () => "/w/acme",
+  usePathname: () => route.path,
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -21,10 +23,21 @@ vi.mock("@/app/actions/project-nav", () => ({
   projectNavAction: vi
     .fn()
     .mockResolvedValue({ ok: true, data: { canManageProject: false, triageEnabled: false, triageCount: 0, spaces: [] } }),
-  starredNavAction: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
+  starredNavAction: vi.fn().mockResolvedValue({
+    ok: true,
+    data: {
+      items: [],
+      icons: [],
+      names: {},
+      projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering", starred: true }],
+    },
+  }),
 }));
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  route.path = "/w/acme";
+});
 
 describe("WorkspaceShell", () => {
   const workspace = { id: "w1", slug: "acme", name: "Acme", initials: "A", iconKey: null } as any;
@@ -39,6 +52,19 @@ describe("WorkspaceShell", () => {
       </NextIntlClientProvider>,
     );
     expect(screen.getByTestId("child")).toBeTruthy();
+  });
+
+  it("marks both Projects and the selected starred project active", async () => {
+    route.path = "/w/acme/p/ENG/board";
+    render(
+      <NextIntlClientProvider locale="en" messages={{ nav: en.nav, common: en.common }}>
+        <WorkspaceShell workspace={workspace} user={user}>
+          <span>board</span>
+        </WorkspaceShell>
+      </NextIntlClientProvider>,
+    );
+    expect((await screen.findByRole("link", { name: "Projects" })).getAttribute("aria-current")).toBeNull();
+    expect((await screen.findByRole("link", { name: "Engineering" })).getAttribute("aria-current")).toBe("page");
   });
 
   it("renders in Japanese", () => {

@@ -11,6 +11,7 @@ const pino = require("pino");
 const PgBoss = require("pg-boss");
 const { Pool } = require("pg");
 const { cleanupStatements } = require("./lib/jobs/cleanup-sql.mjs");
+const { flushErrorReporting, initErrorReporting, reportLogCall } = require("./lib/jobs/error-reporting.mjs");
 const {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -74,6 +75,12 @@ async function ensureBucket() {
 const logger = pino({
   level: process.env.NODE_ENV === "test" ? "silent" : "info",
   redact: { paths: ["email", "to", "token", "code", "password", "secret"], remove: true },
+  hooks: {
+    logMethod(args, method, level) {
+      if (level >= 50) reportLogCall(args);
+      method.apply(this, args);
+    },
+  },
 });
 
 /** Logs a job failure with the queue name and job ids, then rethrows so pg-boss still retries. */
@@ -477,7 +484,9 @@ async function handleWebhookDeliver(jobs) {
     const lockClient = await pool.connect();
     try {
       await lockClient.query("select pg_advisory_lock(hashtextextended($1, 0))", [`webhook-delivery:${deliveryId}`]);
-      const { rows } = await pool.query(
+      // Read and claim on the same connection that holds the advisory lock, so
+      // a racing duplicate cannot see the pre-claim row and send twice.
+      const { rows } = await lockClient.query(
         `SELECT d.attempts, d.status, d.event, d.payload, d.workspace_id, d.created_at, s.url, s.secret
        FROM webhook_deliveries d JOIN webhook_subscriptions s ON s.id = d.subscription_id WHERE d.id = $1`,
         [deliveryId],
@@ -485,7 +494,7 @@ async function handleWebhookDeliver(jobs) {
       const row = rows[0];
       if (!row || row.status === "delivered" || row.status === "failed") continue;
       // Claim-before-send under the advisory lock: bump attempts, then send.
-      const claim = await pool.query(
+      const claim = await lockClient.query(
         "UPDATE webhook_deliveries SET attempts = attempts + 1 WHERE id = $1 AND status = 'pending' RETURNING id",
         [deliveryId],
       );
@@ -580,6 +589,16 @@ async function handleAutomationSchedule(jobs) {
   await postJobRoute("/api/jobs/automation-schedule", "automation.schedule", "schedule automation scan done", jobs);
 }
 
+/** Git backfill runs in the app (lib/integrations/backfill.ts) via its internal route. */
+async function handleGitBackfill(jobs) {
+  await postJobRoute("/api/jobs/git-backfill", "git.backfill", "git backfill done", jobs);
+}
+
+/** PR/MR link comments are posted by the app (lib/integrations/sync.ts). */
+async function handleGitComment(jobs) {
+  await postJobRoute("/api/jobs/git-comment", "git.comment", "git link comment done", jobs);
+}
+
 /** Cycle automation runs in the app (lib/sprints/cycle.ts) via its internal route. */
 async function handleSprintCycles(jobs) {
   await postJobRoute("/api/jobs/sprint-cycles", "sprint.cycles", "sprint cycle automation done", jobs);
@@ -669,6 +688,8 @@ async function main() {
   await boss.createQueue("automation.schedule");
   await boss.createQueue("sprint.cycles");
   await boss.createQueue("meeting.reminders");
+  await boss.createQueue("git.backfill");
+  await boss.createQueue("git.comment");
   await ensureBucket();
   // Poll fast and in batches: notification email is user-facing latency, and
   // the default fetch cadence let bursts of sign-in mails backlog for minutes.
@@ -682,6 +703,8 @@ async function main() {
   await boss.work("automation.schedule", traced("automation.schedule", handleAutomationSchedule));
   await boss.work("sprint.cycles", traced("sprint.cycles", handleSprintCycles));
   await boss.work("meeting.reminders", traced("meeting.reminders", handleMeetingReminders));
+  await boss.work("git.backfill", traced("git.backfill", handleGitBackfill));
+  await boss.work("git.comment", traced("git.comment", handleGitComment));
   await startVideoWorkers();
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
@@ -708,6 +731,8 @@ module.exports = {
   handleEmailCatchup,
   handleAutomationDue,
   handleAutomationSchedule,
+  handleGitBackfill,
+  handleGitComment,
   handleMeetingReminders,
   handleSprintCycles,
   // Exported for tests/worker/security-sync.test.ts, which pins this copy of
@@ -722,6 +747,13 @@ module.exports = {
 };
 
 if (require.main === module) {
+  // "strict" keeps Node's default: an unhandled rejection still ends the process.
+  initErrorReporting({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.NODE_ENV,
+    runtime: "worker",
+    unhandledRejections: "strict",
+  });
   main().catch(async (error) => {
     logger.error({ err: error }, "worker startup failed");
     // Hard-exit instead of lingering half-started: pools/sockets can hold
@@ -732,6 +764,7 @@ if (require.main === module) {
     try {
       await pool.end();
     } catch {}
+    await flushErrorReporting();
     process.exit(1);
   });
 }

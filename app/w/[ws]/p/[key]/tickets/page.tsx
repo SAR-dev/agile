@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { RestoreTicketButton } from "@/components/tickets/restore-ticket-button";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { formatTicketKey, parseTicketKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { listTypes } from "@/lib/workspaces/ticket-types";
+import { listTransitionRules } from "@/lib/workspaces/transition-list";
 import { TicketsContent } from "./tickets-client";
 
 type Props = {
@@ -47,16 +49,17 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     return (
       <>
         <ShellBreadcrumb items={[workspace.name, project.key, nav("tickets"), ti("trash")]} />
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-          <PageHeader
-            title={ti("trash")}
-            meta={deleted.length}
-            actions={
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`/w/${ws}/p/${project.key}/tickets`}>{nav("tickets")}</Link>
-              </Button>
-            }
-          />
+        <PageHeader
+          wide
+          title={ti("trash")}
+          meta={deleted.length}
+          actions={
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/w/${ws}/p/${project.key}/tickets`}>{nav("tickets")}</Link>
+            </Button>
+          }
+        />
+        <PageBody wide>
           {deleted.length === 0 ? (
             <EmptyState title={ti("trashEmpty")} />
           ) : (
@@ -77,7 +80,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
               ))}
             </div>
           )}
-        </div>
+        </PageBody>
       </>
     );
   }
@@ -101,6 +104,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     triageCount,
     types,
     parentKey,
+    transitions,
   ] = await Promise.all([
     listTicketsPage(ctx, workspace.id, project.key, { ...filters, limit: 50 }),
     workspaceService.listMembers(ctx, ws),
@@ -115,6 +119,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     project.triageEnabled ? countTickets(ctx, workspace.id, project.key, { inTriage: true, triageSnoozed: "visible" }) : Promise.resolve(0),
     listTypes(ctx, workspace.id, { includeArchived: true }),
     filterParams.parent ? findParentKey(ctx, workspace.id, project.key, filterParams.parent) : null,
+    listTransitionRules(ctx, workspace.id, project.id),
   ]);
   const [t, nav, locale, ti] = await Promise.all([
     getTranslations("ticketsPage"),
@@ -138,21 +143,20 @@ export default async function TicketsPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("tickets")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={nav("tickets")}
+      <div className="flex flex-col gap-5 p-5">
+        <ProjectPageHeader
+          section="tickets"
+          nav={nav}
+          workspaceSlug={ws}
+          projectKey={project.key}
+          triage={{ enabled: project.triageEnabled, count: triageCount }}
           meta={t("meta", { count: rows.length, key: project.key })}
           actions={
-            <>
-              {project.triageEnabled ? (
-                <Button asChild variant="secondary" size="sm">
-                  <Link href={`/w/${ws}/p/${project.key}/triage`}>{ti("triageLink", { count: triageCount })}</Link>
-                </Button>
-              ) : null}
+            project.triageEnabled ? (
               <Button asChild variant="secondary" size="sm">
-                <Link href={`/w/${ws}/p/${project.key}/tickets?deleted=1`}>{ti("trash")}</Link>
+                <Link href={`/w/${ws}/p/${project.key}/triage`}>{ti("triageLink", { count: triageCount })}</Link>
               </Button>
-            </>
+            ) : null
           }
         />
         <TicketsContent
@@ -162,6 +166,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
           // The list's filters are single-choice: a multi-value board view applies its first value.
           initialSavedFilters={savedFilters.map((saved) => ({ ...saved, params: firstValues(saved.params) }))}
           statuses={workspaceStatuses.filter((status) => !status.archived)}
+          transitions={transitions}
           filterSources={{
             statuses: workspaceStatuses.map(({ key, name, archived }) => ({ id: key, name, archived })),
             types: types.map(({ key, name, archived }) => ({ id: key, name, archived })),

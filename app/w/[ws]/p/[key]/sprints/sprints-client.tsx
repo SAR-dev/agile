@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -16,9 +17,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 type SprintRow = {
   id: string;
@@ -56,10 +57,21 @@ export function CreateSprintButton({ workspaceId, projectKey }: { workspaceId: s
   );
 }
 
-/** Row actions: start, edit and delete a planned sprint; open the board for an active one. */
-export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspaceId: string; projectKey: string; sprint: SprintRow }) {
+/** Row actions: Start stays visible for a planned sprint; everything else is in the row menu. */
+export function SprintRowActions({
+  workspaceId,
+  workspaceSlug,
+  projectKey,
+  sprint,
+}: {
+  workspaceId: string;
+  workspaceSlug: string;
+  projectKey: string;
+  sprint: SprintRow;
+}) {
   const router = useRouter();
   const t = useTranslations("sprints");
+  const nav = useTranslations("nav");
   const terr = useTranslations("errors");
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -90,40 +102,63 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
     }
   };
 
-  // Active and completed sprints are navigated to, not edited from this row.
-  if (sprint.state !== "planned") return null;
+  const planned = sprint.state === "planned";
+  const sprintBase = `/w/${workspaceSlug}/p/${projectKey}`;
 
   return (
-    <div className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        disabled={busy}
-        onClick={() =>
-          void run(startSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), t("started", { name: sprint.name }), {
-            toastFields: true,
-          })
-        }
-      >
-        {t("start")}
-      </Button>
-      <StartSprintDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        title={t("editSprint")}
-        submitLabel={t("saveChanges")}
-        defaultName={sprint.name}
-        defaultStartDate={sprint.startDate ?? undefined}
-        defaultEndDate={sprint.endDate ?? undefined}
-        defaultGoal={sprint.goal ?? undefined}
-        trigger={
-          <Button type="button" variant="ghost" size="sm" disabled={busy}>
-            {t("edit")}
+    <div className="flex items-center justify-end gap-1">
+      {planned ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            void run(startSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), t("started", { name: sprint.name }), {
+              toastFields: true,
+            })
+          }
+        >
+          {t("start")}
+        </Button>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={t("actionsFor", { name: sprint.name })}>
+            <MoreHorizontal className="size-4" aria-hidden="true" />
           </Button>
-        }
-        onStart={(data) => run(updateSprintAction({ workspaceId, projectKey, sprintId: sprint.id, ...data }), t("updated"))}
-      />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {sprint.state !== "completed" ? (
+            <DropdownMenuItem asChild>
+              <Link href={`${sprintBase}/${planned ? "backlog" : "board"}`}>{planned ? t("plan") : nav("board")}</Link>
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem asChild>
+            <Link href={`${sprintBase}/sprints/${sprint.id}`}>{t("report")}</Link>
+          </DropdownMenuItem>
+          {planned ? (
+            <>
+              <DropdownMenuItem onSelect={() => setEditOpen(true)}>{t("edit")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDeleteOpen(true)}>{t("delete")}</DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {editOpen ? (
+        <StartSprintDialog
+          open
+          onOpenChange={setEditOpen}
+          trigger={null}
+          title={t("editSprint")}
+          submitLabel={t("saveChanges")}
+          defaultName={sprint.name}
+          defaultStartDate={sprint.startDate ?? undefined}
+          defaultEndDate={sprint.endDate ?? undefined}
+          defaultGoal={sprint.goal ?? undefined}
+          onStart={(data) => run(updateSprintAction({ workspaceId, projectKey, sprintId: sprint.id, ...data }), t("updated"))}
+        />
+      ) : null}
       <AlertDialog
         open={deleteOpen}
         onOpenChange={(open) => {
@@ -131,11 +166,6 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
           setDeleteOpen(open);
         }}
       >
-        <AlertDialogTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" disabled={busy}>
-            {t("delete")}
-          </Button>
-        </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteTitle", { name: sprint.name })}</AlertDialogTitle>

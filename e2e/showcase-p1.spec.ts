@@ -29,10 +29,12 @@ test("gantt: keyboard reschedule previews successors and can be cancelled", asyn
 });
 
 test("gantt: zoom changes the header and the timeline scrolls inside its own container", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1280, height: 900 });
   const gantt = await openSection(page, "Gantt");
   await gantt.getByRole("button", { name: "Quarter" }).click();
   await expect(gantt.locator("[data-gantt-header-cell]", { hasText: "Q1 2026" })).toBeVisible();
+  // Quarter zoom fits the whole range at desktop width; Week zoom needs its own horizontal scroll.
+  await gantt.getByRole("button", { name: "Week" }).click();
   const scroller = gantt.locator("[data-gantt-scroller]");
   const { scrollWidth, clientWidth } = await scroller.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
   expect(scrollWidth).toBeGreaterThan(clientWidth);

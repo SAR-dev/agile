@@ -14,8 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /** Quiet text action: muted, no border, 44px touch target on small screens. */
-export const ACTION_BUTTON =
-  "h-6 px-2 text-xs font-normal text-muted-foreground hover:bg-transparent hover:text-foreground max-md:min-h-11 max-md:min-w-11";
+export const ACTION_BUTTON = "h-6 px-2 text-xs font-normal text-muted-foreground hover:bg-transparent hover:text-foreground";
 
 export type CommentMenuItem = {
   id: string;
@@ -61,8 +60,16 @@ export function CommentActions({
       )}
     >
       {onReply ? (
-        <Button type="button" variant="ghost" size="sm" aria-label={t("replyToComment")} className={ACTION_BUTTON} onClick={onReply}>
-          <CornerUpLeft className="size-3.5" /> {t("reply")}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={t("replyToComment")}
+          title={t("reply")}
+          className={ACTION_BUTTON}
+          onClick={onReply}
+        >
+          <CornerUpLeft className="size-3.5" />
         </Button>
       ) : null}
       {onReopen ? (
@@ -74,7 +81,14 @@ export function CommentActions({
       {menu.length > 0 ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" aria-label={t("moreActions")} className={ACTION_BUTTON}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={t("moreActions")}
+              title={t("moreActions")}
+              className={ACTION_BUTTON}
+            >
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>

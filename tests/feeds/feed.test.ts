@@ -109,7 +109,7 @@ describe("feed events", () => {
       reporterId: s.member.id,
       assigneeId: s.owner.id,
       title: "Too far out",
-      dueDate: "2027-02-01",
+      dueDate: "2027-12-12",
     });
     await db.insert(S).values({
       projectId: s.project.id,
@@ -130,6 +130,15 @@ describe("feed events", () => {
     expect(summaries).toContain("Sprint 9 ends");
     const due = events.find((event) => event.summary.includes("Mine due soon"));
     expect(due).toMatchObject({ startDate: "2026-12-14", url: expect.stringContaining("/tickets/ENG-1") });
+  });
+
+  it("covers 30 days back and 12 months ahead, both ends included", async () => {
+    const s = await setup();
+    for (const dueDate of ["2026-11-10", "2026-11-11", "2027-12-11", "2027-12-12"]) {
+      await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: dueDate, dueDate });
+    }
+    const events = await buildFeedEvents(s.ownerCtx, TODAY);
+    expect(events.map((event) => event.startDate)).toEqual(["2026-11-11", "2027-12-11"]);
   });
 
   it("hides restricted-project tickets from members who are not listed", async () => {

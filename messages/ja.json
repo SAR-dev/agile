@@ -77,7 +77,9 @@
     "readOnlyReasonWebhooks": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、Webhookや連携エンドポイントは管理できません。",
     "readOnlyReasonAi": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、AIサーバーの接続設定は変更できません。",
     "readOnlyReasonComments": "このプロジェクトは閲覧専用の権限のため、コメントは読めますが投稿・返信・編集はできません。",
-    "readOnlyReasonAutomationLead": "自動化ルールを作成・編集できるのはプロジェクトリードとワークスペースオーナーだけです。プロジェクトリードのあなたは、自分がリードするプロジェクトに限定してルールを管理できます。ワークスペース全体のルールはオーナー専用です。"
+    "readOnlyReasonAutomationLead": "自動化ルールを作成・編集できるのはプロジェクトリードとワークスペースオーナーだけです。プロジェクトリードのあなたは、自分がリードするプロジェクトに限定してルールを管理できます。ワークスペース全体のルールはオーナー専用です。",
+    "readOnlyReasonWorkflows": "ワークフローを変更できるのはワークスペースオーナーだけです。",
+    "readOnlyReasonPlaces": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーのため、場所の追加・編集・アーカイブはできません。"
   },
   "nav": {
     "aiChat": "AIチャット",
@@ -119,9 +121,19 @@
     "groupFlow": "フロー",
     "groupInsights": "分析",
     "groupPlan": "計画",
-    "groupTeam": "チーム",
+    "groupManage": "管理",
+    "groupMonitor": "監視",
+    "groupSystem": "システム",
+    "groupTeam": "チームと分析",
+    "more": "その他",
+    "switchProject": "プロジェクトを切り替える",
+    "sprintDay": "{name}（{total}日中{day}日目）",
     "groupWork": "作業",
     "groupWorkspace": "ワークスペース",
+    "groupAccount": "アカウント",
+    "groupSwitchWorkspace": "ワークスペースを切り替える",
+    "groupHelp": "ヘルプ",
+    "current": "現在",
     "guest": "ゲスト",
     "health": "ヘルス",
     "home": "ホーム",
@@ -173,8 +185,7 @@
     "switchWorkspaceShort": "切り替え",
     "systemAdmin": "システム管理者",
     "systemAdminInitials": "管理",
-    "team": "チーム",
-    "todos": "ToDo",
+    "systemAdminShort": "管理",
     "tokens": "APIトークン",
     "triage": "トリアージ",
     "types": "チケットタイプ",
@@ -183,13 +194,17 @@
     "viewProfile": "プロフィールを見る",
     "virusScanning": "ウイルススキャン",
     "reactionSettings": "絵文字リアクション",
+    "git": "Git",
     "webhooks": "Webhook",
     "wiki": "Wiki",
     "workspaceMenuNamed": "ワークスペースメニュー：{name}",
     "workspaces": "ワークスペース",
     "yourWorkspaces": "あなたのワークスペース",
     "noProjects": "プロジェクトはまだありません",
-    "notes": "メモ"
+    "noStarredProjects": "スター付きのプロジェクトはありません",
+    "notes": "メモ",
+    "workflows": "ワークフロー",
+    "places": "場所"
   },
   "shell": {
     "newTicket": "新しいチケット",
@@ -227,6 +242,8 @@
     "name": "名前",
     "email": "メールアドレス",
     "emailReadOnly": "ここではメールアドレスを変更できません。",
+    "timezoneSearch": "都市・地域・時差で検索",
+    "timezoneEmpty": "一致するタイムゾーンがありません。",
     "timezone": "タイムゾーン",
     "language": "言語",
     "theme": "テーマ",
@@ -613,7 +630,8 @@
         "closeDialog": "ダイアログまたはパレットを閉じる",
         "pickUpCard": "カードを持ち上げる／下ろす",
         "moveCard": "持ち上げたカードを移動",
-        "cancelDrag": "ドラッグをキャンセル"
+        "cancelDrag": "ドラッグをキャンセル",
+        "focusFormatting": "書式メニューに移動（エディターで選択中）"
       }
     },
     "previousAnnouncement": "前のお知らせ",
@@ -621,6 +639,39 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "git": {
+      "connectionName": "接続名は1〜80文字で入力してください",
+      "installationRequired": "GitHubのインストールIDを入力してください",
+      "installationNotGranted": "このGitHubインストールはこのワークスペースに許可されていません。サーバー管理者にGITHUB_APP_INSTALLATIONSへの追加を依頼してください。",
+      "tokenRequired": "GitLabのアクセストークンが必要です",
+      "saveFailed": "保存できませんでした。もう一度お試しください。",
+      "connectionNotFound": "接続が見つかりません",
+      "projectNotFound": "プロジェクトが見つかりません",
+      "mappingNotFound": "リポジトリのマッピングが見つかりません",
+      "noRepository": "このプロジェクトにはリポジトリがマッピングされていません。ワークスペースの設定 → Webhookでマッピングしてください。",
+      "repoFormat": "owner/repo（GitHub）またはプロジェクトのフルパス（GitLab）を入力してください",
+      "repoFormatGithub": "GitHubのリポジトリはowner/repoの形式で入力してください",
+      "repoFormatGitlab": "GitLabのプロジェクトはグループを含むフルパスで入力してください",
+      "repoTaken": "このリポジトリはこの接続ですでにマッピングされています",
+      "urlRejected": "このGitサーバーのアドレスは使用できません",
+      "tooLarge": "Gitプロバイダーの応答が大きすぎます",
+      "timeout": "Gitプロバイダーが時間内に応答しませんでした",
+      "unreachable": "Gitプロバイダーに接続できませんでした",
+      "requestFailed": "Gitプロバイダーがリクエストを拒否しました（HTTP {status}）",
+      "badResponse": "Gitプロバイダーから想定外の応答がありました",
+      "appNotConfigured": "このサーバーではGitHub Appが設定されていません",
+      "appKeyInvalid": "このサーバーのGitHub Appの秘密鍵が正しくありません",
+      "backfillFailed": "{mappings}件中{failures}件のリポジトリで取り込みに失敗しました。サーバー管理者にログの確認を依頼してください。",
+      "url": {
+        "invalid": "GitサーバーのURLを正しく入力してください",
+        "query": "GitサーバーのURLにクエリやフラグメントは含められません",
+        "unresolved": "Gitサーバーのアドレスが見つかりません",
+        "blocked": "このGitサーバーのアドレスはブロックされています",
+        "privateNetwork": "このホストはプライベートネットワーク上にあります。サーバー管理者にGITLAB_PRIVATE_HOSTSへの追加を依頼してください。",
+        "cleartextPublic": "公開Gitサーバーにはhttpsが必要です"
+      },
+      "statusNotInProject": "そのステータスはこのプロジェクトのワークフローで使われていません"
+    },
     "projects": {
       "spaceLinkedElsewhere": "このスペースは別のプロジェクトにリンクされています。先にそのプロジェクトでリンクを解除してください。"
     },
@@ -634,12 +685,6 @@
       "photoUnavailable": "利用できなくなった写真があります。もう一度追加してください",
       "photoFailed": "この写真は処理できませんでした",
       "notReceived": "写真を受信できませんでした。もう一度お試しください"
-    },
-    "todos": {
-      "sourceNotFound": "この項目はToDoに追加できません",
-      "notFound": "ToDoが見つかりません",
-      "empty": "内容を入力してください",
-      "tooLong": "ToDoが長すぎます"
     },
     "invalidInput": "入力が正しくありません",
     "internal": "問題が発生しました",
@@ -724,13 +769,24 @@
       "attendeesInvalid": "参加者はこのワークスペースのメンバーである必要があります",
       "createFailed": "会議を作成できませんでした。",
       "agendaExists": "この会議にはすでに議題ページがあります。",
+      "nextExists": "このミーティングの次回はすでに作成されています。",
       "agendaRecreated": "この会議の議題ページは他のユーザーによって再作成されました。再読み込みして確認してください。",
       "conflict": "編集中にこの会議が変更されました。入力した内容はそのまま残っています。再読み込みして他の変更を確認してから、もう一度保存してください。",
+      "actionItemCarried": "このアクションアイテムは次回に繰り越されました。次回のミーティングで変更してください。",
       "actionItemConverted": "チケットに変換済みのアクションアイテムは変更できません。",
       "dateRequired": "会議の日付または開始時刻が必要です。",
       "archived": "この会議はアーカイブされています。変更する前に復元してください。",
       "reorderTarget": "アクションアイテムは、ちょうど1つの別のアイテムの隣に移動してください。",
-      "dateNeedsStart": "この会議には開始時刻が設定されています。日程を変更するには新しい開始時刻も指定してください。"
+      "dateNeedsStart": "この会議には開始時刻が設定されています。日程を変更するには新しい開始時刻も指定してください。",
+      "audienceNotConfirmed": "議題ページにチケットのタイトルを表示することを確認してください。",
+      "agendaHasDraft": "議題ページに未公開の下書きがあります。先に公開するか破棄してください。",
+      "placeTaken": "この場所は、その時間帯の一部がすでに予約されています。",
+      "bookingForbidden": "この予約の日時や場所を変更できるのは、作成者かワークスペースのオーナーだけです。",
+      "seriesClash": "次の日はこの場所がすでに予約されています：{dates}",
+      "seriesTooLong": "繰り返し会議は最大{max}回までです。",
+      "seriesEndsBeforeStart": "繰り返しの終了日が最初の会議より前になっています。",
+      "seriesNoFollowUp": "繰り返し会議では「次回のミーティングを作成」を使用できません。",
+      "leaveNotFound": "この休暇の登録は存在しません。"
     },
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
@@ -761,6 +817,12 @@
       "invalidContent": "メモにサポートされていない内容が含まれています。",
       "tooLong": "メモが長すぎます。",
       "changed": "このメモは別の場所で更新されました。再読み込みしてください。"
+    },
+    "places": {
+      "nameTaken": "同じ名前の場所がすでにあります。",
+      "notFound": "場所が見つかりません。",
+      "archived": "この場所はアーカイブされているため予約できません。",
+      "saveFailed": "場所を保存できませんでした。"
     }
   },
   "filters": {
@@ -942,6 +1004,10 @@
     "statusColorTodo": "スレート",
     "statusColorProgress": "ブルー",
     "statusColorDone": "グリーン",
+    "statusColorAmber": "アンバー",
+    "statusColorRed": "レッド",
+    "statusColorPurple": "パープル",
+    "statusColorPink": "ピンク",
     "addStatus": "ステータスを追加",
     "archiveStatus": "アーカイブ",
     "restoreStatus": "復元",
@@ -1037,13 +1103,7 @@
     "automationRecipeHotBugComment": "緊急バグへのコメント",
     "automationRecipeHotBugCommentDesc": "優先度が最高の新しいバグにコメントしてトリアージを促します。",
     "automationRecipeUse": "使う",
-    "transitionsTitle": "ステータス遷移",
-    "transitionsHint": "各チケットタイプで許可されるステータス変更です。ルールがないタイプはどこへでも移動できます。ルールがある場合はチェックした移動のみ可能です。必須フィールドは移動前に値が必要です。",
-    "transitionsUnrestricted": "ルールはまだありません — このタイプではすべてのステータス変更が許可されます。チェックすると制限が始まります。",
-    "transitionsSave": "遷移を保存",
-    "transitionsSaved": "遷移を保存しました",
-    "transitionsType": "チケットタイプ",
-    "transitionsRequires": "必須:",
+    "automationRecipeSelected": "レシピ「{name}」を使用中 — 入力内容を確認して保存してください。",
     "automationRecipeStartWork": "作業開始",
     "automationRecipeStartWorkDesc": "チケット上で1クリックすると「進行中」に移動します。",
     "automationRecipeTriageBug": "バグをトリアージ",
@@ -1084,10 +1144,68 @@
     "endpointSecretTitle": "「{name}」のシークレット",
     "endpointSecretDescription": "プロバイダの送信先を {url}に設定し、このシークレットを貼り付けてください。一度だけ表示されます。今すぐコピーしてください。",
     "endpointSecretLabel": "署名シークレット",
+    "automationRecipePrReadyProgress": "ドラフト解除 → 進行中",
+    "automationRecipePrReadyProgressDesc": "ドラフトのプルリクエストがレビュー可能になったら、未着手のチケットを「進行中」にします。",
+    "automationRecipePrReviewRequested": "レビュー依頼 → ステータス変更",
+    "automationRecipePrReviewRequestedDesc": "レビューが依頼されたら、チケットをレビュー用のステータスにします。",
+    "automationRecipePrChangesRequested": "修正依頼 → 進行中",
+    "automationRecipePrChangesRequestedDesc": "レビュアーが修正を依頼したら、チケットを「進行中」に戻します。",
+    "automationRecipePrApproved": "承認 → ステータス変更",
+    "automationRecipePrApprovedDesc": "プルリクエストが承認されたら、チケットを選んだステータスにします。",
+    "ruleFieldPrDraft": "プルリクエストがドラフト",
+    "ruleFieldOpenPullRequests": "未完了のプルリクエスト数",
+    "ruleValueYes": "はい",
+    "ruleValueNo": "いいえ",
+    "gitPresetsTitle": "ワークフローのプリセット",
+    "gitPresetsHint": "プルリクエストの動きに合わせてチケットを自動で移動します。選んで内容を確認し、保存してください。",
+    "gitSyncTitle": "双方向Git同期",
+    "gitSyncHint": "リポジトリを接続すると、Agile がイベントを受信してチケットを移動し、チケットのブランチ作成や PR へのチケットリンクのコメントを行います。",
+    "githubAppNotConfigured": "サーバー全体用のGitHub Appが設定されていない（GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY）ため、GitHub接続ではまだブランチ作成やコメントができません。",
+    "gitConnectionName": "接続名",
+    "gitProvider": "プロバイダー",
+    "githubProviderName": "GitHub",
+    "gitlabProviderName": "GitLab",
+    "repoBranchPlaceholder": "main",
+    "gitBaseUrl": "APIベースURL",
+    "gitInstallationId": "インストールID",
+    "gitToken": "アクセストークン",
+    "gitGithubHint": "サーバーのGitHub AppのインストールIDを使用してください。事前にサーバー管理者がこのワークスペースに許可する必要があります。",
+    "gitGitlabHint": "APIとリポジトリの読み書き権限を持つプロジェクトまたはグループのアクセストークンを使用してください。暗号化して保存され、再表示されることはありません。",
+    "addGitConnection": "接続を追加",
+    "gitConnectionCreated": "接続を追加しました",
+    "gitConnectionDeleted": "接続を削除しました",
+    "deleteGitConnection": "削除",
+    "deleteGitConnectionTitle": "{name}接続を削除しますか？",
+    "deleteGitConnectionBody": "リポジトリのマッピングも削除されます。既存のチケットリンクは残り、新しいブランチやコメントは停止します。",
+    "gitEnabled": "有効",
+    "backfillGit": "PRを取り込み",
+    "gitBackfillQueued": "取り込みをキューに入れました",
+    "gitBackfillDone": "取り込みが完了しました（{count}件リンク）",
+    "gitLastBackfill": "最終取り込み {date}",
+    "gitNeverBackfilled": "未取り込み",
+    "gitNoConnections": "Git接続はまだありません。",
+    "gitPageHint": "ENG-12 のようなキーで、ブランチやプルリクエストをチケットに紐づけます。",
+    "gitWebhookSetup": "Webhookを設定",
+    "gitWebhookCreated": "Webhookを作成しました。このリポジトリのイベントが届くようになります。",
+    "gitWebhookExists": "Webhookは設定済みです。",
+    "gitWebhookManual": "このサーバー宛ての手動Webhookがすでにあります。Gitホストで削除してから、もう一度お試しください。",
+    "gitWebhookLocal": "このサーバーのアドレス(APP_URL)がローカルのため、Gitホストから接続できません。",
+    "gitWebhookForbidden": "権限がありません。GitHub:AppにWebhooksの読み取りと書き込み権限を付与してください。GitLab:apiスコープとMaintainerロールのトークンを使用してください。",
+    "gitWebhookFailed": "Webhookを作成できませんでした。Gitホストを確認して、もう一度お試しください。",
+    "repoMappingsTitle": "リポジトリのマッピング",
+    "repoMappingsHint": "各リポジトリを、そのチケットを扱うプロジェクトにリンクします。ブランチ作成とPRコメントはこのマッピングを使います。",
+    "repoProject": "プロジェクト",
+    "repoFullName": "リポジトリ",
+    "repoDefaultBranch": "デフォルトブランチ",
+    "addRepoMapping": "マッピングを追加",
+    "repoMappingCreated": "マッピングを追加しました",
+    "repoMappingDeleted": "マッピングを削除しました",
+    "deleteRepoMapping": "削除",
+    "gitNoMappings": "リポジトリはまだマッピングされていません。",
     "automationRecipePrMergedDone": "PRマージ → 完了",
-    "automationRecipePrMergedDoneDesc": "リンクされたプルリクエストがマージされると、チケットを完了に移動します。",
+    "automationRecipePrMergedDoneDesc": "リンクされたプルリクエストがマージされ、ほかに未完了のものがなければ、チケットを「完了」にします。",
     "automationRecipePrOpenedProgress": "PR作成 → 進行中",
-    "automationRecipePrOpenedProgressDesc": "リンクされたプルリクエストが作成されると、チケットを進行中に移動します。",
+    "automationRecipePrOpenedProgressDesc": "ドラフトではないプルリクエストが開かれたら、未着手のチケットを「進行中」にします。",
     "automationRecipePrChecksFailedComment": "チェック失敗 → コメント",
     "automationRecipePrChecksFailedCommentDesc": "プルリクエストのCIチェックが失敗するとチケットにコメントします。",
     "chatPresetsTitle": "チャットアプリ",
@@ -1138,6 +1256,9 @@
       "pr_merged": "プルリクエストのマージ",
       "pr_closed": "プルリクエストのクローズ",
       "pr_checks_failed": "プルリクエストのチェック失敗",
+      "pr_review_requested": "プルリクエストのレビュー依頼",
+      "pr_changes_requested": "プルリクエストの修正依頼",
+      "pr_approved": "プルリクエストの承認",
       "webhook_received": "Webhookの受信",
       "ticket_field_changed": "項目の変更",
       "ticket_linked": "チケットのリンク",
@@ -1179,9 +1300,7 @@
     "endpointSetup": {
       "github": "リポジトリの Settings → Webhooks で URL とシークレットを入力し、「Let me select individual events」を選んで上記のイベントにチェックを入れます。",
       "gitlab": "プロジェクトの Settings → Webhooks で URL を入力し、シークレットを「Secret token」に設定して、上記のトリガーにチェックを入れます。",
-      "gitea": "リポジトリの設定で URL とシークレットを指定した Webhook を追加し、カスタムイベントを選びます。CI の結果を読み取るのは GitHub と GitLab のみです。",
-      "forgejo": "リポジトリの設定で URL とシークレットを指定した Webhook を追加し、カスタムイベントを選びます。CI の結果を読み取るのは GitHub と GitLab のみです。",
-      "generic": "x-agile-token ヘッダーにシークレットを指定するか、本文の HMAC-SHA256 を x-agile-signature に指定して JSON を送信します。"
+      "generic": "x-agile-token ヘッダーにシークレットを指定するか、本文の HMAC-SHA256 を x-agile-signature に指定して JSON を送信します。他のツールからのデプロイは、type が \"deployment\" の署名付き JSON 本文と x-agile-delivery-id ヘッダーを送信してください。"
     },
     "endpointDeliveries": "最近の受信",
     "endpointNoDeliveries": "まだ記録はありません。",
@@ -1195,7 +1314,57 @@
       "invalid_payload": "エラー：本文が正しい JSON ではありません",
       "rate_limited": "エラー：リクエストが多すぎます",
       "failed": "エラー：保存できませんでした。プロバイダーから再送してください。"
-    }
+    },
+    "ruleMissingStatus": "存在しないかアーカイブされたステータスを使っています: {statuses}。ルールを編集して別のステータスを選んでください。",
+    "typesWorkflowsHint": "種別ごとのステータス遷移は次の画面で設定します:",
+    "gitConnectRepository": "リポジトリを接続",
+    "gitStepConnection": "接続",
+    "gitStepRepository": "リポジトリ",
+    "gitStepStatuses": "ステータス",
+    "gitStepTest": "テスト",
+    "gitUseConnection": "この接続を使う",
+    "gitNewConnection": "または新しい接続を追加",
+    "gitConnectionsTitle": "接続",
+    "gitLoadingRepositories": "リポジトリを読み込み中…",
+    "gitSearchRepositories": "リポジトリを検索",
+    "gitNoRepositories": "リポジトリが見つかりません。接続がアクセスできる範囲を確認してください。",
+    "gitRepositoriesTruncated": "表示されるのは最初の500件です。それ以外は名前を入力してください。",
+    "gitTypeRepository": "名前を直接入力する",
+    "gitSelected": "選択中",
+    "gitStatusesHint": "プルリクエストの動きに合わせて {project} のチケットを移動します。プロジェクトの自動化ルールになるため、このプロジェクトの他のリポジトリにも適用されます。",
+    "gitStatusOpened": "PR が作成されたとき",
+    "gitStatusMerged": "PR がマージされたとき",
+    "gitStatusNoMove": "変更しない",
+    "gitWorkspaceRulesNote": "ワークスペース全体のプルリクエストルールも実行されます。想定外の移動があれば自動化を確認してください。",
+    "gitRuleOpened": "PR 作成時にチケットを移動",
+    "gitRuleReady": "PR レビュー準備完了時にチケットを移動",
+    "gitRuleMerged": "PR マージ時にチケットを移動",
+    "gitFlowBack": "戻る",
+    "gitFlowNext": "次へ",
+    "gitFlowDone": "完了",
+    "gitSendTest": "テスト送信",
+    "gitTestHint": "テストを送信してから「完了」を選びます。数秒でリポジトリの下に結果が表示されます。表示されない場合は再読み込みしてください。",
+    "gitTestSent": "テストを依頼しました。少し待って再読み込みすると届いたことを確認できます。",
+    "gitTestMissing": "このリポジトリには自動作成の Webhook がありません。先に「Webhook を設定」を選んでください。",
+    "gitTestFailed": "テストを送信できませんでした。GitLab ではプロジェクトに1件以上のコミットが必要です。",
+    "gitWebhookRemoved": "Git ホストから Webhook を削除しました",
+    "gitWebhookRemoveFailed": "Webhook を削除できませんでした。Git ホストで削除してください。",
+    "repoLastEvent": "最後のイベント: {event}（{date}）",
+    "repoHealth": {
+      "ok": "正常",
+      "warning": "チケットキーを確認",
+      "error": "失敗",
+      "waiting": "イベント未受信",
+      "off": "無効"
+    },
+    "repoHealthHint": {
+      "warning": "ブランチ名か PR タイトルに実在するチケットキーを入れてください。",
+      "error": "テストを送信してください。再び失敗する場合は Git ホストの配信ログとサーバーログを確認してください。",
+      "waiting": "「Webhook を設定」の後に「テスト送信」を選んでください。拒否されたリクエストは Git ホストの配信ログにのみ表示されます。",
+      "off": "同期を再開するには接続を有効にしてください。"
+    },
+    "gitAdvanced": "詳細設定",
+    "gitAdvancedHint": "手動で設定する受信エンドポイントです。接続したリポジトリには不要です。"
   },
   "ai": {
     "title": "AI",
@@ -1321,7 +1490,9 @@
     "groupOther": "その他の更新",
     "archiveAction": "アーカイブ",
     "unarchiveAction": "アーカイブ解除",
-    "snoozedUntilLabel": "{when}までスヌーズ中"
+    "snoozedUntilLabel": "{when}までスヌーズ中",
+    "markReadAction": "既読にする",
+    "snoozeAction": "後で通知"
   },
   "reports": {
     "title": "レポート",
@@ -1509,7 +1680,8 @@
     "notSaved": "未保存",
     "wasStatus": "移動前: {status}",
     "undo": "元に戻す",
-    "undoNamed": "{label} の移動を元に戻す"
+    "undoNamed": "{label} の移動を元に戻す",
+    "moveNotAllowed": "移動できません"
   },
   "admin": {
     "publishAnnouncement": "お知らせを公開",
@@ -2155,6 +2327,7 @@
     "ticketFallback": "チケット",
     "resizeTicket": "チケットパネルの幅を変更",
     "ticketDetails": "チケットの詳細",
+    "editOnFullPage": "完全なページで編集",
     "ticketUnavailable": "このチケットは利用できません。削除されたか、アクセス権がない可能性があります。",
     "ticketLoadFailed": "そのチケットを読み込めませんでした。",
     "tryAgain": "再試行",
@@ -2466,6 +2639,9 @@
     "filterColumnAssignee": "担当者",
     "filterColumnPoints": "ポイント",
     "createBranch": "ブランチを作成",
+    "createBranchInGit": "Gitでブランチを作成",
+    "branchCreatedInGit": "ブランチ {branch} を作成しました",
+    "branchAlreadyExists": "ブランチ {branch} はすでに存在します",
     "cloneTicket": "チケットを複製",
     "ticketCloned": "チケットを複製しました",
     "trash": "ゴミ箱",
@@ -2517,8 +2693,15 @@
       "active": "進行中",
       "failed": "失敗",
       "checksFailed": "チェック失敗",
+      "reviewRequested": "レビュー依頼中",
+      "changesRequested": "修正依頼",
+      "approved": "承認済み",
       "success": "成功",
-      "unknown": "不明"
+      "unknown": "不明",
+      "deploying": "デプロイ中",
+      "deployed": "デプロイ済み",
+      "deployFailed": "デプロイ失敗",
+      "deployCanceled": "デプロイ中止"
     },
     "activityDevLink": "開発リンク",
     "activityDevLinkAdded": "{label}をリンクしました",
@@ -2550,7 +2733,40 @@
     "devLinkRemove": "リンクを削除",
     "devLinkRemoveTitle": "{key} からこのリンクを削除しますか？",
     "devLinkRemoveBody": "「{label}」はこのチケットに表示されなくなり、以降のイベントでも再追加されません。",
-    "devLinkRemoved": "リンクを削除しました"
+    "devLinkRemoved": "リンクを削除しました",
+    "showAllFields": "すべての項目を表示",
+    "showFewerFields": "項目を減らす",
+    "showEmptyFields": "空の項目を表示（{count}）",
+    "hideEmptyFields": "空の項目を隠す",
+    "planning": "計画",
+    "context": "関連情報",
+    "leaveCommentShortcut": "コメントを入力…（M）",
+    "changeParent": "親を変更",
+    "gitStatus": {
+      "open": "{kind} オープン",
+      "draft": "{kind} ドラフト",
+      "merged": "{kind} マージ済み",
+      "checksFailed": "チェック失敗",
+      "changesRequested": "変更をリクエスト"
+    },
+    "requiredTitle": "必須項目を入力",
+    "requiredBody": "このステータス変更には次の値が必要です。新しいステータスと一緒に保存されます。",
+    "requiredSubmit": "保存して移動",
+    "requiredNoLabels": "このプロジェクトにはまだラベルがありません。",
+    "transitionNotAllowed": "このチケットタイプでは、このステータス変更は許可されていません。",
+    "transitionNotPermitted": "このチケットのステータスをこのように変更する権限がありません。",
+    "transitionSubtasksOpen": "先にすべてのサブタスクを完了してください。",
+    "transitionRequires": "このステータス変更には次の入力が必要です: {fields}",
+    "noSharedStatus": "選択したすべてのチケットで使えるステータスがありません。選択を減らすか、同じステータスのチケットを選んでください。",
+    "transitionField": {
+      "title": "タイトル",
+      "description": "説明",
+      "assigneeId": "担当者",
+      "startDate": "開始日",
+      "dueDate": "期日",
+      "estimate": "見積もり",
+      "labels": "ラベル"
+    }
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
@@ -2591,6 +2807,7 @@
     "daysLeft": "残り{days}日",
     "sprintProgressAria": "{name}の進捗",
     "ticketsDone": "{total}件中{completed}件完了",
+    "pointsDone": "{total}ポイント中{completed}ポイント完了",
     "viewed": "閲覧",
     "noRecentTickets": "最近閲覧したチケットはありません。",
     "noStarredTickets": "スター付きのチケットはまだありません。",
@@ -2623,6 +2840,16 @@
     "deleteLabelTitle": "このラベルを削除しますか？",
     "deleteLabelBody": "このラベルが付いたチケットからラベルが外れます。この操作は元に戻せません。",
     "dangerZone": "危険な操作",
+    "tabMembers": "メンバー",
+    "tabWorkflow": "ワークフロー",
+    "tabFields": "フィールド",
+    "tabReleases": "リリース",
+    "tabTemplates": "テンプレート",
+    "tabDocs": "ドキュメント",
+    "tabsLabel": "プロジェクト設定タブ",
+    "unsavedChangesTitle": "未保存の変更",
+    "unsavedChangesBody": "保存されていない変更があります。このタブを保存せずに離れますか？",
+    "leaveTab": "保存せずに離れる",
     "archiveDescription": "アーカイブすると、復元されるまでこのプロジェクトは読み取り専用になります。",
     "archiveProject": "プロジェクトをアーカイブ",
     "archiveTitle": "{name}をアーカイブしますか？",
@@ -2931,7 +3158,11 @@
     "copyLinkFailed": "リンクをコピーできませんでした",
     "copyLink": "リンクをコピー",
     "carriedOverHint": "完了時に持ち越されたチケット",
-    "exportCsv": "CSVをエクスポート"
+    "exportCsv": "CSVをエクスポート",
+    "columnPoints": "完了ポイント",
+    "ticketSummary": "全 {total} 件、未完了 {open} 件",
+    "pointSummary": "{done} / {total}",
+    "actionsFor": "{name} の操作"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",
@@ -3041,6 +3272,30 @@
     "truncated": "該当するチケットが多いため、最初の500件のみ表示しています。フィルターで絞り込んでください。"
   },
   "meetings": {
+    "markDone": "完了: {name}",
+    "carriedOver": "次回に繰り越し済み",
+    "previousOutcomes": "前回の結果",
+    "createNext": "次回のミーティングを作成",
+    "openNext": "次回のミーティングを開く",
+    "series": "ミーティングの系列",
+    "previousMeeting": "前回",
+    "nextMeeting": "次回",
+    "when": "日時",
+    "notSet": "未設定",
+    "sectionSchedule": "スケジュール",
+    "sectionPeople": "参加者",
+    "sectionWhere": "場所",
+    "sectionOrganize": "分類",
+    "peopleCount": "{count}人",
+    "menuManage": "管理",
+    "menuShare": "共有",
+    "menuDanger": "注意が必要な操作",
+    "menuEdit": "編集",
+    "menuOrder": "並び順",
+    "actionsFor": "{name}の操作",
+    "attachmentDownload": "ダウンロード",
+    "deleteItemTitle": "アクションアイテムを削除しますか？",
+    "deleteItemBody": "「{name}」はこのミーティングから削除されます。",
     "project": "プロジェクト",
     "noProject": "プロジェクトなし",
     "projectRequired": "先にプロジェクトを選択してください",
@@ -3167,7 +3422,69 @@
     "attachmentDeleted": "添付ファイルを削除しました",
     "attachmentDelete": "削除",
     "deleteAttachmentTitle": "この添付ファイルを削除しますか？",
-    "deleteAttachmentBody": "「{name}」は会議から削除されます。"
+    "deleteAttachmentBody": "「{name}」は会議から削除されます。",
+    "suggestionsTitle": "議題の候補（{count}件）",
+    "suggestionsBlocked": "ブロック中",
+    "suggestionsOverdue": "期限超過",
+    "suggestionsDone": "最近完了",
+    "suggestionsAdd": "議題に追加",
+    "suggestionsAdded": "{count, plural, =0 {すでに議題に含まれています} other {#件を議題に追加しました}}",
+    "suggestionsConflict": "追加しましたが、同時に議題ページが変更されました。ページを確認してください。",
+    "suggestionsWarnTitle": "チケットのタイトルを議題に追加しますか？",
+    "suggestionsWarnBody": "このプロジェクトは閲覧制限されています。プロジェクトを閲覧できなくても議題ページを読める人には、チケットのキーとタイトルが表示されます。",
+    "suggestionsWarnConfirm": "追加する",
+    "cancel": "キャンセル",
+    "place": "場所",
+    "noPlace": "一覧の場所を使わない",
+    "placeWithCapacity": "{name}（{capacity}席）",
+    "bookingLocked": "この予約の日時や場所を変更できるのは、作成者かワークスペースのオーナーだけです。その他の項目は編集できます。",
+    "allPlaces": "すべての場所",
+    "chipPlace": "場所: {name}",
+    "viewPlaces": "場所",
+    "freePlaces": "空いている場所",
+    "noFreePlaces": "その時間に空いている場所はありません。",
+    "findFreePlaces": "空きを探す",
+    "previousDay": "前の日",
+    "nextDay": "次の日",
+    "noPlaces": "場所がまだありません",
+    "managePlaces": "場所を管理",
+    "archivedPlace": "{name}（アーカイブ済み）",
+    "repeat": {
+      "label": "繰り返し",
+      "never": "繰り返さない",
+      "daily": "毎日",
+      "weekly": "毎週",
+      "monthly": "毎月",
+      "ends": "終了",
+      "afterCount": "回数を指定",
+      "onDate": "日付を指定",
+      "count": "会議の回数",
+      "endDate": "終了日",
+      "applyTo": "変更の適用先",
+      "thisOnly": "この会議のみ",
+      "thisAndFollowing": "この会議以降すべて",
+      "archiveFollowing": "この会議以降をアーカイブ",
+      "archiveFollowingTitle": "この会議以降をすべてアーカイブしますか？",
+      "archiveFollowingBody": "予約していた場所は解放されます。各会議は後で個別に復元できます。"
+    },
+    "viewPeople": "メンバー",
+    "people": {
+      "compare": "比較するメンバー（最大{max}人）",
+      "show": "表示",
+      "onLeave": "休暇中",
+      "onLeaveNamed": "{name}（休暇中）",
+      "myLeave": "自分の休暇",
+      "from": "開始日",
+      "to": "終了日",
+      "addLeave": "休暇を追加",
+      "noLeave": "現在または今後の休暇はありません。",
+      "removeLeave": "休暇（{range}）を削除",
+      "calendarOf": "表示するカレンダー",
+      "everyone": "全員",
+      "myCalendar": "自分のカレンダー",
+      "busy": "予定あり",
+      "unavailableCount": "{count}人が参加困難"
+    }
   },
   "roadmap": {
     "title": "ロードマップ",
@@ -3309,7 +3626,8 @@
     "baselineLeftScope": "範囲外へ",
     "baselineTruncated": "現在のフィルターは1,000件を超えるため、この差分は最初の1,000件のみを対象とします。",
     "baselinePickOne": "ベースラインを選ぶと、保存時からの変更を確認できます。",
-    "baselineDiffMeta": "「{name}」: 保存時 {beforeCount}件 · 現在 {now}件"
+    "baselineDiffMeta": "「{name}」: 保存時 {beforeCount}件 · 現在 {now}件",
+    "moreActions": "その他の操作"
   },
   "wikiHome": {
     "spaceCount": "{count}件のスペース",
@@ -3642,6 +3960,20 @@
   "showcase": {
     "title": "コンポーネントショーケース",
     "subtitle": "Warm Paperデザインシステム。ページを作る前にここで確認してください。",
+    "pageFrame": "ページの枠",
+    "pageHeaderCapped": "PageHeader（最大1200px）",
+    "pageHeaderWide": "PageHeader（全幅）",
+    "pageHeaderHint": "左寄せの本文枠、区切り線は全幅",
+    "pageBodyCapped": "PageBody、左寄せ・最大1200px",
+    "pageBodyWide": "PageBody、全幅",
+    "pageFrameSettings": "設定とフォーム（カードは最大2xl）",
+    "pageFrameSettingsBody": "1200pxのPageBody内、最大2xlのセクションカード",
+    "pageFrameReading": "閲覧（WikiPageFrame、PageHeaderなし）",
+    "pageFrameReadingBody": "専用フレーム内の閲覧カラム",
+    "pageFrameFullHeight": "全高（Chat、Notes）",
+    "pageFrameFullHeightList": "リストカラム",
+    "pageFrameFullHeightBody": "カラムレイアウトが画面全体を埋めます",
+    "pageFrameSkeleton": "読み込みスケルトン（PageSkeleton）",
     "groupFoundations": "基盤",
     "groupTickets": "チケット",
     "groupBoard": "ボードと計画",
@@ -4749,42 +5081,6 @@
     "add": "追加",
     "editNamed": "{label}を編集"
   },
-  "todos": {
-    "title": "ToDo",
-    "meta": "このリストはあなただけが見られます。",
-    "placeholder": "ToDoを追加…",
-    "newAria": "新しいToDo",
-    "editAria": "ToDoを編集",
-    "add": "追加",
-    "save": "保存",
-    "cancel": "キャンセル",
-    "openList": "未完了のToDo",
-    "doneList": "完了したToDo",
-    "done": "完了",
-    "emptyOpen": "未完了のToDoはありません",
-    "markDone": "完了にする: {name}",
-    "reopen": "未完了に戻す: {name}",
-    "edit": "編集: {name}",
-    "delete": "削除: {name}",
-    "deleteTitle": "このToDoを削除しますか？",
-    "deleteDescription": "この操作は元に戻せません。リンク先は変わりません。",
-    "confirmDelete": "削除",
-    "deleted": "ToDoを削除しました",
-    "alreadyOpen": "この項目の未完了のToDoがすでにあります",
-    "loadMore": "さらに読み込む",
-    "loadFailed": "読み込めませんでした",
-    "saveFailed": "保存できませんでした。もう一度お試しください。",
-    "addToTodo": "ToDoに追加",
-    "added": "ToDoに追加しました",
-    "alreadyAdded": "すでにToDoにあります",
-    "editLink": "編集",
-    "markAsDone": "完了にする",
-    "markUndone": "未完了に戻す",
-    "openLink": "リンクを開く: {name}",
-    "fromTicket": "{target}をフォローアップする",
-    "fromPage": "{target}を読む",
-    "fromComment": "{target}の{name}さんのコメントに返信する"
-  },
   "landing": {
     "metadata": {
       "title": "計画・開発・ドキュメントをひとつに",
@@ -5113,7 +5409,7 @@
       "points": {
         "agenda": "アジェンダ、参加者、結論をWikiの1ページに。",
         "actions": "アクションアイテムを<mark>ワンクリックでチケットに</mark>。",
-        "devLinks": "GitHub、GitLab、Gitea、Forgejoのプルリクエストの状態をチケットで確認。"
+        "devLinks": "GitHub、GitLabのプルリクエストの状態をチケットで確認。"
       },
       "demo": {
         "meeting": "スプリント計画",
@@ -5130,7 +5426,7 @@
       "title": "決めたルールが、きちんと守られる。",
       "description": "ルールは一度決めれば、あとはボードが適用。例外はすべて記録に残ります。",
       "points": {
-        "transitions": "チケットの種別ごとに、許可する遷移と必須項目を設定。",
+        "transitions": "プロジェクトごとに、許可する遷移とその条件を設定。",
         "blocking": "<mark>ブロック中のチケットがうっかり完了になりません</mark>。",
         "override": "リードは上書き可能。誰が行ったかは履歴に残ります。"
       },
@@ -5180,13 +5476,13 @@
       "demo": {
         "planTitle": "一日の計画",
         "totalIdle": "実行中なし",
-        "totalRunning": "12 分実行中",
+        "totalRunning": "09:00 から実行中",
         "start": "開始",
-        "end": "終了 12 分",
+        "end": "停止",
         "meeting": "スプリント計画",
         "upcoming": "予定",
         "teamTitle": "チーム",
-        "covered": "カバー 3 時間 10 分",
+        "covered": "現在",
         "coveredIdle": "…"
       }
     },
@@ -5291,7 +5587,7 @@
       },
       "git": {
         "title": "ブランチを、対応するチケットのそばで確認",
-        "description": "Webhook で GitHub、GitLab、Gitea、Forgejo と連携します。",
+        "description": "Webhook で GitHub、GitLab と連携します。",
         "cards": {
           "one": {
             "title": "コマンドをコピー"
@@ -5508,11 +5804,195 @@
           "action": "挿入"
         }
       }
+    },
+    "home": {
+      "title": "仕事を計画し、知識を残す。",
+      "text": "チケット、スプリント、Wikiを、自社サーバーで動くひとつのワークスペースに。",
+      "runCta": "自社サーバーで動かす",
+      "builtCta": "標準機能を見る",
+      "board": {
+        "title": "スプリント7のボード",
+        "todo": "未着手",
+        "progress": "進行中",
+        "done": "完了",
+        "cards": {
+          "export": "レポートのCSV出力",
+          "reminder": "招待のリマインドメール",
+          "sso": "シングルサインオンを追加",
+          "search": "検索を高速化",
+          "backups": "毎晩のバックアップ",
+          "japanese": "日本語検索"
+        }
+      },
+      "wiki": {
+        "label": "Wikiページ",
+        "title": "サインインの仕組み",
+        "text": "アカウントは招待制です。シングルサインオンは任意で、新しいユーザーは作成されません。",
+        "tracked": "作業は <ticket>ENG-14</ticket> で管理しているため、チケットを開けばこの決定がわかります。"
+      },
+      "bandCaption": "チケットと、その背景を説明するページが結び付くので、決定事項が埋もれません。",
+      "stepsTitle": "導入は3ステップ",
+      "steps": {
+        "reach": {
+          "title": "1. お問い合わせ",
+          "text": "チームについて教えてください。"
+        },
+        "image": {
+          "title": "2. Dockerイメージを受け取る",
+          "text": "アプリとデプロイ用ファイルをまとめてお渡しします。"
+        },
+        "run": {
+          "title": "3. 起動する",
+          "text": "自社サーバーでDocker Composeを使って起動します。"
+        }
+      },
+      "contact": "お問い合わせ",
+      "teamTitle": "チーム全員のためのワークスペース",
+      "team": {
+        "plan": {
+          "title": "スプリントを計画",
+          "text": "順位付きバックログ、ドラッグ＆ドロップのボード、ロードマップで次の作業がわかります。"
+        },
+        "delivery": {
+          "title": "開発を前に進める",
+          "text": "リリース、会議、アクション項目、レポート。"
+        },
+        "docs": {
+          "title": "書き残すのは一度だけ",
+          "text": "下書き、版の履歴、ページ権限を備えたWikiを、チケットと結び付けられます。"
+        },
+        "people": {
+          "title": "チームを運営",
+          "text": "メンバーを招待し、役割とプロジェクトの権限を設定して、負荷を調整できます。"
+        }
+      },
+      "builtTitle": "標準機能",
+      "built": {
+        "tickets": {
+          "title": "チケット",
+          "text": "独自の種類・項目・ワークフロー、チェックリスト、作業ログ、CSV出力。"
+        },
+        "search": {
+          "title": "検索",
+          "text": "全文検索と日本語検索、コマンドパレット、ショートカット。"
+        },
+        "calendar": {
+          "title": "カレンダー",
+          "text": "期限と会議を月表示。個人用iCalフィードにも対応。"
+        },
+        "reports": {
+          "title": "レポート",
+          "text": "バーンダウン、ベロシティ、累積フロー、サイクルタイム、作業負荷。"
+        },
+        "automations": {
+          "title": "自動化",
+          "text": "18のトリガー、16のアクション、14のひな形、テスト実行。"
+        },
+        "integrations": {
+          "title": "連携",
+          "text": "REST API、署名付きWebhook、GitHub、GitLab、Slack、Discord、Teams。"
+        },
+        "ai": {
+          "title": "自前のAI",
+          "text": "OpenAI互換サーバーを接続して、下書き、要約、チャットを利用。"
+        },
+        "security": {
+          "title": "セキュリティ",
+          "text": "メールコード、任意のSSOと2要素認証、アップロードのウイルススキャン。"
+        },
+        "personal": {
+          "title": "日次プラン",
+          "text": "タイマーとノートで個人の予定を管理。"
+        },
+        "importer": {
+          "title": "移行",
+          "text": "JiraとConfluenceのコマンドラインインポーター。"
+        }
+      },
+      "chooseTitle": "自分たちで運用",
+      "choose": {
+        "data": "データは自社サーバーに残ります。",
+        "invite": "招待された人だけが利用できます。",
+        "language": "英語と日本語で使えます。",
+        "ai": "AIを使うかどうか、接続先をどこにするかを選べます。"
+      },
+      "avoidTitle": "向いていない場合",
+      "avoid": {
+        "hosted": "ホスティング型サービスを求めている。サーバー、更新、バックアップは自分で管理します。",
+        "editing": "リアルタイムの共同編集が必要。",
+        "offline": "オフライン編集やネイティブのモバイルアプリが必要。",
+        "signup": "公開サインアップやプラグインマーケットが必要。"
+      },
+      "archTitle": "構成はシンプル",
+      "archText": "アプリ、ワーカー、PostgreSQL、ファイルストレージを、HTTPSプロキシの背後で動かします。",
+      "arch": {
+        "browser": {
+          "title": "ブラウザ",
+          "text": "チーム"
+        },
+        "proxy": {
+          "title": "HTTPSプロキシ",
+          "text": "公開の入口"
+        },
+        "app": {
+          "title": "アプリ",
+          "text": "Next.js"
+        },
+        "worker": {
+          "title": "ワーカー",
+          "text": "バックグラウンド処理"
+        },
+        "db": {
+          "title": "PostgreSQL",
+          "text": "データとジョブキュー"
+        },
+        "storage": {
+          "title": "RustFS",
+          "text": "S3ファイル保存"
+        },
+        "smtp": {
+          "title": "SMTPサーバー",
+          "text": "メール"
+        },
+        "ai": {
+          "title": "AIサーバー",
+          "text": "任意・自前"
+        },
+        "label": "ブラウザからHTTPSプロキシを経てアプリとファイル保存へ。アプリとワーカーはPostgreSQLとストレージを共有し、ワーカーがメールを送ります"
+      },
+      "testsTitle": "テスト結果を公開",
+      "unit": "件の単体・結合テストに合格、失敗0件",
+      "e2e": "件のE2Eテストに合格、失敗0件、1件スキップ",
+      "coverage": "行カバレッジ",
+      "testsNote": "{date}の記録。命令82.74%、分岐74.04%、関数79.61%。E2EテストはCIではなくローカルで実行します。",
+      "feedbackTitle": "改善を続けています",
+      "feedbackText": "不具合や足りない機能はありませんか？組み込みのフィードバックページで、報告や機能要望、投票、返信ができます。製品は改善を続けます。",
+      "docsTitle": "決める前にドキュメントを",
+      "docsText": "セットアップ、日々の使い方、設計はすべて文書化されています。どこからでもお読みください。",
+      "guides": {
+        "user-guide": {
+          "title": "ユーザーガイド",
+          "text": "チームでの日々の使い方。"
+        },
+        "docker": {
+          "title": "Dockerガイド",
+          "text": "手元のマシンで動かす。"
+        },
+        "architecture": {
+          "title": "アーキテクチャ",
+          "text": "全体の構成。"
+        },
+        "runbook": {
+          "title": "運用手順書",
+          "text": "バックアップ、リリース、管理。"
+        }
+      },
+      "docsCta": "ドキュメントを読む"
     }
   },
   "dayPlan": {
     "title": "一日の計画",
-    "meta": "一日の予定を立て、タイマーを動かし、レポートを読む",
+    "meta": "一日の予定を立て、タイマーを動かし、最近の作業を確認する",
     "previousDay": "前の日",
     "nextDay": "次の日",
     "pickDay": "日付を選ぶ",
@@ -5520,11 +6000,11 @@
     "working": "更新中…",
     "visibility": {
       "title": "非表示にしない限り、このワークスペースの全員に表示されます",
-      "body": "非表示にしない限り、一日の計画に追加した内容は、制限されたプロジェクトやページのタイトルも含めて、このワークスペースの全員に見えます。招待された会議は自動で表示されます。",
+      "body": "非表示にしない限り、一日の計画に追加した内容はこのワークスペースの全員に見えます。アクセスできないタイトルは「閲覧できません」と表示されます。招待された会議は自動で表示されます。",
       "short": "ワークスペースに公開"
     },
     "carryover": {
-      "title": "昨日やり残した項目が {count} 件あります",
+      "title": "やり残した項目が {count} 件あります",
       "move": "今日に移す"
     },
     "empty": {
@@ -5536,8 +6016,12 @@
     "hidden": "非表示",
     "hide": "他の人から隠す",
     "show": "他の人に表示",
+    "blocked": "ブロック中",
+    "markBlocked": "ブロック中にする",
+    "clearBlocker": "ブロックを解除",
     "start": "開始",
-    "end": "終了",
+    "stop": "停止",
+    "since": "{time} から",
     "running": "実行中",
     "moveUp": "上へ",
     "moveDown": "下へ",
@@ -5551,17 +6035,34 @@
       "startedAt": "開始",
       "endedAt": "終了",
       "endedHint": "空欄のままなら実行中のままです。",
+      "stepHint": "時刻は 30 分刻みで変更します。変更した時刻だけが保存されます。",
       "invalid": "終了は開始より後にしてください。",
       "save": "保存",
       "delete": "削除"
     },
+    "plannedTime": "予定時刻",
+    "plannedDialog": {
+      "title": "予定時刻",
+      "description": "任意です。チームにはそれぞれのタイムゾーンで表示されます。予定時刻のない項目は、選んだ日に表示されます。",
+      "startsAt": "開始",
+      "endsAt": "終了",
+      "stepHint": "時刻は 30 分刻みで変更します。",
+      "invalid": "開始と終了の両方を設定し、終了を開始より後にしてください。",
+      "clear": "予定時刻を削除",
+      "cancel": "キャンセル",
+      "save": "保存"
+    },
+    "blockerDialog": {
+      "title": "ブロック",
+      "description": "非公開メモとは違い、チームに見える短い理由です。",
+      "reasonLabel": "理由",
+      "placeholder": "何がブロックしていますか？",
+      "invalid": "短い理由を入力してください（200 文字まで）。",
+      "clear": "ブロックを解除",
+      "cancel": "キャンセル",
+      "save": "保存"
+    },
     "report": {
-      "title": "日次レポート",
-      "csv": "CSV",
-      "items": "項目の時間",
-      "meetings": "会議",
-      "span": "カバー時間",
-      "spanHint": "重なった作業は一度だけ数えます",
       "meetingsTitle": "会議",
       "noMeetings": "この日の会議はありません。",
       "allDay": "終日",
@@ -5570,21 +6071,21 @@
     "addLabel": "検索して追加",
     "addPlaceholder": "チケット・ページ・コメントを検索…",
     "add": "追加",
-    "addHidden": "非表示で追加",
-    "noMatches": "一致する項目はありません。",
     "searching": "検索中…",
+    "addTextPlaceholder": "テキスト項目を追加（例: サポート当番）…",
     "source": {
       "ticket": "チケット",
       "page": "ページ",
       "comment": "コメント",
       "page_comment": "ページコメント",
-      "meeting": "会議"
+      "meeting": "会議",
+      "text": "テキスト"
     },
     "addToDayPlan": "一日の計画に追加",
     "startWorking": "作業を開始",
-    "endWorking": "作業を終了",
+    "endWorking": "作業を停止",
     "startedToast": "タイマーを開始しました",
-    "endedToast": "タイマーを終了しました",
+    "endedToast": "タイマーを停止しました",
     "addedToast": "一日の計画に追加しました",
     "openPlan": "一日の計画を開く",
     "saveFailed": "保存できませんでした。もう一度お試しください。",
@@ -5600,12 +6101,10 @@
     },
     "notice": {
       "title": "追加する前に",
-      "body": "一日の計画に追加した内容は、制限されたプロジェクトやページのタイトルも含めて、このワークスペースの全員に見えます。招待された会議は自動で表示されます。非公開にしたいものは、非表示にするか記録しないでください。",
+      "body": "一日の計画に追加した内容は、非表示にしない限りこのワークスペースの全員に見えます。アクセスできないタイトルは「閲覧できません」と表示されます。招待された会議は自動で表示されます。非公開にしたいものは、非表示にするか記録しないでください。",
       "confirm": "理解しました",
       "cancel": "今はしない"
     },
-    "teamTitle": "チーム",
-    "teamMeta": "誰が何をしているかを 24 時間のラインで",
     "teamHint": "ブロックにカーソルを合わせるかフォーカスすると詳細が出ます。",
     "teamNoTitle": "役職なし",
     "teamEmptyTitle": "まだ誰も一日の計画を使っていません",
@@ -5621,25 +6120,36 @@
       "ticket": "チケット",
       "page": "ページ",
       "meeting": "会議",
+      "planned": "予定",
       "now": "現在"
     },
+    "teamTabs": {
+      "list": "リスト",
+      "timeline": "タイムライン"
+    },
+    "teamPhase": {
+      "now": "現在",
+      "next": "次",
+      "unfinished": "未完了",
+      "done": "完了"
+    },
+    "teamYou": "あなた",
+    "teamUnscheduledNote": "予定時刻のない項目は、担当者が選んだ日に表示されます。",
     "teamPersonColumn": "メンバー",
+    "teamViewLabel": "チーム表示の切り替え",
+    "teamZoom": "タイムラインの拡大・縮小",
+    "teamZoomIn": "拡大",
+    "teamZoomOut": "縮小",
+    "teamZoomFit": "全体表示",
     "teamListAria": "各自の作業内容",
     "teamNoPlan": "この日の予定はありません。",
     "range": {
       "title": "期間レポート",
       "from": "開始",
       "to": "終了",
-      "person": "対象",
       "run": "レポートを表示",
-      "csv": "CSV",
-      "items": "項目の時間",
-      "meetings": "会議",
-      "span": "カバー時間",
-      "source": "対象",
-      "time": "時間",
       "empty": "この期間の記録はありません。",
-      "showing": "{name}（{from} ～ {to}）",
+      "showing": "{from} ～ {to}",
       "reversed": "終了日が開始日より前です。"
     },
     "runningNow": "実行中",
@@ -5648,11 +6158,17 @@
     "editNote": "メモを編集",
     "showSessions": "セッションを表示（{count}）",
     "hideSessions": "セッションを隠す",
-    "teamLink": "チームの一日を見る",
     "tabs": {
-      "day": "日",
+      "day": "自分の一日",
+      "team": "チーム",
       "reports": "レポート"
-    }
+    },
+    "modeText": "テキスト入力",
+    "modeSearch": "作業を検索",
+    "addModeAria": "追加する内容",
+    "visibleState": "公開",
+    "visibilityHint": "追加する項目を他の人に表示するかどうか",
+    "noMatchesHint": "一致する項目はありません。「テキスト入力」でそのまま追加できます。"
   },
   "docsSite": {
     "metadata": {
@@ -5738,6 +6254,18 @@
     "tooMany": "写真は {max} 枚まで追加できます"
   },
   "projectChat": {
+    "editShort": "編集",
+    "copyCode": "コードをコピー",
+    "continue": "続きを生成",
+    "continuePrompt": "直前の回答を途切れたところから続けてください。",
+    "dropFiles": "ドロップして添付",
+    "charCount": "{count} / {max}",
+    "showAll": "すべて表示",
+    "folders": "フォルダー",
+    "projects": "プロジェクト",
+    "collapseSidebar": "サイドバーを閉じる",
+    "expandSidebar": "サイドバーを開く",
+    "recents": "最近",
     "noProject": "プロジェクトなし",
     "projectPicker": "プロジェクト",
     "emoji": "絵文字",
@@ -5923,5 +6451,125 @@
     "discard": "変更を破棄",
     "discardConfirm": "このノートの未保存の変更を破棄しますか？元に戻せません。",
     "emptyBody": "このノートは空です。"
+  },
+  "timezoneAlert": {
+    "body": "お使いのコンピューターは <strong>{computer}</strong> ですが、設定は <strong>{settings}</strong> です。日時は設定に従って表示されます。",
+    "use": "{zone} を使う",
+    "dismiss": "閉じる"
+  },
+  "createMenu": {
+    "create": "作成",
+    "ticket": "チケット",
+    "page": "Wikiページ",
+    "sprint": "{key} のスプリント",
+    "meeting": "ミーティング",
+    "pageTitle": "新しいWikiページ",
+    "pageDescription": "スペースを選んでページ名を入力すると、エディターが開きます。",
+    "noSpaces": "編集できるスペースがまだありません。",
+    "space": "スペース",
+    "titleLabel": "タイトル",
+    "cancel": "キャンセル",
+    "submit": "ページを作成",
+    "sprintTitle": "スプリントを作成",
+    "sprintCreated": "{name} を計画しました"
+  },
+  "workflows": {
+    "hint": "ワークフローは、ステータスとその間で許可する遷移のまとまりです。プロジェクトごとに選びます。",
+    "workflow": "ワークフロー",
+    "defaultName": "{name}(ワークスペースの既定)",
+    "newName": "新しいワークフロー名",
+    "create": "ワークフローを作成",
+    "created": "ワークフローを作成しました",
+    "name": "名前",
+    "defaultHint": "個別に選んでいないすべてのプロジェクトとチケット種別で使われます。常にすべてのステータスを含みます。",
+    "usageHint": "ワークフローはプロジェクト設定で選びます。",
+    "unused": "このワークフローを使うプロジェクトはまだありません。",
+    "allTypes": "すべてのチケット種別",
+    "statusesTitle": "ステータス",
+    "orderHint": "「ステータス」ページで設定した順に表示します。",
+    "addStatus": "ステータスを追加",
+    "fromAny": "どのステータスからも許可",
+    "canMoveTo": "移動先",
+    "canMoveFrom": "{status}から移動できるステータス",
+    "viaAny": "{status}にはどのステータスからも移動できます",
+    "moveUp": "{status}を上へ",
+    "moveDown": "{status}を下へ",
+    "removeStatus": "{status}を外す",
+    "noTransitions": "許可された遷移がまだありません。「ステータス」で選んでください。",
+    "anyStatus": "任意のステータス",
+    "transition": "{from} → {to}",
+    "addCondition": "条件を追加",
+    "editCondition": "条件を編集",
+    "addConditionFor": "{transition}に条件を追加",
+    "editConditionFor": "{transition}の条件を編集",
+    "conditionsHint": "画面、一括編集、API、自動化、Gitなど、チケットを移動するすべての操作に適用されます。",
+    "whoTitle": "移動できる人",
+    "whoHint": "選んだうちのいずれか。何も選ばなければ、チケットを編集できる全員です。",
+    "actor": {
+      "assignee": "担当者",
+      "reporter": "報告者",
+      "lead": "プロジェクトリード",
+      "owner": "ワークスペースオーナー"
+    },
+    "mustTitle": "満たすべき条件",
+    "field": {
+      "title": "タイトル",
+      "description": "説明",
+      "assigneeId": "担当者",
+      "startDate": "開始日",
+      "dueDate": "期限",
+      "estimate": "見積もり",
+      "labels": "ラベル"
+    },
+    "subtasksDone": "すべてのサブタスクが完了",
+    "afterTitle": "移動後の処理",
+    "afterAssign": "担当者を設定",
+    "afterAssignNone": "変更しない",
+    "departed": "退出したメンバー",
+    "afterComment": "コメントを追加",
+    "applyConditions": "適用",
+    "summaryWho": "移動できる人: {who}",
+    "summaryMust": "満たすべき条件: {items}",
+    "summaryAssign": "移動後に担当者を設定",
+    "summaryComment": "移動後にコメントを追加",
+    "save": "ワークフローを保存",
+    "saved": "ワークフローを保存しました",
+    "discard": "変更を破棄",
+    "delete": "ワークフローを削除",
+    "deleted": "ワークフローを削除しました",
+    "deleteBlocked": "削除する前に、プロジェクトへの割り当てを解除してください。",
+    "cancel": "キャンセル",
+    "mappingTitle": "チケットを別のステータスへ移動",
+    "mappingBody": "ワークフローに含まれなくなるステータスにチケットがあります。それぞれの移動先を選んでください。",
+    "mappingNoTarget": "影響を受けるすべてのワークフローに共通するステータスがないため、まとめて移動できません。ステータスを追加してやり直してください。",
+    "mappingRow": "{status}({count}件)",
+    "mappingChoose": "ステータスを選択",
+    "mappingConfirm": "チケットを移動して保存",
+    "projectTitle": "ワークフロー",
+    "projectHint": "チケット種別ごとの指定は、すべての種別への指定より優先されます。",
+    "projectReadOnly": "ワークフローを変更できるのはワークスペースオーナーだけです。",
+    "manageLink": "ワークフローを管理",
+    "inheritDefault": "ワークスペースの既定",
+    "inheritProject": "すべての種別と同じ",
+    "assigned": "ワークフローを更新しました",
+    "transitionsTitle": "遷移",
+    "dashedHint": "破線の移動先は、そのステータスが「どのステータスからも許可」のため移動できます。"
+  },
+  "places": {
+    "hint": "会議で予約できる会議室などの場所",
+    "name": "名前",
+    "capacity": "定員",
+    "note": "メモ",
+    "add": "場所を追加",
+    "save": "保存",
+    "archive": "アーカイブ",
+    "restore": "復元",
+    "archived": "アーカイブ済み",
+    "added": "場所を追加しました",
+    "saved": "場所を保存しました",
+    "archivedToast": "場所をアーカイブしました",
+    "restoredToast": "場所を復元しました",
+    "empty": "場所はまだありません。",
+    "seats": "{count}席"
   }
 }

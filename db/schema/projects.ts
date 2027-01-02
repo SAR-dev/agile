@@ -59,6 +59,7 @@ export const projects = pgTable(
     unique("projects_workspace_key_uq").on(t.workspaceId, t.key),
     index("projects_workspace_idx").on(t.workspaceId),
     check("projects_chat_name_length", sql`char_length(${t.chatName}) between 1 and 30`),
+    check("projects_name_length_check", sql`char_length(trim(${t.name})) between 1 and 15`),
     check("projects_cycle_weeks_range", sql`${t.cycleWeeks} between 1 and 12`),
     check("projects_next_ticket_number_positive", sql`${t.nextTicketNumber} >= 1`),
   ],

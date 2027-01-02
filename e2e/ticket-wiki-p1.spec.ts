@@ -11,6 +11,7 @@ test("E10: watching and unwatching an ticket persists", async ({ page }) => {
   await page.goto(`/w/demo/tickets/${key}`);
   const before = await watcherCount(key);
   expect(before).toBeGreaterThan(0); // the reporter is a watcher
+  await page.getByRole("button", { name: /^Watchers:/ }).click();
   await page.getByRole("button", { name: /^Watching / }).click();
   await expect(page.getByText("Stopped watching")).toBeVisible();
   // Read the persisted state directly: PPR pages may briefly serve a cached render.
@@ -115,8 +116,8 @@ test("E14: the side sheet and full page render the same ticket data", async ({ p
   const key = await createTicketWithKeyboard(page, `Parity ${Date.now()}`);
   await page.goto(`/w/demo/p/DEMO/board?selected=${key}`);
   const sheet = page.locator('[data-slot="ticket-sheet"]');
-  await expect(sheet.getByRole("heading", { name: key })).toBeVisible();
-  const sheetSummary = (await sheet.locator("h1").textContent())?.trim() ?? key;
+  await expect(sheet.getByRole("link", { name: key, exact: true })).toBeVisible();
+  const sheetSummary = (await sheet.locator("h2").first().textContent())?.trim() ?? key;
   await expect(sheet.getByText(`Parity`, { exact: false }).first()).toBeVisible();
 
   await page.goto(`/w/demo/tickets/${key}`);
@@ -140,7 +141,7 @@ test("E12: archiving an ticket removes it from board, list and search but keeps 
   await page.goto("/w/demo/p/DEMO/tickets");
   await expect(page.getByText(summary)).toHaveCount(0);
   await page.goto(`/w/demo/search?q=${encodeURIComponent(summary)}`);
-  await expect(page.getByText("No results. Check the spelling or clear a filter.")).toBeVisible();
+  await expect(page.getByText("No results. Check the spelling or clear a filter.").first()).toBeVisible();
 
   // The ticket is no longer viewable, but its activity history is retained.
   expect(await ticketEventFields(key)).toEqual(expect.arrayContaining([{ type: "field_changed", field: "deleted" }]));

@@ -1,7 +1,7 @@
 ---
 
 name: browser-dev
-description: How to launch and visually debug this app in a browser with seeded/demo data, and how to drive Playwright/Chromium yourself to screenshot pages (desktop/mobile, en/ja) and probe layout bugs. Use this skill whenever you need to start the dev server, sign in locally, look at a page, check a UI change by eye, take screenshots, debug overflow/overlap/hit-testing, or run a single e2e spec — i.e. any browser-based verification beyond reading code.
+description: How to launch and visually debug this app in a browser with seeded/demo data, and how to drive Playwright/Chromium yourself to screenshot pages (desktop, en/ja) and probe layout bugs. Use this skill whenever you need to start the dev server, sign in locally, look at a page, check a UI change by eye, take screenshots, debug overflow/overlap/hit-testing, or run a single e2e spec — i.e. any browser-based verification beyond reading code.
 ---
 
 # Browser verification: seeded sign-in, Playwright screenshots
@@ -87,7 +87,7 @@ http://localhost:4000/showcase is the component catalogue: every `components/ui`
 
 ## 5. Playwright/Chromium screenshots and probes
 
-Use the repo's own `playwright` devDependency (already installed; `chromium.launch()` works headless here — verified). Write the script in the repo root, run it with plain `node`, delete it afterwards (or keep agent scripts in `/tmp/opencode/` — but then imports won't resolve, so run from repo root and clean up). Minimal pattern — desktop+mobile × en+ja, section-by-section:
+Use the repo's own `playwright` devDependency (already installed; `chromium.launch()` works headless here — verified). Write the script in the repo root, run it with plain `node`, delete it afterwards (or keep agent scripts in `/tmp/opencode/` — but then imports won't resolve, so run from repo root and clean up). Minimal pattern — desktop × en+ja, section-by-section:
 
 ```js
 // shot.mjs — run from repo root: node shot.mjs  (server must be on :4000, see §2)
@@ -98,7 +98,6 @@ const browser = await chromium.launch({ headless: true });
 
 for (const [name, viewport, extra] of [
   ["desktop", { width: 1280, height: 950 }, {}],
-  ["mobile", { width: 390, height: 844 }, { isMobile: true, hasTouch: true }],
 ]) {
   for (const locale of ["en", "ja"]) {
     const ctx = await browser.newContext({
@@ -135,8 +134,7 @@ Variants worth knowing:
 
 - **Element shot:** `await page.locator("…").screenshot({ path })` — auto-scrolls to the element. Prefer role/label locators (`getByRole`, `getByLabel`) over CSS.
 - **Full page:** `page.screenshot({ fullPage: true })` (what `scripts/screenshots.ts` uses for every app route).
-- **Signed-in pages:** create the session first (§3 option 2), then reuse the same context. For most routes the repo already has this: start a production build on :4000, then `pnpm screenshots` seeds, logs in, and captures all documented routes (desktop 1280×900; `SCREENSHOT_VIEWPORT=mobile` for 390×844, `SCREENSHOT_ONLY=board` to filter, `SCREENSHOT_BASE_URL=http://localhost:4000` to reuse the running production server instead of spawning `next dev` on 3100). Output: `screenshots/{desktop,mobile}/*.png` + `report.json`.
-- **Touch emulation:** context `{ isMobile: true, hasTouch: true }` (as in `scripts/screenshots.ts`).
+- **Signed-in pages:** create the session first (§3 option 2), then reuse the same context. For most routes the repo already has this: start a production build on :4000, then `pnpm screenshots` seeds, logs in, and captures all documented routes (desktop 1280×900; `SCREENSHOT_ONLY=board` to filter, `SCREENSHOT_BASE_URL=http://localhost:4000` to reuse the running production server instead of spawning `next dev` on 3100). Output: `screenshots/desktop/*.png` + `report.json`.
 - **Reduced motion:** context `{ reducedMotion: "reduce" }`, or per-page `page.emulateMedia({ media: "screen", reducedMotion: "reduce" })`. The app's `prefers-reduced-motion` CSS block should neutralise motion — emulate it to confirm nothing animates/overlaps.
 - **Layout probes** (run before guessing from pixels):
 
@@ -173,7 +171,7 @@ pnpm exec playwright test e2e/login.spec.ts -g "sign in with an email code"   # 
 
 ## 7. Visual-check checklist
 
-- [ ] Both widths: 1280px desktop and 390px mobile (touch) — layout, wrapping, tap targets.
+- [ ] Desktop 1280px — layout, wrapping, hit targets.
 - [ ] Both locales: `en` and `ja` (`NEXT_LOCALE` cookie). Japanese changes line breaks, button widths, and overflow behaviour (see `design-system`); a page that fits in English may not in Japanese.
 - [ ] Reduced motion on: no animation should be visible or break layout.
 - [ ] Ignore in screenshots: any sticky-nav overlap at the very top of a section shot — scroll a little and re-shoot rather than "fixing" the app for them. Use `elementFromPoint` (§5) to confirm it's the nav before dismissing a real overlap. Capture from a production build so there is no dev badge.

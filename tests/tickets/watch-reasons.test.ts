@@ -68,7 +68,8 @@ describe("watch reasons (F5)", () => {
       assigneeId: s.member.id,
     });
 
-    await createComment(s.memberCtx, s.workspace.id, created.key, { body: "hi @fourth@example.test look" });
+    // Mention resolution is case-insensitive for both emails and names.
+    await createComment(s.memberCtx, s.workspace.id, created.key, { body: "hi @FOURTH@EXAMPLE.TEST look" });
     await createComment(s.fourth ? s.ctxFor(s.fourth.id) : s.ownerCtx, s.workspace.id, created.key, { body: "thanks" });
 
     const detail = await getByKey(s.ownerCtx, s.workspace.id, created.key);

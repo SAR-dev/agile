@@ -1,104 +1,54 @@
 # Features
 
-A snapshot of what Agile provides today. For step-by-step usage, see the [User guide](user-guide.md); for technical background, see [Architecture](architecture.md).
+A concise, code-verified map of what Agile provides today. For step-by-step usage, see the [User guide](user-guide.md); for plain-language terms, the [Glossary](glossary.md); for edge-case behavior, the [Behavior reference](behavior-reference.md); and for illustrated technical design, the [Architecture guide](architecture/README.md).
 
-## Workspaces, projects and access
+## 1. Access & navigation
 
-- **Workspaces** contain projects, wiki spaces, members and settings.
-- **Projects** have keys (for example `ENG`), settings, templates, components and releases.
-- **Workspace roles:** owner and member.
-- **Invitation-only access** by email; no public sign-up.
-- **Project access:** open to all workspace members by default, or restricted with per-project roles (lead, member, viewer) and access requests.
-- **Access control** is documented as a [decision tree](permission-tree.md).
+- **Invitation-only membership:** no public sign-up or self-service workspace creation; passwordless sign-in by 6-digit email code or single-use magic link, optional OIDC SSO and TOTP 2FA with recovery codes, session view/revocation and Postgres-backed rate limits.
+- **Persistent app shell:** collapsible rail, contextual sidebars, top bar with breadcrumbs, language/theme switchers and notification bell, ; desktop only — mobile will be a separate application; remembers the last workspace and project.
+- **Home views, Dashboard and Project Overview:** assigned to me, watching, mentions, active sprints, recent/starred/activity/saved views; sprint progress, "needs attention", my work, next release, upcoming meetings and linked docs.
+- **Search and shortcuts:** full-text and Japanese trigram search with ticket-key lookup and `key:`/`status:`/`assignee:`/`label:`-style filters; `⌘K` command palette, `/`, `C`, `E`, `M`, `?` and `G` chords, keyboard card dragging and starring of projects, spaces and pages.
 
-## Tickets and planning
+## 2. Workspaces & tickets
 
-- **Ticket types:** task, bug, story, epic and subtask, with workspace-managed statuses.
-- **Ticket fields:** assignee, watchers, priority, labels, estimate, due date, component, release and per-project custom fields (text, number, select, user, date, checkbox).
-- **Rich text:** shared TipTap editor for descriptions, wiki pages and comments, with mentions, ticket chips, media, code blocks and diagrams (draw.io embed when configured, plus Mermaid and PlantUML in editor content).
-- **Collaboration:** threaded comments with reactions, mentions, close/reopen threads, one pinned summary thread per ticket, checklists and worklogs.
-- **Attachments** on tickets, comments, pages and meetings, permission-checked and stored in S3-compatible object storage.
-- **Links:** ticket relations (blocks, relates, duplicates) and dev links to pull requests and branches.
-- **Workflow rules** with transition checks, blocking enforcement and required fields.
-- **Ticket templates**, CSV export and soft delete for recoverable content.
+- **Workspaces and projects:** roles `owner`/`member`, projects with short keys, primary leads, icons, components, releases, project/ticket templates and archive/restore. Project access is open by default or restricted via `projects.restricted` with `lead`/`member`/`viewer` grants, access requests, role presets and bulk member management; inaccessible resources return 404. See the [permission tree](permission-tree.md).
+- **Workflow configuration:** workspace-managed statuses (`todo`/`doing`/`done`), custom ticket types with parent rules, workflows (transitions and conditions) chosen per project or ticket type, custom fields (text, number, select, user, date, checkbox), labels, per-project reaction emojis and a 5 GB default storage quota.
+- **Tickets:** type, status, priority, assignee, reporter, watchers, parent, sprint, labels, estimate, dates, component, release, custom fields and fractional rank; optimistic-concurrency conflict protection.
+- **Collaboration:** shared TipTap editor with a full preset for descriptions/wiki pages and a light preset for comments (mentions, `#KEY` chips, inline images, code blocks); threaded comments with reactions, close/reopen, one pinned summary, checklists and worklogs.
+- **Ticket tools:** saved filters and views, ~25 filter chips, sortable table with CSV export, bulk edit, clone, cross-project move, reschedule, triage queue, ticket relations (`blocks`/`relates`/`duplicates`), development links to branches/PRs/MRs/commits/deployments with CI checks, activity feed, watchers, soft delete/restore, baselines and manual automation buttons.
 
-## Boards, backlog and sprints
+## 3. Planning & delivery
 
-- **Board** with drag-and-drop status changes.
-- **Backlog** with fractional ranking and sprint planning.
-- **Sprints:** create, start, complete and roll over unfinished work, with history.
-- **Sprint reports** with burndown, scope changes and CSV export.
-- **Delivery views:** epics view, roadmap timeline, calendar, triage queue, meetings with action items, baselines, and flow/team/plan reports.
+- **Board and backlog:** drag-and-drop status changes, grouping by status/assignee/epic, swimlanes, inline creation and staged pending moves with conflict detection; fractional-ranked backlog and sprint planning.
+- **Sprints:** create, start (one active per project), complete and roll unfinished work to backlog/another/new sprint, with `sprint_ticket_history`, outcome tracking and optional automatic sprint cycles.
+- **Delivery views:** epics, interactive Gantt roadmap (drag to reschedule, resize dates, draw dependencies), calendar, releases with lifecycle, project docs, baselines with exact scope diff and sprint reports (burndown, scope changes, velocity, cumulative flow, capacity, CSV).
+- **Analytics reports:** eight views grouped as Flow (Aging WIP, Cycle and lead time, Time in status, Created vs resolved, Throughput), Team (Workload) and Plan (Sprint commitment, Estimate accuracy), with shared filters and CSV export.
+- **Meetings:** list and month/week calendar, kinds, Zoom/Meet/Teams links, agenda wiki page, attendees, outcomes, ranked action items with one-click ticket conversion, reminders and archive/restore.
 
-## Wiki
+## 4. Knowledge, files & personal
 
-- **Spaces** with access controls and starring.
-- **Hierarchical pages** with drafts, conflict-aware publishing and version history with restore.
-- **Templates** (built-in and custom per space).
-- **Page links, backlinks, ticket references, labels, comments, reactions and attachments.**
-- **Closed and pinned comment threads**, as on tickets.
-- **Page-level permissions**, print view, view counters and verification/review tools.
+- **Wiki spaces:** `none`/`view`/`edit`/`admin` ACL, starring, watching, project link, archive/restore; nested pages with page-level permissions and a lazy tree above 300 pages.
+- **Pages and publishing:** per-user drafts, three-way block-level merge on publish with conflict panels, immutable version history with inline/side-by-side diff and restore, six global built-in templates plus workspace-wide custom templates, links by target id, backlinks, ticket references, labels, anchored/closed/pinned comments, reactions, attachments, verification and stale-page review, print view, view counters and Markdown export.
+- **Attachments and media:** two-phase presigned uploads to private S3-compatible storage with 25 MB file / 5 GB workspace limits, MIME sniffing, blocked extensions, ClamAV scanning, per-context image policies and thumbnails, background video compression, permission-checked downloads with an embed-reference guard, and a workspace storage browser.
+- **Personal workspace:** day plan with timers, notes, optional planned times in half hours, plain-text items, team-visible blockers, carryover from the last planned day and hidden items, plus your own range history — no hour totals, durations, exact session times or CSV anywhere; team view that opens on a now/next/done list and a 24-hour timeline, never revealing hidden items, notes or unauthorized titles; one global private `/notes` notebook with drag ordering and no uploads or embeds.
+- **Notifications:** 17 event types, per-type in-app/email preferences, live SSE bell with polling fallback, inbox with read/snooze/archive, immediate email or 08:00 local daily digest (with heavy-watcher batching), due-date and stale-page alerts, and a rotatable personal `.ics` feed for due tickets, sprint boundaries and attended meetings.
 
-## Personal productivity
+## 5. AI & integrations
 
-- **To-do list**, private per user and workspace, with links back to source items.
-- **Day plan** with timers, notes, carryover and reports.
-- **Team view** for shared day timelines; hidden items stay private.
-- **Private notes** (`/notes`): one notebook per user with a wiki-style text and formatting editor, title, excerpt and date in a drag-sorted list, and no uploads, embeds or sharing.
+- **Bring your own AI server:** one OpenAI-compatible provider per workspace with an encrypted, write-only API key (optional for keyless local servers); SSRF-guarded URL policy.
+- **AI assistance:** ticket description drafting and wiki page summaries (previews inserted manually), workspace chat with project picker and private per-user folders, context-aware chat from tickets/wiki pages, `@` references (up to five readable tickets or pages), role-aware app help linked to the user guide, chat file uploads, private history with 90-day retention and per-project assistant naming.
+- **REST API v1:** workspace-scoped `agt_` bearer tokens (90-day expiry, `read`/`write` scopes, 300 req/min), OpenAPI 3.1 at `/api/v1/openapi.json`, covering projects, tickets, status transitions, sprints, search, wiki read and token admin.
+- **Webhooks and Git/CI:** signed outbound webhooks with retries, delivery logs, SSRF guard and Slack/Discord/Teams formatting; inbound GitHub/GitLab/generic receivers with HMAC or token verification, deduplication, development links, CI check results and deployments (GitHub/GitLab events or a signed `generic` payload). Board cards show PR/MR status.
+- **Automations and importer:** 18 triggers, condition builder with `if`/`for_each`, 16 action types, 16 starter recipes, due/scheduled scans, recurring tickets from templates, manual custom action buttons, dry-runs and run history; CLI Jira/Confluence importer (CSV, REST, HTML; dry-run, field mapping, reports).
 
-## Notifications
+## 6. Administration & platform
 
-- In-app inbox with read, snooze and archive; email notifications and daily digests.
-- Per-user preferences and due-date alerts.
-- Personal `.ics` calendar feed for due work and attended meetings.
-
-## Integrations, API and automation
-
-- **REST API v1** with workspace-scoped bearer tokens and read/write scopes; OpenAPI document at `/api/v1/openapi.json`.
-- **Outbound webhooks** with signed deliveries, retries and delivery logs.
-- **Chat notifications** to Slack, Discord and Teams-compatible destinations.
-- **Inbound webhooks** from supported Git providers and generic HMAC-verified endpoints, with a recent-delivery list.
-- **CI results** from GitHub and GitLab matched to linked pull/merge requests and commits.
-- **Automations** with triggers, conditions, actions, schedules and manual runs.
-- **Jira/Confluence importer** (CLI migration tool).
-
-## AI assistance (bring your own server)
-
-Each workspace can connect one OpenAI-compatible provider with an encrypted API key. No provider key ships with the app.
-
-- **AI drafting** for ticket descriptions and related flows, reviewed before saving.
-- **Workspace AI chat** at `/w/[ws]/chat`, with a project picker (including "No project"): streamed replies, suggested prompts, copy, folders shared across the workspace, and a private history of your chats labelled by project, ticket or page. Project leads can give the assistant its own name per project.
-- **Context-aware chat** from a ticket page or side panel (ticket, comments, parent, children, linked tickets and mentioning wiki pages, filtered by your access) or a published wiki page (page, open comments, child pages, linked pages and mentioned tickets).
-- **References:** type `@` to attach up to five readable tickets or published wiki pages.
-- **File uploads** in chat: text always; PDFs and images only when a workspace owner enables each switch.
-
-## Identity, accounts and security
-
-- Invitation-only accounts; passwordless sign-in by email code or magic link.
-- Optional OIDC single sign-on and optional TOTP 2FA with recovery codes.
-- Session management (view and revoke) and account settings for profile, security, notifications and workspaces.
-- User deactivation by system admins, which invalidates sessions and API tokens.
-
-## System administration
-
-- Overview, users, workspaces, activity, health, audit and announcements.
-- Image/video processing, virus scanning and reaction emoji settings.
-- System admins hold no workspace memberships; admin controls are a separate plane.
-
-## Platform
-
-- English and Japanese UI, with user-authored content left untranslated.
-- Installable PWA with online-only workspace data.
-- Keyboard-friendly navigation and command palette; Warm Paper design system.
-- Public pages (landing, docs, showcase), social preview metadata, self-hosted Docker deployment and a documented serverless option.
-- Read-only mock API for demos and tests.
+- **Feedback board:** instance-wide `/feedback` outside workspaces with bug/feature posts, votes, replies, statuses, photos and admin moderation.
+- **System administration:** separate `/admin` plane (system admins hold no workspace memberships) with overview, users, workspaces, activity aggregates, health, audit log, announcements, image/video/virus-scan/reaction-emoji settings, plus the operator CLI for workspace bootstrap, admin roles, 2FA and imports.
+- **Localization and design:** English and Japanese UI via `next-intl` (user content untranslated), light/dark/system Warm Paper themes, installable PWA with online-only workspace data, interactive `/showcase`, runtime branding and dynamic social preview images.
+- **Public surfaces and deployment:** landing page, `/docs` site with Japanese fallback/staleness notices, status pages, self-hosted Docker Compose and a documented serverless option using cron sweeps (video compression requires the worker).
+- **Background jobs and mock API:** 13 pg-boss queues (email, digests, cleanup, video, webhooks, reminders, sprint cycles, automation scans) with `/api/jobs/*` sweep equivalents, plus a read-only mock fixture API and mock AI provider for demos and tests.
 
 ## Non-goals
 
-- Public sign-up
-- Offline editing of workspace data
-- Built-in AI provider
-- Native mobile apps
-- Plugin marketplace
-- Real-time co-editing
-- Per-user behavior tracking
+Public sign-up, offline editing of workspace data, real-time co-editing, native mobile apps, per-workspace branding, a built-in AI provider, plugin marketplace and per-user behavior tracking are deliberately out of scope.

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { archiveTypeAction, createTypeAction, reorderTypesAction, restoreTypeAction, updateTypeAction } from "@/app/actions/workspaces";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,6 +32,7 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
   const te = useTranslations("enums");
   const [rows, setRows] = React.useState(initial);
   const [name, setName] = React.useState("");
+  const [createOpen, setCreateOpen] = React.useState(false);
   const [color, setColor] = React.useState<TypeColor>("task");
   const [parentRule, setParentRule] = React.useState<ParentRule>("epic_child");
   const { pending: busy, run: runAction } = useActionFeedback();
@@ -55,6 +57,7 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
     if (!result.ok) return;
     setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
     setName("");
+    setCreateOpen(false);
   };
 
   const saveField = async (row: TicketTypeView, patch: { name?: string; color?: string; parentRule?: ParentRule }): Promise<boolean> => {
@@ -198,52 +201,65 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
           </TableBody>
         </Table>
         {canManage ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void create();
-            }}
-          >
-            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-type-name">{t("statusName")}</Label>
-                <Input id="new-type-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-type-color">{t("statusColor")}</Label>
-                <Select value={color} onValueChange={(value) => setColor(value as TypeColor)}>
-                  <SelectTrigger id="new-type-color" className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {COLORS.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {colorLabel(value)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-type-rule">{t("parentRule")}</Label>
-                <Select value={parentRule} onValueChange={(value) => setParentRule(value as ParentRule)}>
-                  <SelectTrigger id="new-type-rule" className="w-56">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {RULES.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {ruleLabel(value)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-                <Plus className="size-4" /> {t("addType")}
-              </Button>
-            </fieldset>
-          </form>
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-4" /> {t("addType")}
+            </Button>
+            <DialogContent className="sm:max-w-md">
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void create();
+                }}
+                className="contents"
+              >
+                <DialogHeader>
+                  <DialogTitle>{t("addType")}</DialogTitle>
+                </DialogHeader>
+                <fieldset disabled={busy} className="m-0 grid min-w-0 gap-3 border-0 p-0">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-type-name">{t("statusName")}</Label>
+                    <Input id="new-type-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-type-color">{t("statusColor")}</Label>
+                    <Select value={color} onValueChange={(value) => setColor(value as TypeColor)}>
+                      <SelectTrigger id="new-type-color" className="w-32">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {COLORS.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {colorLabel(value)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="new-type-rule">{t("parentRule")}</Label>
+                    <Select value={parentRule} onValueChange={(value) => setParentRule(value as ParentRule)}>
+                      <SelectTrigger id="new-type-rule" className="w-56">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {RULES.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {ruleLabel(value)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <DialogFooter>
+                    <Button type="submit" disabled={busy || !name.trim()}>
+                      {t("addType")}
+                    </Button>
+                  </DialogFooter>
+                </fieldset>
+              </form>
+            </DialogContent>
+          </Dialog>
         ) : null}
       </section>
     </div>

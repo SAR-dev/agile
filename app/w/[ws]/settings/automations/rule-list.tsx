@@ -6,12 +6,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import type { PickerOption } from "@/lib/automations/options";
 import type { RuleView } from "@/lib/automations/service";
+import { missingStatuses } from "@/lib/automations/status-refs";
 import { flattenActions } from "@/lib/automations/tree";
 import { DISABLED_REASONS } from "./rule-constants";
 import { useTriggerLabel } from "./trigger-label";
 
 export function RuleList({
   rows,
+  statusKeys,
   projects,
   members,
   canManage,
@@ -23,6 +25,8 @@ export function RuleList({
   onDelete,
 }: {
   rows: RuleView[];
+  /** Active status keys; empty when they could not be loaded, which flags nothing. */
+  statusKeys: string[];
   projects: PickerOption[];
   members: PickerOption[];
   canManage: boolean;
@@ -85,6 +89,11 @@ export function RuleList({
           </span>
           {!row.enabled && reasonText(row.disabledReason) ? (
             <p className="w-full text-xs text-destructive">{reasonText(row.disabledReason)}</p>
+          ) : null}
+          {statusKeys.length > 0 && missingStatuses(row, statusKeys).length > 0 ? (
+            <p className="w-full text-xs text-destructive">
+              {t("ruleMissingStatus", { statuses: missingStatuses(row, statusKeys).join(", ") })}
+            </p>
           ) : null}
         </li>
       ))}

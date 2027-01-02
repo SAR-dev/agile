@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import type { ReactNode } from "react";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { canUseAiChat } from "@/lib/ai/availability";
 import { listRecurringRules } from "@/lib/automations/service";
@@ -17,24 +19,35 @@ import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { listTicketTemplates } from "@/lib/tickets/templates";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses } from "@/lib/workspaces/statuses";
 import { listTypes } from "@/lib/workspaces/ticket-types";
+import { listWorkflows } from "@/lib/workspaces/workflows";
 import { ArchiveProjectSection } from "./archive-project-section";
 import { ChatNameSection } from "./chat-name-section";
 import { ComponentsClient } from "./components-client";
 import { ProjectFieldsClient } from "./fields-client";
+import { GeneralSettingsClient } from "./general-settings-client";
 import { ProjectIconSection } from "./icon-section-client";
+import { ProjectLabelsClient } from "./labels-settings-client";
 import { ProjectMembersClient } from "./members-client";
-import { ProjectSettingsContent } from "./project-settings-client";
+import { ProjectSettingsTabs } from "./project-settings-tabs";
 import { ProjectSpacesClient } from "./project-spaces-client";
+import { ProjectWorkflowSection } from "./project-workflow-section";
 import { ReleasesClient } from "./releases-client";
+import { SETTINGS_TABS, type SettingsTab } from "./tabs";
 import { TicketTemplatesClient } from "./ticket-templates-client";
+import { WorkflowSettingsClient } from "./workflow-settings-client";
 
-type Props = { params: Promise<{ ws: string; key: string }> };
+type Props = {
+  params: Promise<{ ws: string; key: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
+};
 
 export const instant = false;
 
-export default async function ProjectSettingsPage({ params }: Props) {
+export default async function ProjectSettingsPage({ params, searchParams }: Props) {
   const { ws, key } = await params;
+  const { tab: tabParam } = await searchParams;
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
@@ -43,12 +56,13 @@ export default async function ProjectSettingsPage({ params }: Props) {
   const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
   if (!canManageProject) notFound();
   const nav = await getTranslations("nav");
+  const t = await getTranslations("projectSettings");
   if (project.archivedAt) {
     return (
       <>
         <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
-        <div className="flex flex-col gap-5 p-5">
-          <PageHeader title={project.name} meta={nav("settings")} />
+        <ProjectPageHeader section="project-settings" nav={nav} workspaceSlug={ws} projectKey={project.key} canManageProject />
+        <PageBody>
           <ArchiveProjectSection
             workspaceId={workspace.id}
             projectKey={project.key}
@@ -56,60 +70,47 @@ export default async function ProjectSettingsPage({ params }: Props) {
             canArchive={canManageProject}
             archived
           />
-        </div>
+        </PageBody>
       </>
     );
   }
-  const [labels, members, fields, releases, components, projectMembers, memberChanges, locale, ticketTemplates, workspaceTypes] =
-    await Promise.all([
-      projectService.listLabels(ctx, workspace.id, key),
-      workspaceService.listMembers(ctx, ws),
-      listAllFields(ctx, workspace.id, key),
-      listReleases(ctx, workspace.id, key),
-      listComponents(ctx, workspace.id, key),
-      listProjectMembers(ctx, workspace.id, key).catch(() => []),
-      listMemberChanges(ctx, workspace.id, key).catch(() => []),
-      getLocale(),
-      listTicketTemplates(ctx, workspace.id, key).catch(() => []),
-      listTypes(ctx, workspace.id).catch(() => []),
-    ]);
-  const workspaceProjects = await projectService.listForWorkspace(ctx, workspace.id).catch(() => []);
-  const [linkedSpaces, unlinkedSpaces] = await Promise.all([
-    listProjectSpaces(ctx, workspace.id, project.id),
-    listLinkableSpaces(ctx, workspace.id),
-  ]);
-  const recurringRules = workspace.role === "owner" ? await listRecurringRules(ctx, workspace.id, key).catch(() => []) : [];
 
-  const view = {
-    key: project.key,
-    name: project.name,
-    description: project.description ?? "",
-    lead: { id: project.leadId ?? "" },
-    cycleEnabled: project.cycleEnabled,
-    cycleWeeks: project.cycleWeeks,
-    triageEnabled: project.triageEnabled,
-    triageRequirePriority: project.triageRequirePriority,
-    triageAssigneeIds: project.triageAssigneeIds,
-    labels: labels.map((label) => ({ id: label.id, name: label.name, color: label.color })),
-  };
+  const requested = typeof tabParam === "string" ? tabParam : undefined;
+  const active: SettingsTab = SETTINGS_TABS.includes(requested as SettingsTab) ? (requested as SettingsTab) : "general";
+  const tabs = [
+    { id: "general", label: nav("general") },
+    { id: "members", label: t("tabMembers") },
+    { id: "workflow", label: t("tabWorkflow") },
+    { id: "fields", label: t("tabFields") },
+    { id: "labels", label: t("labels") },
+    { id: "releases", label: t("tabReleases") },
+    { id: "templates", label: t("tabTemplates") },
+    { id: "docs", label: t("tabDocs") },
+    { id: "danger", label: t("dangerZone") },
+  ];
 
-  return (
-    <>
-      <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("projectSettings")} meta={project.key} />
-        <ProjectSettingsContent
-          project={view}
-          people={members.map((member) => ({
-            id: member.id,
-            name: member.name,
-            email: member.email,
-            deactivated: member.deactivatedAt !== null,
-          }))}
-          canArchive={canManageProject}
-          canManage={canManageProject}
-          canManageLabels={can(ctx, "label:manage", { workspaceId: workspace.id, projectId: project.id })}
+  const people = () =>
+    workspaceService.listMembers(ctx, ws).then((members) =>
+      members.map((member) => ({
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        deactivated: member.deactivatedAt !== null,
+        role: member.role,
+      })),
+    );
+
+  let content: ReactNode = null;
+  if (active === "general") {
+    const members = await people();
+    content = (
+      <>
+        <GeneralSettingsClient
           workspaceId={workspace.id}
+          projectKey={project.key}
+          initial={{ name: project.name, description: project.description ?? "", leadId: project.leadId ?? "" }}
+          people={members.map((member) => ({ id: member.id, name: member.name }))}
+          canManage={canManageProject}
         />
         <ProjectIconSection
           workspaceId={workspace.id}
@@ -120,33 +121,91 @@ export default async function ProjectSettingsPage({ params }: Props) {
         {canManageProject && (await canUseAiChat(ctx, workspace.id)) ? (
           <ChatNameSection workspaceId={workspace.id} projectKey={project.key} initial={project.chatName ?? ""} />
         ) : null}
-        <ProjectMembersClient
+      </>
+    );
+  } else if (active === "members") {
+    const [members, projectMembers, memberChanges, locale, workspaceProjects] = await Promise.all([
+      people(),
+      listProjectMembers(ctx, workspace.id, key).catch(() => []),
+      listMemberChanges(ctx, workspace.id, key).catch(() => []),
+      getLocale(),
+      projectService.listForWorkspace(ctx, workspace.id).catch(() => []),
+    ]);
+    content = (
+      <ProjectMembersClient
+        workspaceId={workspace.id}
+        projectKey={project.key}
+        people={members.map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role }))}
+        initial={projectMembers}
+        restricted={project.restricted}
+        primaryLeadId={project.leadId ?? null}
+        canManage={canManageProject}
+        accessRequests={canManageProject ? await listAccessRequests(ctx, workspace.id, key).catch(() => []) : []}
+        projects={workspaceProjects.map((workspaceProject) => ({ key: workspaceProject.key, name: workspaceProject.name }))}
+        changes={memberChanges.map((change) => ({
+          id: change.id,
+          targetName: change.targetName,
+          actorName: change.actorName,
+          fromRole: change.fromRole,
+          toRole: change.toRole,
+          date: formatDate(change.createdAt, locale),
+        }))}
+      />
+    );
+  } else if (active === "workflow") {
+    const [workflows, workspaceTypes, statuses, members] = await Promise.all([
+      listWorkflows(ctx, workspace.id),
+      listTypes(ctx, workspace.id).catch(() => []),
+      listStatuses(ctx, workspace.id),
+      people(),
+    ]);
+    content = (
+      <>
+        <ProjectWorkflowSection
           workspaceId={workspace.id}
-          projectKey={project.key}
-          people={members.map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role }))}
-          initial={projectMembers}
-          restricted={project.restricted}
-          primaryLeadId={project.leadId ?? null}
-          canManage={canManageProject}
-          accessRequests={canManageProject ? await listAccessRequests(ctx, workspace.id, key).catch(() => []) : []}
-          projects={workspaceProjects.map((workspaceProject) => ({ key: workspaceProject.key, name: workspaceProject.name }))}
-          changes={memberChanges.map((change) => ({
-            id: change.id,
-            targetName: change.targetName,
-            actorName: change.actorName,
-            fromRole: change.fromRole,
-            toRole: change.toRole,
-            date: formatDate(change.createdAt, locale),
-          }))}
+          workspaceSlug={workspace.slug}
+          projectId={project.id}
+          workflows={workflows.map((workflow) => ({ id: workflow.id, name: workflow.name }))}
+          types={workspaceTypes.map((type) => ({ id: type.id, name: type.name }))}
+          statuses={statuses.map((status) => ({ id: status.id, name: status.name }))}
+          assignments={workflows.flatMap((workflow) =>
+            workflow.assignments
+              .filter((item) => item.projectId === project.id)
+              .map((item) => ({ typeId: item.typeId, workflowId: workflow.id })),
+          )}
+          canManage={workspace.role === "owner"}
         />
-        <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={canManageProject} />
-        <ReleasesClient workspaceId={workspace.id} projectKey={project.key} initial={releases} canManage={canManageProject} />
-        <ProjectSpacesClient
+        <WorkflowSettingsClient
           workspaceId={workspace.id}
           projectKey={project.key}
-          initialLinked={linkedSpaces}
-          available={unlinkedSpaces}
+          initial={{
+            cycleEnabled: project.cycleEnabled,
+            cycleWeeks: project.cycleWeeks,
+            triageEnabled: project.triageEnabled,
+            triageRequirePriority: project.triageRequirePriority,
+            triageAssigneeIds: project.triageAssigneeIds,
+          }}
+          people={members}
           canManage={canManageProject}
+        />
+      </>
+    );
+  } else if (active === "fields") {
+    const fields = await listAllFields(ctx, workspace.id, key);
+    content = <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={canManageProject} />;
+  } else if (active === "labels") {
+    const [labels, components, members] = await Promise.all([
+      projectService.listLabels(ctx, workspace.id, key),
+      listComponents(ctx, workspace.id, key),
+      people(),
+    ]);
+    content = (
+      <>
+        <ProjectLabelsClient
+          workspaceId={workspace.id}
+          projectKey={project.key}
+          labels={labels.map((label) => ({ id: label.id, name: label.name, color: label.color }))}
+          canManageLabels={can(ctx, "label:manage", { workspaceId: workspace.id, projectId: project.id })}
         />
         <ComponentsClient
           workspaceId={workspace.id}
@@ -155,18 +214,61 @@ export default async function ProjectSettingsPage({ params }: Props) {
           people={members.map((member) => ({ id: member.id, name: member.name }))}
           canManage={canManageProject}
         />
-        <TicketTemplatesClient
-          workspaceId={workspace.id}
-          projectKey={project.key}
-          initial={ticketTemplates}
-          recurring={recurringRules}
-          canManageRecurring={workspace.role === "owner"}
-          types={workspaceTypes.map((type) => ({ id: type.id, key: type.key, name: type.name }))}
-          fields={fields.filter((field) => !field.archived)}
-          people={members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null }))}
-          canManage={canManageProject}
-        />
-      </div>
+      </>
+    );
+  } else if (active === "releases") {
+    const releases = await listReleases(ctx, workspace.id, key);
+    content = <ReleasesClient workspaceId={workspace.id} projectKey={project.key} initial={releases} canManage={canManageProject} />;
+  } else if (active === "templates") {
+    const [ticketTemplates, workspaceTypes, fields, members] = await Promise.all([
+      listTicketTemplates(ctx, workspace.id, key).catch(() => []),
+      listTypes(ctx, workspace.id).catch(() => []),
+      listAllFields(ctx, workspace.id, key),
+      people(),
+    ]);
+    const recurringRules = workspace.role === "owner" ? await listRecurringRules(ctx, workspace.id, key).catch(() => []) : [];
+    content = (
+      <TicketTemplatesClient
+        workspaceId={workspace.id}
+        projectKey={project.key}
+        initial={ticketTemplates}
+        recurring={recurringRules}
+        canManageRecurring={workspace.role === "owner"}
+        types={workspaceTypes.map((type) => ({ id: type.id, key: type.key, name: type.name }))}
+        fields={fields.filter((field) => !field.archived)}
+        people={members}
+        canManage={canManageProject}
+      />
+    );
+  } else if (active === "docs") {
+    const [linkedSpaces, unlinkedSpaces] = await Promise.all([
+      listProjectSpaces(ctx, workspace.id, project.id),
+      listLinkableSpaces(ctx, workspace.id),
+    ]);
+    content = (
+      <ProjectSpacesClient
+        workspaceId={workspace.id}
+        projectKey={project.key}
+        initialLinked={linkedSpaces}
+        available={unlinkedSpaces}
+        canManage={canManageProject}
+      />
+    );
+  } else {
+    content = (
+      <ArchiveProjectSection workspaceId={workspace.id} projectKey={project.key} projectName={project.name} canArchive={canManageProject} />
+    );
+  }
+
+  return (
+    <>
+      <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
+      <ProjectPageHeader section="project-settings" nav={nav} workspaceSlug={ws} projectKey={project.key} canManageProject />
+      <PageBody>
+        <ProjectSettingsTabs workspaceSlug={workspace.slug} projectKey={project.key} active={active} tabs={tabs}>
+          {content}
+        </ProjectSettingsTabs>
+      </PageBody>
     </>
   );
 }

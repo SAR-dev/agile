@@ -99,7 +99,13 @@ export function SaveTemplateDialog({
       }}
     >
       <DialogContent>
-        <div className="flex flex-col gap-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave();
+          }}
+          className="flex flex-col gap-4"
+        >
           <DialogHeader>
             <DialogTitle>{t("saveAsTemplate")}</DialogTitle>
           </DialogHeader>
@@ -127,11 +133,11 @@ export function SaveTemplateDialog({
             <Button type="button" variant="secondary" disabled={saving} onClick={() => onOpenChange(false)}>
               {t("cancel")}
             </Button>
-            <Button disabled={saving || !name.trim()} onClick={onSave}>
+            <Button type="submit" disabled={saving || !name.trim()}>
               {t("saveAsTemplate")}
             </Button>
           </DialogFooter>
-        </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

@@ -7,7 +7,7 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("A ticket tracker and wiki you can make your own");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan the work. Keep the knowledge.");
 
   // No public signup: the one account call to action is Sign in, never signup.
   await expect(page.getByRole("link", { name: /sign up|create account|get started|register/i })).toHaveCount(0);
@@ -31,9 +31,9 @@ test("the docs site is public, shares the homepage header, and switches language
 
 test("section links scroll within the page and do not leave it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Explore the features" }).click();
+  await page.getByRole("link", { name: "See what’s built in" }).click();
   await expect(page).toHaveURL(/\/#features$/);
-  await expect(page.getByRole("heading", { name: "Everything your sprint needs." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What’s built in" })).toBeVisible();
 });
 
 test("a signed-in person skips the marketing page", async ({ context, page, baseURL }) => {
@@ -54,16 +54,17 @@ test("pages outside the app shell carry the site navbar, and its brand returns t
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("the top-bar sign-out button ends the session", async ({ context, page, baseURL }) => {
+test("the account sidebar's log out button ends the session", async ({ context, page, baseURL }) => {
   await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
   await page.goto("/w/demo");
 
-  // The workspace shell signs out from the rail's account menu ("Log out").
+  // The sidenav avatar links to the account area, whose sidebar ends with "Log out".
   await page
-    .getByRole("button", { name: /^Account: / })
+    .getByRole("link", { name: /Demo Owner/ })
     .first()
     .click();
-  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/account\/profile/);
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
   // The session is really gone: a workspace page now redirects back to sign-in.
@@ -71,24 +72,16 @@ test("the top-bar sign-out button ends the session", async ({ context, page, bas
   await expect(page).toHaveURL(/\/login/);
 });
 
-test("the workspace menu links back to the workspace home and the top bar does not repeat the workspace", async ({
-  context,
-  page,
-  baseURL,
-}) => {
+test("the top-bar workspace name links back to the workspace home", async ({ context, page, baseURL }) => {
   await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
   await page.goto("/w/demo/projects");
-  // The top bar starts at the page: no workspace crumb linking home.
-  await expect(page.getByRole("banner").locator('a[href="/w/demo"]')).toHaveCount(0);
-  // Rail tile (top-left) opens the workspace menu; the current workspace leads home.
-  await page.getByRole("button", { name: /^Workspace menu:/ }).click();
-  await page.getByRole("menuitem", { name: /Demo/i }).first().click();
+  await page.getByRole("banner").locator('a[href="/w/demo"]').click();
   await expect(page).toHaveURL(/\/w\/demo(\/|$)/);
 });
 
-test("the Day plan section says what it does, down to the daily report", async ({ page }) => {
+test("the contact step and the guides are reachable from the page", async ({ page }) => {
   await page.goto("/");
-  const section = page.locator("#day-plan");
-  await expect(section.getByRole("heading", { level: 2 })).toContainText("Your daily report writes itself");
-  await expect(section.getByRole("listitem")).toContainText(["Add your tasks", "Press Start", "Get your report"]);
+  const contactEmail = process.env.CONTACT_EMAIL ?? "contact@example.com";
+  await expect(page.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", `mailto:${contactEmail}`);
+  await expect(page.getByRole("link", { name: /^Docker guide/ })).toHaveAttribute("href", "/docs/docker");
 });

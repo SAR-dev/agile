@@ -1,7 +1,8 @@
 import "server-only";
 
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import { generateHTML, type JSONContent } from "@tiptap/core";
-import { JSDOM } from "jsdom";
 import { contentExtensions } from "@/components/wiki/editor/content-extensions";
 import { PAGE_LINK_ID } from "./content";
 import { headingIdsForTitles } from "./headings";
@@ -18,9 +19,18 @@ import { sanitizeHtml } from "./sanitize-html";
  * instance provides the globals here; renderers are stateless per call,
  * so concurrent requests can share it safely.
  */
-let dom: JSDOM | null = null;
+type JsdomModule = typeof import("jsdom");
 
-function ensureDom(): JSDOM {
+/**
+ * Load jsdom through Node's runtime require instead of a static import:
+ * Turbopack turns the static import into a hashed external module id
+ * (`jsdom-<hash>`) that the standalone server cannot resolve in production.
+ */
+const { JSDOM } = createRequire(join(process.cwd(), "package.json"))("jsdom") as JsdomModule;
+
+let dom: InstanceType<JsdomModule["JSDOM"]> | null = null;
+
+function ensureDom(): InstanceType<JsdomModule["JSDOM"]> {
   if (dom) return dom;
   dom = new JSDOM("");
   const globals = globalThis as Record<string, unknown>;

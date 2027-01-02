@@ -36,6 +36,8 @@ export type TicketDescriptionSectionProps = {
   saving: boolean;
   draftStale: boolean;
   aiEnabled: boolean;
+  /** Docked panel renders the description without an Edit affordance. */
+  readOnly?: boolean;
   onEdit: () => void;
   onCancel: () => void;
   onSave: () => Promise<void>;
@@ -58,6 +60,7 @@ export function TicketDescriptionSection({
   saving,
   draftStale,
   aiEnabled,
+  readOnly = false,
   onEdit,
   onCancel,
   onSave,
@@ -95,7 +98,7 @@ export function TicketDescriptionSection({
                 {saving ? t("saving") : t("save")}
               </Button>
             </div>
-          ) : (
+          ) : readOnly ? null : (
             // Icon only: it appears on hover or keyboard focus, and is always there on touch screens.
             <Button
               type="button"
@@ -134,12 +137,12 @@ export function TicketDescriptionSection({
         <div
           // Same spacing in both modes, so the text does not move when editing starts.
           className={cn("-mx-2 rounded-md px-2 py-1", !editing && "touch-manipulation")}
-          title={editing ? undefined : t("editDescriptionHint")}
-          onDoubleClick={editing ? undefined : startEditingFromDoubleClick}
-          role={editing ? undefined : "button"}
-          tabIndex={editing ? undefined : 0}
+          title={readOnly || editing ? undefined : t("editDescriptionHint")}
+          onDoubleClick={readOnly || editing ? undefined : startEditingFromDoubleClick}
+          role={readOnly || editing ? undefined : "button"}
+          tabIndex={readOnly || editing ? undefined : 0}
           onKeyDown={
-            editing
+            readOnly || editing
               ? undefined
               : (event) => {
                   if (event.key !== "Enter" && event.key !== " ") return;

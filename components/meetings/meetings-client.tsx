@@ -22,6 +22,9 @@ type Props = {
   projects: { key: string; name: string }[];
   /** The active project tag filter, if any. */
   projectKey?: string;
+  places?: { id: string; name: string }[];
+  /** The active place filter, if any. */
+  placeId?: string;
   /** First page of each list; "Load more" fetches the rest from the cursor. */
   upcoming: MeetingListPage;
   past: MeetingListPage;
@@ -47,6 +50,8 @@ export function MeetingsClient({
   workspaceId,
   projects,
   projectKey,
+  places,
+  placeId,
   upcoming: firstUpcoming,
   past: firstPast,
   spaces,
@@ -73,7 +78,7 @@ export function MeetingsClient({
   React.useEffect(() => setQuery(search), [search]);
 
   const listUrl = `/w/${ws}/meetings`;
-  type Filters = { q?: string; kind?: MeetingKind | null; archived?: boolean; project?: string | null };
+  type Filters = { q?: string; kind?: MeetingKind | null; archived?: boolean; project?: string | null; place?: string | null };
   const filterParams = (next: Filters) => {
     const params = new URLSearchParams();
     const q = (next.q ?? query).trim();
@@ -82,7 +87,9 @@ export function MeetingsClient({
     const nextArchived = next.archived ?? showArchived;
     // `null` clears the project filter; `undefined` keeps it.
     const nextProject = next.project === null ? undefined : (next.project ?? projectKey);
+    const nextPlace = next.place === null ? undefined : (next.place ?? placeId);
     if (q) params.set("q", q);
+    if (nextPlace) params.set("place", nextPlace);
     if (nextKind) params.set("kind", nextKind);
     if (nextProject) params.set("project", nextProject);
     if (nextArchived) params.set("archived", "1");
@@ -92,7 +99,7 @@ export function MeetingsClient({
     const qs = filterParams(next);
     startFiltering(() => router.push(`${listUrl}${qs ? `?${qs}` : ""}`));
   };
-  const filtered = Boolean(search || kind || projectKey);
+  const filtered = Boolean(search || kind || projectKey || placeId);
   const newHref = `${listUrl}/new${projectKey ? `?project=${projectKey}` : ""}`;
 
   const loadMore = async (scope: MeetingScope) => {
@@ -103,6 +110,7 @@ export function MeetingsClient({
       const result = await listMeetingsAction({
         workspaceId,
         projectKey,
+        placeId,
         scope,
         cursor,
         includeArchived: showArchived,
@@ -181,19 +189,22 @@ export function MeetingsClient({
           />
         </form>
         <MeetingsFilters
-          filters={{ q: search, kind, project: projectKey, archived: showArchived }}
+          filters={{ q: search, kind, project: projectKey, place: placeId, archived: showArchived }}
           projects={projects}
-          onChange={(next) => applyFilters({ kind: next.kind ?? null, project: next.project ?? null, archived: next.archived })}
+          places={places}
+          onChange={(next) =>
+            applyFilters({ kind: next.kind ?? null, project: next.project ?? null, place: next.place ?? null, archived: next.archived })
+          }
         />
         <span className="flex-1" />
         {canCreate && spaces.length === 0 ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
         {canCreate ? (
           spaces.length === 0 ? (
-            <Button type="button" size="sm" disabled>
+            <Button type="button" disabled>
               {t("new")}
             </Button>
           ) : (
-            <Button asChild size="sm">
+            <Button asChild>
               <Link href={newHref}>{t("new")}</Link>
             </Button>
           )
@@ -205,7 +216,7 @@ export function MeetingsClient({
           title={filtered ? t("noMatches") : t("empty")}
           action={
             filtered ? (
-              <Button type="button" variant="secondary" onClick={() => applyFilters({ q: "", kind: null, project: null })}>
+              <Button type="button" variant="secondary" onClick={() => applyFilters({ q: "", kind: null, project: null, place: null })}>
                 {t("clearFilters")}
               </Button>
             ) : canCreate && spaces.length > 0 ? (

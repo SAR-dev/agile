@@ -5,9 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { type ChatWorkspace, chatSampleTicketAction, chatWorkspaceAction } from "@/app/actions/project-chat";
 import { ShellFullScreen } from "@/components/shell/workspace-shell";
+import { ChatSkeleton } from "@/components/system/chat-skeleton";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ProjectChat } from "./project-chat";
 import { ProjectChatActions } from "./project-chat-actions";
@@ -15,10 +14,8 @@ import { ProjectChatHistory } from "./project-chat-history";
 import { ProjectChatProvider, useProjectChat } from "./project-chat-provider";
 import { ProjectChatStoreContext } from "./project-chat-store";
 import { ChatPageSubjectContext } from "./project-chat-subject";
+import { ProjectChatTitle } from "./project-chat-title";
 import { useWideScreen } from "./use-wide-screen";
-
-/** The picker's value for "No project"; a project key cannot be lower case. */
-const NONE = "none";
 
 type FullProps = {
   workspaceSlug: string;
@@ -83,15 +80,7 @@ function WorkspaceChat({ workspaceSlug, initialProjectKey, onBack }: FullProps) 
   const allProjects = React.useMemo(() => ({ openElsewhere: switchTo }), [switchTo]);
   const done = React.useCallback(() => setRequest(null), []);
 
-  if (info === null) {
-    return (
-      <div aria-busy="true" className="flex min-w-0 flex-1 flex-col gap-3 bg-card p-5">
-        <Skeleton className="h-9 w-2/3" />
-        <Skeleton className="h-24 w-full" />
-        <span className="sr-only">{t("loading")}</span>
-      </div>
-    );
-  }
+  if (info === null) return <ChatSkeleton label={t("loading")} />;
   if (info === "error") {
     return (
       <div role="alert" className="flex min-w-0 flex-1 flex-col items-start gap-2 bg-card p-5">
@@ -163,7 +152,9 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
   const t = useTranslations("projectChat");
   const wide = useWideScreen();
   const pageSubject = React.useContext(ChatPageSubjectContext);
-  const { finishedCount, refreshHistory, workspaceSlug, projectKey, assistantName } = useProjectChat();
+  const { finishedCount, refreshHistory, newChat, workspaceSlug, projectKey, assistantName } = useProjectChat();
+  const choices = projects.filter((item) => !item.archived || item.key === projectKey);
+  const project = choices.find((item) => item.key === projectKey);
   const title = assistantName ?? t("generalTitle");
   const root = React.useRef<HTMLElement>(null);
   const [sample, setSample] = React.useState<{ projectKey: string; ticket: string | null } | null>(null);
@@ -202,37 +193,19 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
       }}
       className="flex min-h-0 min-w-0 flex-1 bg-card outline-none"
     >
-      {wide ? (
+      {!wide ? null : (
         <div className="w-[280px] shrink-0 border-r border-border bg-sidebar">
-          <ProjectChatHistory aside />
+          <ProjectChatHistory aside projects={choices} onPickProject={onPick} />
         </div>
-      ) : null}
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {onBack ? (
-              <Button type="button" variant="ghost" size="sm" onClick={onBack}>
-                <ArrowLeft className="size-4" aria-hidden="true" /> {t("back")}
-              </Button>
-            ) : null}
-            {/* The page's top bar already says "AI chat", so only a project's own name is repeated here. */}
-            <h1 className={cn("truncate text-sm font-semibold max-sm:sr-only", !onBack && !assistantName && "sr-only")}>{title}</h1>
-            <Select value={projectKey ?? NONE} onValueChange={(value) => onPick(value === NONE ? null : value)}>
-              <SelectTrigger aria-label={t("projectPicker")} className="h-7 w-52 max-w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>{t("noProject")}</SelectItem>
-                {projects
-                  .filter((item) => !item.archived || item.key === projectKey)
-                  .map((item) => (
-                    <SelectItem key={item.id} value={item.key}>
-                      {item.key} {item.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {onBack ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+              <ArrowLeft className="size-4" aria-hidden="true" /> {t("back")}
+            </Button>
+          ) : null}
+          <ProjectChatTitle heading="h1" />
           <div className="flex shrink-0 items-center gap-1">
             <ProjectChatActions historyInView={wide} />
           </div>

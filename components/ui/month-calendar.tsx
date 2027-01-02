@@ -4,20 +4,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import type { StatusCategory } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { STATUS_FILL, useStatusColor } from "@/components/ui/status-colors";
 import { TicketKey } from "@/components/ui/ticket-meta";
 import type { MonthCalendarDay, MonthCalendarEntry } from "@/lib/calendar/model";
 import { monthGrid, toISODate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
 export type { MonthCalendarDay, MonthCalendarEntry };
-
-const CATEGORY_DOT: Record<StatusCategory, string> = {
-  todo: "bg-status-todo-bar",
-  doing: "bg-status-progress-bar",
-  done: "bg-status-done-bar",
-};
 
 type MonthCalendarProps = {
   /** Any date inside the shown month. */
@@ -49,6 +43,7 @@ function CalendarDayOverflowPopover({
   disabled?: boolean;
   onSelect?: (id: string) => void;
 }) {
+  const colorFor = useStatusColor();
   const [open, setOpen] = React.useState(false);
   if (entries.length === 0) return null;
   return (
@@ -80,7 +75,10 @@ function CalendarDayOverflowPopover({
                   <TicketKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
                 ) : null}
                 {entry.category ? (
-                  <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
+                  <span
+                    aria-hidden="true"
+                    className={cn("size-1.5 shrink-0 rounded-full", STATUS_FILL[colorFor(entry.category, entry.statusName)])}
+                  />
                 ) : null}
                 {entry.timeLabel ? <span className="shrink-0 text-muted-foreground tabular-nums">{entry.timeLabel}</span> : null}
                 <span className="min-w-0 truncate">{entry.label}</span>
@@ -106,6 +104,7 @@ function MonthCalendar({
   hideToolbar,
   className,
 }: MonthCalendarProps) {
+  const colorFor = useStatusColor();
   const t = useTranslations("sharedUi.calendar");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -140,7 +139,6 @@ function MonthCalendar({
     return firstWithEntries ?? `${monthPrefix}-01`;
   }, [selected, monthPrefix, todayISO, byDate]);
   const tabISO = focusISO && gridISO.has(focusISO) ? focusISO : agendaISO;
-  const agendaEntries = byDate.get(agendaISO) ?? [];
 
   const shift = (delta: number) => {
     const next = new Date(Date.UTC(shown.getUTCFullYear(), shown.getUTCMonth() + delta, 1));
@@ -239,7 +237,7 @@ function MonthCalendar({
                 "relative flex min-h-12 flex-col items-center gap-0.5 rounded-md border border-border/60 p-1 sm:min-h-16 sm:items-stretch",
                 !inMonth && "bg-muted/60",
                 isToday && "border-primary bg-primary-subtle/40",
-                isAgenda && "max-sm:ring-2 max-sm:ring-primary/50",
+                isAgenda && "",
               )}
             >
               <button
@@ -262,12 +260,6 @@ function MonthCalendar({
               >
                 {date.getUTCDate()}
               </button>
-              {entries.length > 0 ? (
-                <span aria-hidden="true" className="flex items-center gap-0.5 text-[11px] text-foreground sm:hidden">
-                  <span className="size-1.5 rounded-full bg-primary" />
-                  {entries.length > 1 ? entries.length : null}
-                </span>
-              ) : null}
               {shownEntries.map((entry) => {
                 const isSpan = Boolean(entry.startDate && entry.endDate && entry.startDate !== entry.endDate);
                 const isContinuation = Boolean(entry.startDate && entry.startDate < iso);
@@ -294,7 +286,10 @@ function MonthCalendar({
                       <TicketKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
                     ) : null}
                     {entry.category ? (
-                      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
+                      <span
+                        aria-hidden="true"
+                        className={cn("size-1.5 shrink-0 rounded-full", STATUS_FILL[colorFor(entry.category, entry.statusName)])}
+                      />
                     ) : null}
                     {entry.overdue ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" /> : null}
                     {entry.timeLabel && !isContinuation ? (
@@ -315,29 +310,6 @@ function MonthCalendar({
             </div>
           );
         })}
-      </div>
-      <div data-slot="month-calendar-agenda" className="flex flex-col gap-1 border-t border-border pt-2 sm:hidden">
-        <p className="px-1 text-xs font-semibold">{dayFormat.format(new Date(`${agendaISO}T00:00:00Z`))}</p>
-        {agendaEntries.length === 0 ? (
-          <p className="px-1 text-sm text-muted-foreground">{t("agendaEmpty")}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {agendaEntries.map((entry) => (
-              <li key={entry.id}>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onSelectEntry?.(entry.id)}
-                  className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md bg-secondary px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-                >
-                  {entry.projectKey && entry.number != null ? <TicketKey projectKey={entry.projectKey} number={entry.number} /> : null}
-                  {entry.overdue ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" /> : null}
-                  <span className="min-w-0 truncate">{entry.label}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, Pencil, Trash2, Type } from "lucide-react";
+import { Link2, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { CommentActions } from "@/components/comments/comment-actions";
@@ -72,10 +72,9 @@ export function CommentsKitDemo() {
   );
 }
 
-/** The shared comment editor with its formatting row open and closed. */
+/** The shared comment editor: formatting lives in the selection bubble menu. */
 export function CommentEditorDemo() {
   const t = useTranslations("showcase.commentsKit");
-  const [toolbar, setToolbar] = React.useState(true);
   const [doc, setDoc] = React.useState<EditorJson>({
     type: "doc",
     content: [{ type: "paragraph", content: [{ type: "text", text: t("editorSample") }] }],
@@ -87,21 +86,10 @@ export function CommentEditorDemo() {
           initialDoc={doc}
           placeholder={t("editorPlaceholder")}
           ariaLabel={t("editorLabel")}
-          showToolbar={toolbar}
           onDocChange={setDoc}
           onSubmitShortcut={() => undefined}
         />
         <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("formatting")}
-            aria-pressed={toolbar}
-            onClick={() => setToolbar((open) => !open)}
-          >
-            <Type className="size-4" />
-          </Button>
           <span className="flex-1" />
           <Button type="button" size="sm" disabled={!doc.content?.length}>
             {t("send")}

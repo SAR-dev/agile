@@ -26,9 +26,7 @@ export type FrameSection =
   | "calendar"
   | "chat"
   | "meetings"
-  | "todos"
   | "day-plan"
-  | "team"
   | "baselines"
   | "project-reports"
   | "project-settings"
@@ -61,9 +59,7 @@ export function sectionFromPath(pathname: string): FrameSection {
   if (area === "projects") return "projects";
   if (area === "meetings") return "meetings";
   if (area === "chat") return "chat";
-  if (area === "todos") return "todos";
   if (area === "day-plan") return "day-plan";
-  if (area === "team-now") return "team";
   if (area === "search") return "search";
   if (area === "notifications") return "notifications";
   if (area === "people") return "people";
@@ -126,10 +122,13 @@ export function settingsNavFromPath(pathname: string): string {
     first === "invites" ||
     first === "statuses" ||
     first === "types" ||
+    first === "workflows" ||
     first === "tokens" ||
+    first === "git" ||
     first === "webhooks" ||
     first === "automations" ||
     first === "storage" ||
+    first === "places" ||
     first === "ai"
   )
     return first;

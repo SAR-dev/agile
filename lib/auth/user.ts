@@ -30,11 +30,6 @@ const columns = {
   deactivatedAt: users.deactivatedAt,
 };
 
-export async function findUserByEmail(email: string): Promise<AuthUser | null> {
-  const [user] = await db.select(columns).from(users).where(eq(users.email, email.toLowerCase())).limit(1);
-  return user ?? null;
-}
-
 export async function findUserById(id: string): Promise<AuthUser | null> {
   const [user] = await db.select(columns).from(users).where(eq(users.id, id)).limit(1);
   return user ?? null;

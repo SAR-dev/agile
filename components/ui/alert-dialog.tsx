@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertDialog as AlertDialogPrimitive, Slot } from "radix-ui";
+import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type * as React from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -37,7 +37,7 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
     <div
       data-slot="alert-dialog-header"
       className={cn(
-        "sticky top-0 z-10 -mb-4 flex shrink-0 flex-col gap-1 bg-popover pb-4 shadow-[0_-1.25rem_0_1.25rem_var(--popover)]",
+        "sticky top-0 z-10 flex shrink-0 flex-col gap-1 bg-popover pb-1 shadow-[0_-1.25rem_0_1.25rem_var(--popover)]",
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">)
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "sticky bottom-0 z-10 -mt-4 flex shrink-0 justify-end gap-2 bg-popover pt-4 shadow-[0_1.25rem_0_1.25rem_var(--popover)]",
+        "sticky bottom-0 z-10 flex shrink-0 justify-end gap-2 bg-popover pt-2 shadow-[0_1.25rem_0_1.25rem_var(--popover)]",
         className,
       )}
       {...props}
@@ -73,8 +73,16 @@ function AlertDialogDescription({ className, ...props }: React.ComponentProps<ty
 }
 
 function AlertDialogAction({ className, asChild = false, ...props }: React.ComponentProps<"button"> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "button";
-  return <Comp data-slot="alert-dialog-action" className={cn(buttonVariants(), className)} {...props} />;
+  // Radix's Action closes the dialog on click unless the caller calls preventDefault()
+  // (used to keep it open on a failed request); callers rely on that contract.
+  return (
+    <AlertDialogPrimitive.Action
+      data-slot="alert-dialog-action"
+      asChild={asChild}
+      className={cn(buttonVariants(), className)}
+      {...props}
+    />
+  );
 }
 
 function AlertDialogCancel({ className, asChild = false, ...props }: React.ComponentProps<"button"> & { asChild?: boolean }) {

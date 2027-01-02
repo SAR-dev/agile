@@ -1,5 +1,9 @@
 # Architecture
 
+> **Looking for an illustrated, feature-by-feature walkthrough?** See the [Architecture guide](architecture/README.md): 14 parts with diagrams, sequence flows, state machines and screenshots covering how every feature works.
+>
+> **Looking for the complete, code-verified product feature list?** See [Features](features.md), organized by the areas users actually work in.
+
 Agile is a Next.js 16 + TypeScript application backed by PostgreSQL 16 and S3-compatible object storage. Server Components read, Server Actions write, route handlers cover auth, files, integrations and APIs, and a standalone worker processes background jobs. Operators put an HTTPS proxy in front of the stack.
 
 ```text
@@ -21,7 +25,7 @@ The app is self-hosted in Docker Compose. Published ports bind to loopback: the 
 | `app/actions/*` | Server Actions (one `defineAction` wrapper with Zod + `requireCtx` + `authorize`) |
 | `app/api/*` | Route handlers: auth, attachments, icons, notifications/SSE, integrations, jobs, `/api/v1`, `/api/mock` |
 | `app/showcase`, `app/docs` | Component catalogue and public documentation viewer |
-| `components/shell/*` | App shell: `AppShell`, `Rail`, `Sidebar`, `Topbar`, `MobileNav`, `WorkspaceShell`, `nav-items.ts` |
+| `components/shell/*` | App shell (desktop only): `AppShell`, `Rail`, `Sidebar`, `Topbar`, `WorkspaceShell`, `nav-items.ts` |
 | `components/wiki/editor/*`, `components/wiki/editor-shell.tsx` | Shared TipTap editor, capability presets, toolbar, slash/bubble menus, custom nodes |
 | `components/ui/*` | Hand-maintained shadcn-style primitives, including `ResizeHandle` and `useResizableWidth` |
 | `lib/*` | Domain services (auth, permissions, tickets, wiki, sprints, AI, search, notifications, storage, email, feedback, notes) |
@@ -54,7 +58,7 @@ Three Compose stacks share one machine via `scripts/stack.sh <dev|local|prod>`: 
 - **Passwordless sign-in:** `/login` sends a six-digit email code or a magic link. Codes and links are HMAC-hashed, single-use, short-lived and rate-limited in Postgres (`login_codes`, `rate_limits`). `lib/auth/crypto.ts` provides `codeHash`, `recoveryHash`, `sha256Hex`, `newToken` and AES-256-GCM secret encryption.
 - **Optional 2FA:** TOTP secrets encrypted with `TOTP_ENC_KEY`, plus single-use recovery codes. Enrolling creates an `mfa_pending` session restricted to 2FA endpoints. System-admin 2FA is optional and can be pre-enrolled with `cli.js setup-admin-2fa`.
 - **Sessions:** stored hashed in `sessions` with device metadata and revocation; `/account/security` lists and revokes them.
-- **Optional OIDC SSO:** when `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set, `lib/auth/oidc.ts` runs the authorization-code flow with JWKS-verified ID tokens and DNS-pinned fetches. First SSO sign-in creates a membership-less user; workspace access still requires an invite.
+- **Optional OIDC SSO:** when `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set, `lib/auth/oidc.ts` runs the authorization-code flow with JWKS-verified ID tokens and bounded `fetch` calls. First SSO sign-in creates a membership-less user; workspace access still requires an invite.
 - **Deactivation:** users are deactivated, never deleted. Deactivation revokes sessions and API tokens immediately.
 
 ## Authorization model
@@ -96,12 +100,12 @@ PostgreSQL 16 with `citext` (case-insensitive emails) and `pg_trgm` (trigram ind
 | --- | --- | --- |
 | Identity | `identity.ts` | `users`, `user_settings`, `sessions`, `login_codes`, `recovery_codes`, `invites`, `rate_limits` |
 | Workspaces | `workspaces.ts`, `announcements.ts` | `workspaces`, `memberships`, `stars`, `announcements` |
-| Projects | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
+| Projects | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `workflows`, `workflow_statuses`, `workflow_transitions`, `workflow_assignments` (in `workflows.ts`), `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
 | Tickets | `tickets.ts` | `tickets`, `ticket_events`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
 | Comments and attachments | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
 | Sprints | `sprints.ts` | `sprints`, `sprint_ticket_history` |
 | Wiki | `wiki.ts` | `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments`, `page_reactions`, `page_permissions`, `page_backlinks`, `page_labels`, `page_templates` |
-| Meetings | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
+| Meetings | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders`; `places` (in `places.ts`). The `meetings_set_booking` trigger writes a booked interval and the `meetings_place_no_overlap` exclusion constraint (`btree_gist`) refuses overlaps. A repeating meeting is one `meeting_recurrences` rule plus an ordinary `meetings` row per occurrence. `member_leave` (in `leave.ts`) holds each member's all-day leave |
 | Notifications | `notifications.ts` | `notifications`, `notification_prefs` |
 | AI | `ai.ts`, `ai-chat.ts` | `workspace_ai_settings`, `ai_chats`, `ai_chat_messages`, `ai_chat_folders`, `ai_chat_files`, `ai_chat_references` |
 | Personal | `todos.ts`, `day-plan.ts`, `notes.ts` | `todos`, `work_plan_items`, `work_sessions`, `notes` |
@@ -139,6 +143,8 @@ Two-phase upload: request a presigned PUT, upload bytes directly to RustFS, then
 
 Ticket numbers are allocated inside the create transaction by incrementing `projects.next_ticket_number` and returning the previous value, so concurrent creates produce unique, gap-free keys. Parent rules distinguish `epic`, `epic_child` and `subtask`; workflow rules can enforce transitions, required fields and blockers. Archiving a parent detaches live children (except subtasks, which must be detached first) and records a `parentId` event.
 
+Status moves are checked in `update()` (`lib/tickets/transition-guard.ts`) against the ticket’s workflow: assignment for project and type, then project, then the workspace default. Triggers create the default workflow, add each new status to it, and give new projects the per-type workflows. Owners edit workflows and assignments on screen (`lib/workspaces/workflows.ts`); a change that would strand tickets needs a status mapping and moves them in the same transaction (`workflow-mapping.ts`). Board columns come from the project's workflows (`project-statuses.ts`); the default and per-type workflows follow the Statuses page order. `status_transitions` is kept for one release as a fallback: no screen writes it any more, and edits to a per-type workflow are not copied back.
+
 Sprints can be created, started, completed and rolled over. `sprint_ticket_history` closes a stint whenever a ticket leaves a sprint, so burndown, scope changes, commitment and rollover are computed from history plus status events rather than guesses.
 
 ### Wiki
@@ -151,7 +157,7 @@ Spaces hold nested pages with ACLs, drafts, publish, immutable version history, 
 
 ### Notifications and jobs
 
-Notifications are written to Postgres, pushed best-effort over SSE at `/api/notifications/stream`, and can trigger email or daily digest jobs. `worker.js` starts 11 pg-boss job handlers: `email.send`, `email.catchup`, `notification.digest`, `cleanup.expired`, `cleanup.attachments`, `video.process`, `webhook.deliver`, `meeting.reminders`, `sprint.cycles`, `automation.due_scan` and `automation.schedule`. Self-hosted deployments use `JOB_DISPATCH=boss`; serverless deployments set `sweep` and trigger `/api/jobs/*` cron endpoints with `JOB_SECRET` or `CRON_SECRET`. Email delivery is best-effort: failures are logged without codes or tokens and never fail the request.
+Notifications are written to Postgres, pushed best-effort over SSE at `/api/notifications/stream`, and can trigger email or daily digest jobs. `worker.js` starts 13 pg-boss job handlers: `email.send`, `email.catchup`, `notification.digest`, `cleanup.expired`, `cleanup.attachments`, `video.process`, `webhook.deliver`, `meeting.reminders`, `sprint.cycles`, `automation.due_scan`, `automation.schedule`, `git.backfill` and `git.comment`. Self-hosted deployments use `JOB_DISPATCH=boss`; serverless deployments set `sweep` and trigger `/api/jobs/*` cron endpoints with `JOB_SECRET` or `CRON_SECRET`. Email delivery is best-effort: failures are logged without codes or tokens and never fail the request.
 
 ### AI and chat
 
@@ -166,6 +172,8 @@ Workspace chat lives at `/w/[ws]/chat` with a full-screen conversation beside it
 ### Personal data and the feedback board
 
 Todos, day plan, team view and private notes are per-user and never shared. Todos and day plan are workspace-scoped; notes at `/notes` are one global notebook per user with `rank` ordering and a text-and-formatting editor (`notes` capability preset, no uploads or embeds). `/feedback` is instance-wide, outside every workspace: signed-in users read, post and vote, authors delete their own content, and system admins delete posts or set status (audit-logged). Feedback photos use their own table because attachments require a workspace.
+
+**App help.** Every chat (project, no project, ticket and page) can answer questions about the app itself. `lib/ai/app-docs.ts` splits the user guide (the viewer’s language) and `behavior-reference.md` into sections, one per heading and one per labelled bullet in the guide, and matches them to the question by keyword. A Japanese term list lets Japanese questions reach the English-only reference. Matches are sent in `<app_docs>` tags beside the question, within 4,000 of the 16,000 context characters, each with an absolute link to its guide section (built from `APP_URL`); the project or subject context gets what is left. The system prompt states the asker’s workspace and project role. `next.config.ts` traces the three files into the standalone build.
 
 ## API surfaces
 
@@ -183,15 +191,17 @@ Todos, day plan, team view and private notes are per-user and never shared. Todo
 - **Shell:** `app/w/[ws]/layout.tsx`, `app/account/layout.tsx`, `app/admin/layout.tsx` and `app/notes/layout.tsx` render `WorkspaceShell` once so the rail, sidebar, top bar, bell and command palette survive navigation. `components/shell/nav-items.ts` owns every rail and sidebar entry (label key, icon, active rule); never build a string-keyed icon map or first-letter fallback.
 - **Warm Paper:** tokens for light, dark and system themes live in `app/globals.css`; components use token classes only, with 32px controls, 8px radius, IBM Plex Sans/Mono and a CJK system stack. Color is reserved for status, priority and type. See `.claude/skills/design-system/SKILL.md`.
 - **Editor:** every rich-text surface shares the TipTap extension list and `.wiki-prose` styles. `capabilities.ts` defines three presets (`full`, `notes`, `comment`) plus host capabilities (`upload`, `searchTickets`, `searchMembers`, `searchPages`, `fetchLinkEmbed`, `ai`); toolbars and menus read `featureEnabled` so a missing capability hides the control instead of creating a dead button.
-- **Pages:** content only, starting with `ShellBreadcrumb`; streaming segments have `loading.tsx` skeletons and layouts wrap lookups in `Suspense` with `ShellSkeleton`. New UI components start on `/showcase` with static variants before any route uses them.
+- **Pages:** content only, starting with `ShellBreadcrumb`; streaming segments have `loading.tsx` skeletons and layouts wrap lookups in `Suspense` with `ShellSkeleton`. `app/loading.tsx` and `app/w/loading.tsx` also show while moving between areas, so they go through `AreaLoading`, which draws `ShellSkeleton` for signed-in destinations. A new shell area must be added to its path list. New UI components start on `/showcase` with static variants before any route uses them.
 
 ## Tests and CI
 
 - **Vitest** (`pnpm test`) runs against a real dedicated `app_test` Postgres database and RustFS bucket — no database mocks. `tests/global-setup.ts` applies pending migrations; `tests/factories/*` provides `createUser`, `createWorkspace`, `createProject`, `createTicket`, `createSprint`, and `resetTestDb`. Authorization tests assert unauthenticated rejection, cross-workspace 404, member/owner behavior and invalid input. Coverage uses V8 with path-specific ratchets and JSON reporters that feed the README test-stats table.
 - **Playwright** (`pnpm e2e`) runs locally against a production build, seeded `app_e2e` database, Mailpit and the worker. CI runs a dependency audit, Biome, typecheck, migration, schema and code health checks, Vitest, a Docker image smoke test, the screenshot job and a Compose boot with a backup and restore round trip; the Playwright suite is local-only.
-- **Screenshots** (`pnpm screenshots`) captures every route in `scripts/screenshots.ts` at 1280×900; `scripts/update-user-guide-tutorial.mjs --from-screenshots` refreshes the illustrated tutorial in both languages.
+- **Screenshots** (`pnpm screenshots`) captures every page, and every `?tab=` / `?view=` variant, listed in `scripts/screenshots.ts` at 1280×900 (see [Screenshots](user-guide.md#screenshots)); `scripts/update-user-guide-tutorial.mjs --from-screenshots` refreshes the illustrated tutorial in both languages.
 
 ## Operations
+
+Error reporting is optional: with `SENTRY_DSN` set, `instrumentation.ts`, the `lib/logger.ts` hook and the `worker.js` logger hook send sanitized errors through `lib/jobs/error-reporting.mjs` (see [Runbook](runbook.md#error-reporting)).
 
 Releases publish `ghcr.io/<owner>/<repo>:<tag>` with a deployment bundle at `/deploy`. Migrations are applied manually as a one-off container before restarting `app` and `worker`; never rely on app startup to migrate. Blue/green deploys are available via `scripts/deploy-blue-green.sh`, with destructive migrations forbidden during cutover. Nightly Postgres dumps and RustFS syncs are scheduled on the host and verified by monthly restore tests. See the [Runbook](runbook.md) for deployment, backup, restore and rollback steps.
 

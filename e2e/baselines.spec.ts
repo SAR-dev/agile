@@ -20,7 +20,8 @@ test("D4: a baseline snapshot diffs entered and deleted tickets, and can be dele
   await expect(page.getByText(alpha)).toBeVisible();
   await expect(page.getByText(beta)).toBeVisible();
 
-  await page.getByRole("button", { name: "Snapshot baseline" }).first().click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Snapshot baseline" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Baseline name").fill(`Scope ${stamp}`);
   await dialog.getByRole("button", { name: "Snapshot baseline" }).click();

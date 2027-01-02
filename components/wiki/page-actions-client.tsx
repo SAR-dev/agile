@@ -8,7 +8,6 @@ import {
   History,
   Link2,
   Link as LinkIcon,
-  ListTodo,
   Lock,
   Maximize2,
   MessageSquare,
@@ -41,7 +40,6 @@ import {
 } from "@/app/actions/wiki-pages";
 import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { WatchButton } from "@/components/tickets/watch-button";
-import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -99,8 +97,8 @@ type PageActionsClientProps = {
 };
 
 /** One size rule for the whole cluster: 28px on desktop, 32px on phones (the touch minimum for these controls). */
-const ACTION_ICON = "max-md:size-8";
-const ACTION_LABELED = "max-md:h-8";
+const ACTION_ICON = "";
+const ACTION_LABELED = "";
 
 export function PageActionsClient({
   workspaceSlug,
@@ -129,8 +127,6 @@ export function PageActionsClient({
   const ts = useTranslations("wikiSpace");
   const terr = useTranslations("errors");
   const tc = useTranslations("common");
-  const tt = useTranslations("todos");
-  const { addToTodo, adding } = useAddToTodo(workspaceId);
   const [moveOpen, setMoveOpen] = React.useState(false);
   const [renameOpen, setRenameOpen] = React.useState(false);
   const [restrictOpen, setRestrictOpen] = React.useState(false);
@@ -335,7 +331,7 @@ export function PageActionsClient({
         type="button"
         variant="secondary"
         size="icon-sm"
-        className={cn(ACTION_ICON, "max-md:hidden")}
+        className={cn(ACTION_ICON, "")}
         aria-label={t("fullWidth")}
         aria-pressed={fullWidth}
         onClick={onToggleFullWidth}
@@ -424,9 +420,6 @@ export function PageActionsClient({
             <a href={`${base}/${pageId}/export`} download>
               <Download className="size-4" /> {t("downloadMarkdown")}
             </a>
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("page", pageId)}>
-            <ListTodo className="size-4" /> {tt("addToTodo")}
           </DropdownMenuItem>
           <DayPlanMenuItems workspaceId={workspaceId} sourceType="page" sourceId={pageId} />
           <DropdownMenuSeparator />

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, FileText, SquarePen, Ticket, X } from "lucide-react";
+import { ChevronDown, Feather, FileText, Ticket, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -24,7 +24,7 @@ export function NewSubjectChat() {
     <div className="shrink-0 border-b border-border">
       <div className={cn(CHAT_COLUMN, "flex px-3 py-1.5 sm:px-4")}>
         <Button type="button" variant="secondary" size="sm" onClick={() => newChatAbout(onScreen)}>
-          <SquarePen className="size-3.5" aria-hidden="true" /> {t(onScreen.kind === "page" ? "context.newPageChat" : "context.newChat")}
+          <Feather className="size-3.5" aria-hidden="true" /> {t(onScreen.kind === "page" ? "context.newPageChat" : "context.newChat")}
         </Button>
       </div>
     </div>

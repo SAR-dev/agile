@@ -117,25 +117,38 @@ export function ProjectChatHistoryRow({ item, onDeleted, onError }: Props) {
   }
 
   return (
-    <li className="flex items-center gap-1">
+    <li
+      data-selected={item.id === chat.id ? "true" : undefined}
+      className="group/row relative rounded-md data-[selected=true]:bg-primary-subtle data-[selected=true]:ring-1 data-[selected=true]:ring-primary/30"
+    >
       <button
         type="button"
-        className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-accent aria-[current=true]:bg-primary-subtle"
+        className="w-full min-w-0 rounded-md py-1.5 pr-8 pl-2 text-left group-hover/row:bg-accent aria-[current=true]:font-semibold aria-[current=true]:text-primary-strong"
         aria-current={item.id === chat.id ? "true" : undefined}
+        // The project and date are one hover away, so each row stays on one line.
+        title={[
+          item.title,
+          item.label === undefined ? null : (item.label ?? t("noProject")),
+          formatDateTime(item.updatedAt.toISOString(), locale, timeZone),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         onClick={() => openChat(item.id)}
       >
         <span className="block truncate text-sm">
           {item.emoji ? <span className="mr-1">{item.emoji}</span> : null}
           {item.title}
         </span>
-        {item.label !== undefined ? (
-          <span className="block truncate text-xs text-muted-foreground">{item.label ?? t("noProject")}</span>
-        ) : null}
-        <span className="block text-xs text-muted-foreground">{formatDateTime(item.updatedAt.toISOString(), locale, timeZone)}</span>
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("chatOptions", { title: item.title })}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="absolute top-1/2 right-1 size-6 -translate-y-1/2 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+            aria-label={t("chatOptions", { title: item.title })}
+          >
             <MoreHorizontal className="size-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>

@@ -77,7 +77,9 @@
     "readOnlyReasonWebhooks": "Only owners can change workspace settings. You are a workspace member, so you cannot manage webhooks or integration endpoints.",
     "readOnlyReasonAi": "Only owners can change workspace settings. You are a workspace member, so you cannot change the AI server connection.",
     "readOnlyReasonComments": "You have view-only access to this project, so you can read comments but cannot post, reply or edit them.",
-    "readOnlyReasonAutomationLead": "Only project leads and workspace owners can create or edit automation rules. You are a project lead, so you can manage rules scoped to the projects you lead; workspace-wide rules remain owner-only."
+    "readOnlyReasonAutomationLead": "Only project leads and workspace owners can create or edit automation rules. You are a project lead, so you can manage rules scoped to the projects you lead; workspace-wide rules remain owner-only.",
+    "readOnlyReasonWorkflows": "Only workspace owners can change workflows.",
+    "readOnlyReasonPlaces": "Only owners can change workspace settings. You are a workspace member, so you cannot add, edit or archive places."
   },
   "nav": {
     "aiChat": "AI chat",
@@ -119,9 +121,19 @@
     "groupFlow": "Flow",
     "groupInsights": "Insights",
     "groupPlan": "Plan",
-    "groupTeam": "Team",
+    "groupManage": "Manage",
+    "groupMonitor": "Monitor",
+    "groupSystem": "System",
+    "groupTeam": "Team and insights",
+    "more": "More",
+    "switchProject": "Switch project",
+    "sprintDay": "{name}, day {day} of {total}",
     "groupWork": "Work",
     "groupWorkspace": "Workspace",
+    "groupAccount": "Account",
+    "groupSwitchWorkspace": "Switch workspace",
+    "groupHelp": "Help",
+    "current": "Current",
     "guest": "Guest",
     "health": "Health",
     "home": "Home",
@@ -173,8 +185,7 @@
     "switchWorkspaceShort": "Switch",
     "systemAdmin": "System admin",
     "systemAdminInitials": "SA",
-    "team": "Team",
-    "todos": "To-do",
+    "systemAdminShort": "Admin",
     "tokens": "API tokens",
     "triage": "Triage",
     "types": "Ticket types",
@@ -183,13 +194,17 @@
     "viewProfile": "View profile",
     "virusScanning": "Virus scanning",
     "reactionSettings": "Reaction emojis",
+    "git": "Git",
     "webhooks": "Webhooks",
     "wiki": "Wiki",
     "workspaceMenuNamed": "Workspace menu: {name}",
     "workspaces": "Workspaces",
     "yourWorkspaces": "Your workspaces",
     "noProjects": "No projects yet",
-    "notes": "Notes"
+    "noStarredProjects": "No starred projects",
+    "notes": "Notes",
+    "workflows": "Workflows",
+    "places": "Places"
   },
   "shell": {
     "newTicket": "New ticket",
@@ -227,6 +242,8 @@
     "name": "Name",
     "email": "Email",
     "emailReadOnly": "Your email address cannot be changed here.",
+    "timezoneSearch": "Search city, region or offset",
+    "timezoneEmpty": "No matching timezone.",
     "timezone": "Timezone",
     "language": "Language",
     "theme": "Theme",
@@ -613,7 +630,8 @@
         "closeDialog": "Close dialog or palette",
         "pickUpCard": "Pick up or drop a card",
         "moveCard": "Move the picked-up card",
-        "cancelDrag": "Cancel dragging"
+        "cancelDrag": "Cancel dragging",
+        "focusFormatting": "Focus the formatting menu (editor selection)"
       }
     },
     "previousAnnouncement": "Previous announcement",
@@ -621,6 +639,39 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "git": {
+      "connectionName": "Connection name must be 1–80 characters",
+      "installationRequired": "Enter the GitHub installation ID",
+      "installationNotGranted": "This GitHub installation is not granted to this workspace. Ask the server operator to add it to GITHUB_APP_INSTALLATIONS.",
+      "tokenRequired": "A GitLab access token is required",
+      "saveFailed": "It could not be saved. Try again.",
+      "connectionNotFound": "Connection not found",
+      "projectNotFound": "Project not found",
+      "mappingNotFound": "Repository mapping not found",
+      "noRepository": "No repository is mapped to this project. Map one in workspace Settings → Webhooks.",
+      "repoFormat": "Enter owner/repo (GitHub) or the full project path (GitLab)",
+      "repoFormatGithub": "Enter the GitHub repository as owner/repo",
+      "repoFormatGitlab": "Enter the full GitLab project path, including its group",
+      "repoTaken": "This repository is already mapped on this connection",
+      "urlRejected": "The Git server address is not allowed",
+      "tooLarge": "The Git provider’s response was too large",
+      "timeout": "The Git provider did not respond in time",
+      "unreachable": "Could not reach the Git provider",
+      "requestFailed": "The Git provider refused the request (HTTP {status})",
+      "badResponse": "The Git provider sent an unexpected response",
+      "appNotConfigured": "The GitHub App is not configured on this server",
+      "appKeyInvalid": "The GitHub App private key on this server is invalid",
+      "backfillFailed": "Backfill failed for {failures} of {mappings} repositories. Ask the server operator to check the logs.",
+      "url": {
+        "invalid": "Enter a valid Git server URL",
+        "query": "The Git server URL must not contain a query or fragment",
+        "unresolved": "The Git server address could not be found",
+        "blocked": "The Git server address is blocked",
+        "privateNetwork": "This host is on a private network. Ask the server operator to add it to GITLAB_PRIVATE_HOSTS.",
+        "cleartextPublic": "A public Git server must use https"
+      },
+      "statusNotInProject": "That status is not used by this project’s workflow"
+    },
     "projects": {
       "spaceLinkedElsewhere": "This space is linked to another project. Unlink it there first."
     },
@@ -634,12 +685,6 @@
       "photoUnavailable": "A photo is no longer available; add it again",
       "photoFailed": "That photo could not be processed",
       "notReceived": "The photo was not received; please try again"
-    },
-    "todos": {
-      "sourceNotFound": "You can't add this to your to-do list",
-      "notFound": "To-do not found",
-      "empty": "Write something first",
-      "tooLong": "This to-do is too long"
     },
     "invalidInput": "Invalid input",
     "internal": "Something went wrong",
@@ -724,13 +769,24 @@
       "attendeesInvalid": "Attendees must be members of this workspace",
       "createFailed": "The meeting could not be created.",
       "agendaExists": "This meeting already has an agenda page.",
+      "nextExists": "A next meeting already exists for this one.",
       "agendaRecreated": "This meeting's agenda was recreated by someone else. Reload to see it.",
       "conflict": "This meeting changed while you were editing. Your text is still here — reload to see the other change, then save again.",
+      "actionItemCarried": "This action item was carried over to the next meeting. Change it there.",
       "actionItemConverted": "Converted action items can't be changed.",
       "dateRequired": "A meeting date or start time is required.",
       "archived": "This meeting is archived. Restore it before making changes.",
       "reorderTarget": "Drop the action item next to exactly one other item.",
-      "dateNeedsStart": "This meeting has a start time. Send the new start time to reschedule it."
+      "dateNeedsStart": "This meeting has a start time. Send the new start time to reschedule it.",
+      "audienceNotConfirmed": "Confirm that ticket titles may be shown on the agenda page.",
+      "agendaHasDraft": "You have an unpublished draft of the agenda page. Publish or discard it first.",
+      "placeTaken": "This place is already booked for part of that time.",
+      "bookingForbidden": "Only the creator or a workspace owner can change the time or place of this booking.",
+      "seriesClash": "This place is already booked on: {dates}",
+      "seriesTooLong": "A series can have at most {max} meetings.",
+      "seriesEndsBeforeStart": "The series ends before its first meeting.",
+      "seriesNoFollowUp": "A repeating meeting cannot also use \"Create next\".",
+      "leaveNotFound": "That leave entry no longer exists."
     },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
@@ -761,6 +817,12 @@
       "invalidContent": "The note contains unsupported content.",
       "tooLong": "The note is too long.",
       "changed": "This note changed elsewhere. Reload to see the latest version."
+    },
+    "places": {
+      "nameTaken": "A place with this name already exists.",
+      "notFound": "Place not found.",
+      "archived": "This place is archived and cannot be booked.",
+      "saveFailed": "The place could not be saved."
     }
   },
   "filters": {
@@ -942,6 +1004,10 @@
     "statusColorTodo": "Slate",
     "statusColorProgress": "Blue",
     "statusColorDone": "Green",
+    "statusColorAmber": "Amber",
+    "statusColorRed": "Red",
+    "statusColorPurple": "Purple",
+    "statusColorPink": "Pink",
     "addStatus": "Add status",
     "archiveStatus": "Archive",
     "restoreStatus": "Restore",
@@ -1037,13 +1103,7 @@
     "automationRecipeHotBugComment": "Hot bug comment",
     "automationRecipeHotBugCommentDesc": "Comment on new highest-priority bugs so they get triaged.",
     "automationRecipeUse": "Use",
-    "transitionsTitle": "Status transitions",
-    "transitionsHint": "Which status changes each ticket type allows. A type with no rules can move anywhere; once a rule exists, only the checked moves are legal. Required fields must have values before the move.",
-    "transitionsUnrestricted": "No rules yet — every status change is allowed for this type. Check a box to start restricting it.",
-    "transitionsSave": "Save transitions",
-    "transitionsSaved": "Transitions saved",
-    "transitionsType": "Ticket type",
-    "transitionsRequires": "requires",
+    "automationRecipeSelected": "Using recipe “{name}” — review the filled form below and save.",
     "automationRecipeStartWork": "Start work",
     "automationRecipeStartWorkDesc": "One click on the ticket moves it to In progress.",
     "automationRecipeTriageBug": "Triage bug",
@@ -1084,10 +1144,68 @@
     "endpointSecretTitle": "Secret for “{name}”",
     "endpointSecretDescription": "Point the provider at {url} and paste this secret into its webhook settings. It is shown once — copy it now.",
     "endpointSecretLabel": "Signing secret",
+    "automationRecipePrReadyProgress": "Draft ready → In progress",
+    "automationRecipePrReadyProgressDesc": "When a draft pull request is marked ready, move a ticket that has not been started to In progress.",
+    "automationRecipePrReviewRequested": "Review requested → status",
+    "automationRecipePrReviewRequestedDesc": "When a review is requested, move the ticket to your review status.",
+    "automationRecipePrChangesRequested": "Changes requested → In progress",
+    "automationRecipePrChangesRequestedDesc": "When a reviewer requests changes, move the ticket back to In progress.",
+    "automationRecipePrApproved": "Approved → status",
+    "automationRecipePrApprovedDesc": "When a pull request is approved, move the ticket to a status you choose.",
+    "ruleFieldPrDraft": "Pull request is a draft",
+    "ruleFieldOpenPullRequests": "Open pull requests",
+    "ruleValueYes": "Yes",
+    "ruleValueNo": "No",
+    "gitPresetsTitle": "Workflow presets",
+    "gitPresetsHint": "Move tickets automatically from pull request activity. Pick one, check it and save.",
+    "gitSyncTitle": "Two-way Git sync",
+    "gitSyncHint": "Connect a repository so Agile receives its events, moves tickets, creates ticket branches and comments the ticket link on pull requests.",
+    "githubAppNotConfigured": "The server-wide GitHub App is not configured (GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY), so GitHub connections cannot create branches or comment yet.",
+    "gitConnectionName": "Connection name",
+    "gitProvider": "Provider",
+    "githubProviderName": "GitHub",
+    "gitlabProviderName": "GitLab",
+    "repoBranchPlaceholder": "main",
+    "gitBaseUrl": "API base URL",
+    "gitInstallationId": "Installation ID",
+    "gitToken": "Access token",
+    "gitGithubHint": "Use the installation ID of the server's GitHub App. The server operator must first grant it to this workspace.",
+    "gitGitlabHint": "Use a project or group access token with API and repository read/write scope. It is stored encrypted and never shown again.",
+    "addGitConnection": "Add connection",
+    "gitConnectionCreated": "Connection added",
+    "gitConnectionDeleted": "Connection deleted",
+    "deleteGitConnection": "Delete",
+    "deleteGitConnectionTitle": "Delete the {name} connection?",
+    "deleteGitConnectionBody": "Its repository mappings are deleted too. Existing ticket links stay; new branches and comments stop.",
+    "gitEnabled": "Enabled",
+    "backfillGit": "Backfill PRs",
+    "gitBackfillQueued": "Backfill queued",
+    "gitBackfillDone": "Backfill done ({count} linked)",
+    "gitLastBackfill": "Last backfill {date}",
+    "gitNeverBackfilled": "Never backfilled",
+    "gitNoConnections": "No Git connections yet.",
+    "gitPageHint": "Link branches and pull requests to tickets by key, such as ENG-12.",
+    "gitWebhookSetup": "Set up webhook",
+    "gitWebhookCreated": "Webhook created. Events from this repository will now arrive.",
+    "gitWebhookExists": "The webhook is already set up.",
+    "gitWebhookManual": "This repository already has a manual webhook to this server. Delete it on the Git host, then try again.",
+    "gitWebhookLocal": "This server’s address (APP_URL) is local, so the Git host cannot reach it.",
+    "gitWebhookForbidden": "Not allowed. GitHub: give the App the Webhooks read and write permission. GitLab: use a token with the api scope and Maintainer role.",
+    "gitWebhookFailed": "The webhook could not be created. Check the Git host and try again.",
+    "repoMappingsTitle": "Repository mappings",
+    "repoMappingsHint": "Link each repository to the project whose tickets it serves. Branch creation and PR comments use these mappings.",
+    "repoProject": "Project",
+    "repoFullName": "Repository",
+    "repoDefaultBranch": "Default branch",
+    "addRepoMapping": "Add mapping",
+    "repoMappingCreated": "Mapping added",
+    "repoMappingDeleted": "Mapping deleted",
+    "deleteRepoMapping": "Delete",
+    "gitNoMappings": "No repositories mapped yet.",
     "automationRecipePrMergedDone": "PR merged → Done",
-    "automationRecipePrMergedDoneDesc": "When a linked pull request merges, move the ticket to Done.",
+    "automationRecipePrMergedDoneDesc": "When a linked pull request merges and no other one is still open, move the ticket to Done.",
     "automationRecipePrOpenedProgress": "PR opened → In progress",
-    "automationRecipePrOpenedProgressDesc": "When a linked pull request opens, move the ticket to In progress.",
+    "automationRecipePrOpenedProgressDesc": "When a pull request that is not a draft opens, move a ticket that has not been started to In progress.",
     "automationRecipePrChecksFailedComment": "Checks failed → comment",
     "automationRecipePrChecksFailedCommentDesc": "Comment on the ticket when CI checks fail on its pull request.",
     "chatPresetsTitle": "Chat apps",
@@ -1138,6 +1256,9 @@
       "pr_merged": "Pull request merged",
       "pr_closed": "Pull request closed",
       "pr_checks_failed": "Pull request checks failed",
+      "pr_review_requested": "Review requested on a pull request",
+      "pr_changes_requested": "Changes requested on a pull request",
+      "pr_approved": "Pull request approved",
       "webhook_received": "Webhook received",
       "ticket_field_changed": "Field changed",
       "ticket_linked": "Ticket linked",
@@ -1179,9 +1300,7 @@
     "endpointSetup": {
       "github": "In the repository, open Settings → Webhooks, paste the URL and secret, choose “Let me select individual events” and tick the events above.",
       "gitlab": "In the project, open Settings → Webhooks, paste the URL, put the secret in “Secret token” and tick the triggers above.",
-      "gitea": "In the repository settings, add a webhook with the URL and secret and choose custom events. CI results are read from GitHub and GitLab only.",
-      "forgejo": "In the repository settings, add a webhook with the URL and secret and choose custom events. CI results are read from GitHub and GitLab only.",
-      "generic": "Send JSON with the secret in the x-agile-token header, or an HMAC-SHA256 of the body in x-agile-signature."
+      "generic": "Send JSON with the secret in the x-agile-token header, or an HMAC-SHA256 of the body in x-agile-signature. For deployments from other tools, send a signed JSON body with type \"deployment\" and an x-agile-delivery-id header."
     },
     "endpointDeliveries": "Recent deliveries",
     "endpointNoDeliveries": "Nothing recorded yet.",
@@ -1195,7 +1314,57 @@
       "invalid_payload": "Error: the body was not valid JSON",
       "rate_limited": "Error: too many requests",
       "failed": "Error: could not be saved. Send it again from your provider."
-    }
+    },
+    "ruleMissingStatus": "Uses a status that is unknown or archived: {statuses}. Edit the rule to choose another.",
+    "typesWorkflowsHint": "Which status moves a type can make is set in",
+    "gitConnectRepository": "Connect repository",
+    "gitStepConnection": "Connection",
+    "gitStepRepository": "Repository",
+    "gitStepStatuses": "Statuses",
+    "gitStepTest": "Test",
+    "gitUseConnection": "Use this connection",
+    "gitNewConnection": "Or add a new connection",
+    "gitConnectionsTitle": "Connections",
+    "gitLoadingRepositories": "Loading repositories…",
+    "gitSearchRepositories": "Search repositories",
+    "gitNoRepositories": "No repositories found. Check what the connection can access.",
+    "gitRepositoriesTruncated": "Only the first 500 repositories are listed. Type the name of any other one.",
+    "gitTypeRepository": "Type the name instead",
+    "gitSelected": "Selected",
+    "gitStatusesHint": "Move {project} tickets from pull request activity. These become automation rules for the project, so they also apply to its other repositories.",
+    "gitStatusOpened": "When a PR is opened",
+    "gitStatusMerged": "When a PR is merged",
+    "gitStatusNoMove": "Leave as it is",
+    "gitWorkspaceRulesNote": "Workspace-wide pull request rules also run. Check Automations if a ticket moves unexpectedly.",
+    "gitRuleOpened": "PR opened: move ticket",
+    "gitRuleReady": "PR ready for review: move ticket",
+    "gitRuleMerged": "PR merged: move ticket",
+    "gitFlowBack": "Back",
+    "gitFlowNext": "Next",
+    "gitFlowDone": "Done",
+    "gitSendTest": "Send test",
+    "gitTestHint": "Send a test, then choose Done. The result appears under the repository within a few seconds; reload if it does not.",
+    "gitTestSent": "Test requested. Reload in a moment to see it arrive.",
+    "gitTestMissing": "There is no automatic webhook on this repository. Choose Set up webhook first.",
+    "gitTestFailed": "The test could not be sent. GitLab needs at least one commit in the project.",
+    "gitWebhookRemoved": "Webhook removed from the Git host",
+    "gitWebhookRemoveFailed": "The webhook could not be removed. Delete it on the Git host.",
+    "repoLastEvent": "Last event: {event}, {date}.",
+    "repoHealth": {
+      "ok": "Working",
+      "warning": "Check ticket key",
+      "error": "Failing",
+      "waiting": "No events yet",
+      "off": "Off"
+    },
+    "repoHealthHint": {
+      "warning": "Use an existing ticket key in the branch name or PR title.",
+      "error": "Send a test. If it fails again, check the delivery log on the Git host and the server logs.",
+      "waiting": "Choose Set up webhook, then Send test. Rejected requests only appear in the Git host’s delivery log.",
+      "off": "Enable the connection to resume syncing."
+    },
+    "gitAdvanced": "Advanced",
+    "gitAdvancedHint": "Inbound endpoints you set up by hand. Connected repositories do not need one."
   },
   "ai": {
     "title": "AI",
@@ -1321,7 +1490,9 @@
     "groupOther": "Everything else",
     "archiveAction": "Archive",
     "unarchiveAction": "Unarchive",
-    "snoozedUntilLabel": "Snoozed until {when}"
+    "snoozedUntilLabel": "Snoozed until {when}",
+    "markReadAction": "Mark read",
+    "snoozeAction": "Snooze"
   },
   "reports": {
     "title": "Reports",
@@ -1509,7 +1680,8 @@
     "notSaved": "Not saved",
     "wasStatus": "was {status}",
     "undo": "Undo",
-    "undoNamed": "Undo move of {label}"
+    "undoNamed": "Undo move of {label}",
+    "moveNotAllowed": "Not allowed"
   },
   "admin": {
     "publishAnnouncement": "Publish announcement",
@@ -2155,6 +2327,7 @@
     "ticketFallback": "Ticket",
     "resizeTicket": "Resize ticket panel",
     "ticketDetails": "Ticket details",
+    "editOnFullPage": "Edit on full page",
     "ticketUnavailable": "This ticket is not available. It may have been deleted, or you may not have access to it.",
     "ticketLoadFailed": "That ticket could not be loaded.",
     "tryAgain": "Try again",
@@ -2466,6 +2639,9 @@
     "filterColumnAssignee": "Assignee",
     "filterColumnPoints": "Points",
     "createBranch": "Create branch",
+    "createBranchInGit": "Create branch in Git",
+    "branchCreatedInGit": "Branch {branch} created",
+    "branchAlreadyExists": "Branch {branch} already exists",
     "cloneTicket": "Clone ticket",
     "ticketCloned": "Ticket cloned",
     "trash": "Trash",
@@ -2517,8 +2693,15 @@
       "active": "Active",
       "failed": "Failed",
       "checksFailed": "Checks failed",
+      "reviewRequested": "Review requested",
+      "changesRequested": "Changes requested",
+      "approved": "Approved",
       "success": "Succeeded",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "deploying": "In progress",
+      "deployed": "Deployed",
+      "deployFailed": "Deploy failed",
+      "deployCanceled": "Deploy canceled"
     },
     "activityDevLink": "a development link",
     "activityDevLinkAdded": "linked {label}",
@@ -2550,7 +2733,40 @@
     "devLinkRemove": "Remove link",
     "devLinkRemoveTitle": "Remove this link from {key}?",
     "devLinkRemoveBody": "“{label}” will no longer show on this ticket, and later events will not add it back.",
-    "devLinkRemoved": "Link removed"
+    "devLinkRemoved": "Link removed",
+    "showAllFields": "Show all fields",
+    "showFewerFields": "Show fewer fields",
+    "showEmptyFields": "Show empty fields ({count})",
+    "hideEmptyFields": "Hide empty fields",
+    "planning": "Planning",
+    "context": "Context",
+    "leaveCommentShortcut": "Leave a comment… (M)",
+    "changeParent": "Change parent",
+    "gitStatus": {
+      "open": "{kind} open",
+      "draft": "{kind} draft",
+      "merged": "{kind} merged",
+      "checksFailed": "checks failed",
+      "changesRequested": "changes requested"
+    },
+    "requiredTitle": "Fill in required fields",
+    "requiredBody": "This status change needs these values. They are saved together with the new status.",
+    "requiredSubmit": "Save and move",
+    "requiredNoLabels": "This project has no labels yet.",
+    "transitionNotAllowed": "The workflow does not allow this status change for this ticket type.",
+    "transitionNotPermitted": "You are not allowed to make this status change on this ticket.",
+    "transitionSubtasksOpen": "All subtasks must be done first.",
+    "transitionRequires": "This status change needs: {fields}",
+    "noSharedStatus": "No status is allowed for all selected tickets. Select fewer tickets or tickets in the same status.",
+    "transitionField": {
+      "title": "Title",
+      "description": "Description",
+      "assigneeId": "Assignee",
+      "startDate": "Start date",
+      "dueDate": "Due date",
+      "estimate": "Estimate",
+      "labels": "Labels"
+    }
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",
@@ -2591,6 +2807,7 @@
     "daysLeft": "{days, plural, one {# day left} other {# days left}}",
     "sprintProgressAria": "{name} progress",
     "ticketsDone": "{completed} of {total, plural, one {# ticket} other {# tickets}} done",
+    "pointsDone": "{completed}/{total} pts done",
     "viewed": "Viewed",
     "noRecentTickets": "No recently viewed tickets.",
     "noStarredTickets": "No starred tickets yet.",
@@ -2623,6 +2840,16 @@
     "deleteLabelTitle": "Delete this label?",
     "deleteLabelBody": "Tickets carrying this label will lose it. This cannot be undone.",
     "dangerZone": "Danger zone",
+    "tabMembers": "Members",
+    "tabWorkflow": "Workflow",
+    "tabFields": "Fields",
+    "tabReleases": "Releases",
+    "tabTemplates": "Templates",
+    "tabDocs": "Docs",
+    "tabsLabel": "Project settings tabs",
+    "unsavedChangesTitle": "Unsaved changes",
+    "unsavedChangesBody": "You have unsaved changes. Leave this tab without saving?",
+    "leaveTab": "Leave without saving",
     "archiveDescription": "Archiving makes this project read-only until it is restored.",
     "archiveProject": "Archive project",
     "archiveTitle": "Archive {name}?",
@@ -2931,7 +3158,11 @@
     "copyLinkFailed": "Could not copy the link",
     "copyLink": "Copy link",
     "carriedOverHint": "rolled over at completion",
-    "exportCsv": "Export CSV"
+    "exportCsv": "Export CSV",
+    "columnPoints": "Points done",
+    "ticketSummary": "{total} total, {open} open",
+    "pointSummary": "{done} of {total}",
+    "actionsFor": "Actions for {name}"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",
@@ -3041,6 +3272,30 @@
     "truncated": "Too many dated tickets match, so only the first 500 are shown. Narrow it with a filter."
   },
   "meetings": {
+    "markDone": "Done: {name}",
+    "carriedOver": "Carried over",
+    "previousOutcomes": "Last meeting's outcomes",
+    "createNext": "Create next meeting",
+    "openNext": "Open next meeting",
+    "series": "Meeting series",
+    "previousMeeting": "Previous",
+    "nextMeeting": "Next",
+    "when": "When",
+    "notSet": "Not set",
+    "sectionSchedule": "Schedule",
+    "sectionPeople": "People",
+    "sectionWhere": "Where",
+    "sectionOrganize": "Organize",
+    "peopleCount": "{count, plural, one {# person} other {# people}}",
+    "menuManage": "Manage",
+    "menuShare": "Share",
+    "menuDanger": "Danger zone",
+    "menuEdit": "Edit",
+    "menuOrder": "Order",
+    "actionsFor": "Actions for {name}",
+    "attachmentDownload": "Download",
+    "deleteItemTitle": "Delete action item?",
+    "deleteItemBody": "“{name}” will be removed from this meeting.",
     "project": "Project",
     "noProject": "No project",
     "projectRequired": "Choose a project first",
@@ -3167,7 +3422,69 @@
     "attachmentDeleted": "Attachment deleted",
     "attachmentDelete": "Delete",
     "deleteAttachmentTitle": "Delete this attachment?",
-    "deleteAttachmentBody": "“{name}” will be removed from the meeting."
+    "deleteAttachmentBody": "“{name}” will be removed from the meeting.",
+    "suggestionsTitle": "Suggested topics ({count})",
+    "suggestionsBlocked": "Blocked",
+    "suggestionsOverdue": "Overdue",
+    "suggestionsDone": "Recently done",
+    "suggestionsAdd": "Add to agenda",
+    "suggestionsAdded": "{count, plural, =0 {Already in the agenda} one {# topic added to the agenda} other {# topics added to the agenda}}",
+    "suggestionsConflict": "Topics added, but the agenda page changed at the same time. Check the page.",
+    "suggestionsWarnTitle": "Add ticket titles to the agenda?",
+    "suggestionsWarnBody": "This project is restricted. People who can read the agenda page but not the project will see the ticket keys and titles.",
+    "suggestionsWarnConfirm": "Add anyway",
+    "cancel": "Cancel",
+    "place": "Place",
+    "noPlace": "No listed place",
+    "placeWithCapacity": "{name} ({capacity} seats)",
+    "bookingLocked": "Only the creator or a workspace owner can change the time or place of this booking. You can still edit everything else.",
+    "allPlaces": "All places",
+    "chipPlace": "Place: {name}",
+    "viewPlaces": "Places",
+    "freePlaces": "Free places",
+    "noFreePlaces": "No place is free for that time.",
+    "findFreePlaces": "Find free places",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "noPlaces": "No places yet",
+    "managePlaces": "Manage places",
+    "archivedPlace": "{name} (archived)",
+    "repeat": {
+      "label": "Repeat",
+      "never": "Does not repeat",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "ends": "Ends",
+      "afterCount": "After a number of meetings",
+      "onDate": "On a date",
+      "count": "Number of meetings",
+      "endDate": "End date",
+      "applyTo": "Apply changes to",
+      "thisOnly": "This meeting only",
+      "thisAndFollowing": "This and following meetings",
+      "archiveFollowing": "Archive this and following",
+      "archiveFollowingTitle": "Archive this and all following meetings?",
+      "archiveFollowingBody": "Their rooms are freed. Each meeting can be restored on its own later."
+    },
+    "viewPeople": "People",
+    "people": {
+      "compare": "Compare people (up to {max})",
+      "show": "Show",
+      "onLeave": "On leave",
+      "onLeaveNamed": "{name} (on leave)",
+      "myLeave": "My leave",
+      "from": "From",
+      "to": "To",
+      "addLeave": "Add leave",
+      "noLeave": "No current or coming leave.",
+      "removeLeave": "Remove leave {range}",
+      "calendarOf": "Whose calendar",
+      "everyone": "Everyone",
+      "myCalendar": "My calendar",
+      "busy": "Busy",
+      "unavailableCount": "{count} unavailable"
+    }
   },
   "roadmap": {
     "title": "Roadmap",
@@ -3309,7 +3626,8 @@
     "baselineLeftScope": "left scope",
     "baselineTruncated": "The current filter matches more than 1,000 tickets; this diff only covers the first 1,000.",
     "baselinePickOne": "Pick a baseline above to see what changed since it was taken.",
-    "baselineDiffMeta": "“{name}”: {beforeCount} then · {now} now"
+    "baselineDiffMeta": "“{name}”: {beforeCount} then · {now} now",
+    "moreActions": "More actions"
   },
   "wikiHome": {
     "spaceCount": "{count, plural, one {# space} other {# spaces}}",
@@ -3642,6 +3960,20 @@
   "showcase": {
     "title": "Component showcase",
     "subtitle": "Warm Paper design system. Review here before building pages.",
+    "pageFrame": "Page frame",
+    "pageHeaderCapped": "PageHeader (1200px max)",
+    "pageHeaderWide": "PageHeader (wide)",
+    "pageHeaderHint": "Left-aligned box, full-width divider",
+    "pageBodyCapped": "PageBody, left aligned to 1200px",
+    "pageBodyWide": "PageBody, full width",
+    "pageFrameSettings": "Settings and forms (cards max-w-2xl)",
+    "pageFrameSettingsBody": "Section card, max-w-2xl inside the 1200px PageBody",
+    "pageFrameReading": "Reading (WikiPageFrame, no PageHeader)",
+    "pageFrameReadingBody": "Reading column in its own frame",
+    "pageFrameFullHeight": "Full height (Chat, Notes)",
+    "pageFrameFullHeightList": "List column",
+    "pageFrameFullHeightBody": "Column layout fills the viewport",
+    "pageFrameSkeleton": "Loading skeleton (PageSkeleton)",
     "groupFoundations": "Foundations",
     "groupTickets": "Tickets",
     "groupBoard": "Board & planning",
@@ -4749,42 +5081,6 @@
     "add": "Add",
     "editNamed": "Edit {label}"
   },
-  "todos": {
-    "title": "To-do",
-    "meta": "Only you can see this list.",
-    "placeholder": "Add a to-do…",
-    "newAria": "New to-do",
-    "editAria": "Edit to-do",
-    "add": "Add",
-    "save": "Save",
-    "cancel": "Cancel",
-    "openList": "Open to-dos",
-    "doneList": "Done to-dos",
-    "done": "Done",
-    "emptyOpen": "No open to-dos",
-    "markDone": "Mark as done: {name}",
-    "reopen": "Reopen: {name}",
-    "edit": "Edit: {name}",
-    "delete": "Delete: {name}",
-    "deleteTitle": "Delete this to-do?",
-    "deleteDescription": "This cannot be undone. Anything it links to stays as it is.",
-    "confirmDelete": "Delete",
-    "deleted": "To-do deleted",
-    "alreadyOpen": "There is already an open to-do for this",
-    "loadMore": "Load more",
-    "loadFailed": "Could not load more",
-    "saveFailed": "Could not save. Try again.",
-    "addToTodo": "Add to to-do",
-    "added": "Added to your to-do list",
-    "alreadyAdded": "Already in your to-do list",
-    "editLink": "Edit",
-    "markAsDone": "Mark as done",
-    "markUndone": "Mark as undone",
-    "openLink": "Open link: {name}",
-    "fromTicket": "Follow up on {target}",
-    "fromPage": "Read {target}",
-    "fromComment": "Reply to {name}'s comment on {target}"
-  },
   "landing": {
     "metadata": {
       "title": "Plan, ship and document in one workspace",
@@ -5113,7 +5409,7 @@
       "points": {
         "agenda": "Agenda, attendees and outcomes on one wiki page.",
         "actions": "Turn <mark>action items into tickets in one click</mark>.",
-        "devLinks": "See pull request status on the ticket, from GitHub, GitLab, Gitea or Forgejo."
+        "devLinks": "See pull request status on the ticket, from GitHub or GitLab."
       },
       "demo": {
         "meeting": "Sprint planning",
@@ -5130,7 +5426,7 @@
       "title": "Keep your process honest.",
       "description": "Set the rules once and the board applies them for you. Every exception is on record.",
       "points": {
-        "transitions": "Choose the allowed status moves and required fields for each ticket type.",
+        "transitions": "Choose each project’s allowed status moves and the conditions they need.",
         "blocking": "<mark>Blocked work can't be marked Done</mark> by accident.",
         "override": "Leads can override, and the history shows who did."
       },
@@ -5180,13 +5476,13 @@
       "demo": {
         "planTitle": "Day plan",
         "totalIdle": "Nothing running",
-        "totalRunning": "12m running",
+        "totalRunning": "Running since 09:00",
         "start": "Start",
-        "end": "End 12m",
+        "end": "Stop",
         "meeting": "Sprint planning",
         "upcoming": "Upcoming",
         "teamTitle": "Team",
-        "covered": "3h 10m covered",
+        "covered": "Live now",
         "coveredIdle": "…"
       }
     },
@@ -5291,7 +5587,7 @@
       },
       "git": {
         "title": "See every branch next to the ticket it belongs to",
-        "description": "Works with GitHub, GitLab, Gitea and Forgejo through a webhook.",
+        "description": "Works with GitHub and GitLab through a webhook.",
         "cards": {
           "one": {
             "title": "Copy the command"
@@ -5508,11 +5804,195 @@
           "action": "Insert"
         }
       }
+    },
+    "home": {
+      "title": "Plan the work. Keep the knowledge.",
+      "text": "Tickets, sprints and a wiki in one workspace that runs on your own server.",
+      "runCta": "Run it on your server",
+      "builtCta": "See what’s built in",
+      "board": {
+        "title": "Sprint 7 board",
+        "todo": "To do",
+        "progress": "In progress",
+        "done": "Done",
+        "cards": {
+          "export": "Export reports as CSV",
+          "reminder": "Invite reminder email",
+          "sso": "Add single sign-on",
+          "search": "Faster search results",
+          "backups": "Nightly backups",
+          "japanese": "Japanese search"
+        }
+      },
+      "wiki": {
+        "label": "Wiki page",
+        "title": "How sign-in works",
+        "text": "We keep accounts invitation-only. Single sign-on is optional and never creates a new user.",
+        "tracked": "The work is tracked in <ticket>ENG-14</ticket>, so anyone opening the ticket finds this decision."
+      },
+      "bandCaption": "A ticket and the page that explains it stay linked, so decisions don’t get lost.",
+      "stepsTitle": "Running it takes three steps",
+      "steps": {
+        "reach": {
+          "title": "1. Reach out to us",
+          "text": "Tell us about your team."
+        },
+        "image": {
+          "title": "2. Get the Docker image",
+          "text": "The app and its deployment files come together."
+        },
+        "run": {
+          "title": "3. Run it",
+          "text": "Start it with Docker Compose on your own server."
+        }
+      },
+      "contact": "Contact us",
+      "teamTitle": "One workspace for the whole team",
+      "team": {
+        "plan": {
+          "title": "Plan the sprint",
+          "text": "Ranked backlog, drag-and-drop board and a roadmap that show what’s next."
+        },
+        "delivery": {
+          "title": "Keep delivery moving",
+          "text": "Releases, meetings, action items and reports."
+        },
+        "docs": {
+          "title": "Write it down once",
+          "text": "A wiki with drafts, version history and page permissions, linked to your tickets."
+        },
+        "people": {
+          "title": "Run the team",
+          "text": "Invite people, set roles, limit project access and balance workload."
+        }
+      },
+      "builtTitle": "What’s built in",
+      "built": {
+        "tickets": {
+          "title": "Tickets",
+          "text": "Custom types, fields and workflows, checklists, worklogs, CSV export."
+        },
+        "search": {
+          "title": "Search",
+          "text": "Full-text and Japanese search, command palette, shortcuts."
+        },
+        "calendar": {
+          "title": "Calendar",
+          "text": "Due dates and meetings in a month view, plus a personal iCal feed."
+        },
+        "reports": {
+          "title": "Reports",
+          "text": "Burndown, velocity, cumulative flow, cycle time, workload."
+        },
+        "automations": {
+          "title": "Automations",
+          "text": "18 triggers, 16 actions, 14 starter recipes and dry runs."
+        },
+        "integrations": {
+          "title": "Integrations",
+          "text": "REST API, signed webhooks, GitHub, GitLab, Slack, Discord, Teams."
+        },
+        "ai": {
+          "title": "Your own AI",
+          "text": "Connect an OpenAI-compatible server for drafts, summaries and chat."
+        },
+        "security": {
+          "title": "Security",
+          "text": "Email codes, optional SSO and 2FA, virus-scanned uploads."
+        },
+        "personal": {
+          "title": "Day plan",
+          "text": "Personal planning with timers and notes."
+        },
+        "importer": {
+          "title": "Moving in",
+          "text": "Command-line importer for Jira and Confluence."
+        }
+      },
+      "chooseTitle": "Yours to run",
+      "choose": {
+        "data": "Your data stays on your server.",
+        "invite": "Nobody gets in without an invitation.",
+        "language": "Work in English or Japanese.",
+        "ai": "You choose whether to use AI, and which server it talks to."
+      },
+      "avoidTitle": "Probably not for you if",
+      "avoid": {
+        "hosted": "You want a hosted service. You run the server, updates and backups.",
+        "editing": "You need real-time co-editing.",
+        "offline": "You need offline editing or native mobile apps.",
+        "signup": "You want public sign-up or a plugin marketplace."
+      },
+      "archTitle": "Simple to run, easy to follow",
+      "archText": "An app, a worker, PostgreSQL and file storage, behind your HTTPS proxy.",
+      "arch": {
+        "browser": {
+          "title": "Browser",
+          "text": "Your team"
+        },
+        "proxy": {
+          "title": "HTTPS proxy",
+          "text": "Public entry"
+        },
+        "app": {
+          "title": "App",
+          "text": "Next.js"
+        },
+        "worker": {
+          "title": "Worker",
+          "text": "Background jobs"
+        },
+        "db": {
+          "title": "PostgreSQL",
+          "text": "Data and job queue"
+        },
+        "storage": {
+          "title": "RustFS",
+          "text": "S3 file storage"
+        },
+        "smtp": {
+          "title": "SMTP server",
+          "text": "Email"
+        },
+        "ai": {
+          "title": "AI server",
+          "text": "Optional, yours"
+        },
+        "label": "Browser to HTTPS proxy to the app and file storage; the app and worker share PostgreSQL and storage, and the worker sends email"
+      },
+      "testsTitle": "Tested, with the numbers",
+      "unit": "unit and integration tests passed, 0 failed",
+      "e2e": "end-to-end tests passed, 0 failed, 1 skipped",
+      "coverage": "line coverage",
+      "testsNote": "Recorded {date}. Statements 82.74%, branches 74.04%, functions 79.61%. End-to-end tests run locally, not in CI.",
+      "feedbackTitle": "Always getting better",
+      "feedbackText": "Found a bug or missing something? The built-in feedback page lets your team report it or request a feature, vote and reply. We keep improving the product.",
+      "docsTitle": "Read the docs before you decide",
+      "docsText": "Setup, daily use and the design are all written down. Start wherever you like.",
+      "guides": {
+        "user-guide": {
+          "title": "User guide",
+          "text": "How your team works in it day to day."
+        },
+        "docker": {
+          "title": "Docker guide",
+          "text": "Run it on your own machine."
+        },
+        "architecture": {
+          "title": "Architecture",
+          "text": "How the pieces fit together."
+        },
+        "runbook": {
+          "title": "Runbook",
+          "text": "Backups, releases and administration."
+        }
+      },
+      "docsCta": "Read the docs"
     }
   },
   "dayPlan": {
     "title": "Day plan",
-    "meta": "Plan the day, run timers and read the report",
+    "meta": "Plan the day, run timers and review your recent days",
     "previousDay": "Previous day",
     "nextDay": "Next day",
     "pickDay": "Pick a day",
@@ -5520,11 +6000,11 @@
     "working": "Updating…",
     "visibility": {
       "title": "Visible to everyone in this workspace unless hidden",
-      "body": "Everyone in this workspace can see what you add to Day plan, including titles from restricted projects and pages, unless you hide an item. Your invited meetings appear automatically.",
+      "body": "Everyone in this workspace can see what you add to Day plan, unless you hide an item. Titles you cannot access are shown as unavailable. Your invited meetings appear automatically.",
       "short": "Visible to your workspace"
     },
     "carryover": {
-      "title": "{count, plural, one {# item was} other {# items were}} left unfinished yesterday",
+      "title": "{count, plural, one {# item was} other {# items were}} left unfinished",
       "move": "Move to today"
     },
     "empty": {
@@ -5536,8 +6016,12 @@
     "hidden": "Hidden",
     "hide": "Hide from others",
     "show": "Show to others",
+    "blocked": "Blocked",
+    "markBlocked": "Mark blocked",
+    "clearBlocker": "Clear blocker",
     "start": "Start",
-    "end": "End",
+    "stop": "Stop",
+    "since": "since {time}",
     "running": "running",
     "moveUp": "Move up",
     "moveDown": "Move down",
@@ -5551,17 +6035,34 @@
       "startedAt": "Started",
       "endedAt": "Ended",
       "endedHint": "Leave empty to keep it running.",
+      "stepHint": "Times change in 30-minute steps; only a changed time is saved.",
       "invalid": "The end must be after the start.",
       "save": "Save",
       "delete": "Delete"
     },
+    "plannedTime": "Planned time",
+    "plannedDialog": {
+      "title": "Planned time",
+      "description": "Optional. Your team sees this in their own timezone; items without a planned time stay on the day you picked.",
+      "startsAt": "Starts",
+      "endsAt": "Ends",
+      "stepHint": "Times change in 30-minute steps.",
+      "invalid": "Set both times, with the end after the start.",
+      "clear": "Clear planned time",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "blockerDialog": {
+      "title": "Blocker",
+      "description": "A short reason your team can see, unlike your private note.",
+      "reasonLabel": "Reason",
+      "placeholder": "What is blocking this?",
+      "invalid": "Give a short reason (up to 200 characters).",
+      "clear": "Clear blocker",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
     "report": {
-      "title": "Daily report",
-      "csv": "CSV",
-      "items": "Item time",
-      "meetings": "Meetings",
-      "span": "Covered",
-      "spanHint": "Overlapping work counted once",
       "meetingsTitle": "Meetings",
       "noMeetings": "No meetings this day.",
       "allDay": "All day",
@@ -5570,21 +6071,21 @@
     "addLabel": "Search to add",
     "addPlaceholder": "Search tickets, pages and comments…",
     "add": "Add",
-    "addHidden": "Add hidden",
-    "noMatches": "No matches.",
     "searching": "Searching…",
+    "addTextPlaceholder": "Add a text item, e.g. support rotation…",
     "source": {
       "ticket": "Ticket",
       "page": "Page",
       "comment": "Comment",
       "page_comment": "Page comment",
-      "meeting": "Meeting"
+      "meeting": "Meeting",
+      "text": "Text"
     },
     "addToDayPlan": "Add to day plan",
     "startWorking": "Start working",
-    "endWorking": "End working",
+    "endWorking": "Stop working",
     "startedToast": "Timer started",
-    "endedToast": "Timer ended",
+    "endedToast": "Timer stopped",
     "addedToast": "Added to Day plan",
     "openPlan": "Open Day plan",
     "saveFailed": "Could not save. Try again.",
@@ -5600,12 +6101,10 @@
     },
     "notice": {
       "title": "Before you add anything",
-      "body": "Everyone in this workspace can see what you add to Day plan, including titles from restricted projects and pages. Your invited meetings appear automatically. To keep something private, hide it or don't log it.",
+      "body": "Everyone in this workspace can see what you add to Day plan, unless you hide an item. Titles you cannot access are shown as unavailable. Your invited meetings appear automatically. To keep something private, hide it or don't log it.",
       "confirm": "I understand",
       "cancel": "Not now"
     },
-    "teamTitle": "Team",
-    "teamMeta": "Who is working on what, on a 24-hour line",
     "teamHint": "Hover or focus a block for its details.",
     "teamNoTitle": "No title",
     "teamEmptyTitle": "Nobody uses Day plan yet",
@@ -5621,25 +6120,36 @@
       "ticket": "Tickets",
       "page": "Pages",
       "meeting": "Meetings",
+      "planned": "Planned",
       "now": "Now"
     },
+    "teamTabs": {
+      "list": "List",
+      "timeline": "Timeline"
+    },
+    "teamPhase": {
+      "now": "Now",
+      "next": "Next",
+      "unfinished": "Not finished",
+      "done": "Done"
+    },
+    "teamYou": "You",
+    "teamUnscheduledNote": "Items without a planned time stay on the day their owner picked them.",
     "teamPersonColumn": "Person",
+    "teamViewLabel": "Team view layout",
+    "teamZoom": "Timeline zoom",
+    "teamZoomIn": "Zoom in",
+    "teamZoomOut": "Zoom out",
+    "teamZoomFit": "Fit",
     "teamListAria": "What everyone is working on",
     "teamNoPlan": "Nothing planned for this day.",
     "range": {
       "title": "Range report",
       "from": "From",
       "to": "To",
-      "person": "Person",
       "run": "Run report",
-      "csv": "CSV",
-      "items": "Item time",
-      "meetings": "Meetings",
-      "span": "Covered",
-      "source": "Source",
-      "time": "Time",
       "empty": "No work recorded in this range.",
-      "showing": "{name}, {from} to {to}",
+      "showing": "{from} to {to}",
       "reversed": "The end date is before the start date."
     },
     "runningNow": "Running",
@@ -5648,11 +6158,17 @@
     "editNote": "Edit note",
     "showSessions": "Show sessions ({count})",
     "hideSessions": "Hide sessions",
-    "teamLink": "See team’s day",
     "tabs": {
-      "day": "Day",
+      "day": "My day",
+      "team": "Team",
       "reports": "Reports"
-    }
+    },
+    "modeText": "Write text",
+    "modeSearch": "Search work",
+    "addModeAria": "What to add",
+    "visibleState": "Visible",
+    "visibilityHint": "Whether new items are visible to others",
+    "noMatchesHint": "No matches. Use Write text to add it as it is."
   },
   "docsSite": {
     "metadata": {
@@ -5738,6 +6254,18 @@
     "tooMany": "You can add up to {max} photos"
   },
   "projectChat": {
+    "editShort": "Edit",
+    "copyCode": "Copy code",
+    "continue": "Continue",
+    "continuePrompt": "Continue your last answer from where it stopped.",
+    "dropFiles": "Drop to attach",
+    "charCount": "{count} / {max}",
+    "showAll": "Show all",
+    "folders": "Folders",
+    "projects": "Projects",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "recents": "Recents",
     "noProject": "No project",
     "projectPicker": "Project",
     "emoji": "Emoji",
@@ -5923,5 +6451,125 @@
     "discard": "Discard changes",
     "discardConfirm": "Discard your unsaved changes to this note? This cannot be undone.",
     "emptyBody": "This note is empty."
+  },
+  "timezoneAlert": {
+    "body": "Your computer is on <strong>{computer}</strong>, but your settings use <strong>{settings}</strong>. Dates and times follow your settings.",
+    "use": "Use {zone}",
+    "dismiss": "Dismiss"
+  },
+  "createMenu": {
+    "create": "Create",
+    "ticket": "Ticket",
+    "page": "Wiki page",
+    "sprint": "Sprint in {key}",
+    "meeting": "Meeting",
+    "pageTitle": "New wiki page",
+    "pageDescription": "Choose a space and name the page. It opens in the editor.",
+    "noSpaces": "You don’t have a space you can edit yet.",
+    "space": "Space",
+    "titleLabel": "Title",
+    "cancel": "Cancel",
+    "submit": "Create page",
+    "sprintTitle": "Create sprint",
+    "sprintCreated": "{name} planned"
+  },
+  "workflows": {
+    "hint": "A workflow is a set of statuses and the moves allowed between them. Each project chooses one.",
+    "workflow": "Workflow",
+    "defaultName": "{name} (workspace default)",
+    "newName": "New workflow name",
+    "create": "Create workflow",
+    "created": "Workflow created",
+    "name": "Name",
+    "defaultHint": "Used by every project and ticket type without its own choice. It always includes every status.",
+    "usageHint": "Projects choose their workflow in project settings.",
+    "unused": "No project uses this workflow yet.",
+    "allTypes": "All ticket types",
+    "statusesTitle": "Statuses",
+    "orderHint": "Shown in the order set on the Statuses page.",
+    "addStatus": "Add a status",
+    "fromAny": "Allow from any status",
+    "canMoveTo": "Can move to",
+    "canMoveFrom": "Statuses that {status} can move to",
+    "viaAny": "{status} can be entered from any status",
+    "moveUp": "Move {status} up",
+    "moveDown": "Move {status} down",
+    "removeStatus": "Remove {status}",
+    "noTransitions": "No moves are allowed yet. Choose them under Statuses.",
+    "anyStatus": "Any status",
+    "transition": "{from} → {to}",
+    "addCondition": "Add condition",
+    "editCondition": "Edit conditions",
+    "addConditionFor": "Add condition to {transition}",
+    "editConditionFor": "Edit conditions of {transition}",
+    "conditionsHint": "These apply everywhere a ticket is moved: screens, bulk edit, the API, automations and Git.",
+    "whoTitle": "Who can move",
+    "whoHint": "Any one of those selected. Select none to let anyone who can edit the ticket.",
+    "actor": {
+      "assignee": "Assignee",
+      "reporter": "Reporter",
+      "lead": "Project lead",
+      "owner": "Workspace owner"
+    },
+    "mustTitle": "Must be true",
+    "field": {
+      "title": "Title",
+      "description": "Description",
+      "assigneeId": "Assignee",
+      "startDate": "Start date",
+      "dueDate": "Due date",
+      "estimate": "Estimate",
+      "labels": "Labels"
+    },
+    "subtasksDone": "All subtasks done",
+    "afterTitle": "After the move",
+    "afterAssign": "Assign to",
+    "afterAssignNone": "Leave unchanged",
+    "departed": "Someone who has left",
+    "afterComment": "Add a comment",
+    "applyConditions": "Apply",
+    "summaryWho": "Who can move: {who}",
+    "summaryMust": "Must be true: {items}",
+    "summaryAssign": "Then assigns someone",
+    "summaryComment": "Then adds a comment",
+    "save": "Save workflow",
+    "saved": "Workflow saved",
+    "discard": "Discard changes",
+    "delete": "Delete workflow",
+    "deleted": "Workflow deleted",
+    "deleteBlocked": "Unassign it from its projects before deleting.",
+    "cancel": "Cancel",
+    "mappingTitle": "Move tickets to another status",
+    "mappingBody": "Some tickets are in statuses the workflow will not have. Choose where each group goes.",
+    "mappingNoTarget": "No status is shared by every affected workflow, so these tickets cannot be moved together. Add a status and try again.",
+    "mappingRow": "{status} ({count, plural, one {# ticket} other {# tickets}})",
+    "mappingChoose": "Choose a status",
+    "mappingConfirm": "Move tickets and save",
+    "projectTitle": "Workflow",
+    "projectHint": "A choice for a ticket type wins over the choice for all types.",
+    "projectReadOnly": "Only workspace owners can change the workflow.",
+    "manageLink": "Manage workflows",
+    "inheritDefault": "Workspace default",
+    "inheritProject": "Same as all types",
+    "assigned": "Workflow updated",
+    "transitionsTitle": "Transitions",
+    "dashedHint": "A dashed chip is allowed because that status allows moves from any status."
+  },
+  "places": {
+    "hint": "Rooms and other places that meetings can book",
+    "name": "Name",
+    "capacity": "Seats",
+    "note": "Note",
+    "add": "Add place",
+    "save": "Save",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archived": "Archived",
+    "added": "Place added",
+    "saved": "Place saved",
+    "archivedToast": "Place archived",
+    "restoredToast": "Place restored",
+    "empty": "No places yet.",
+    "seats": "{count} seats"
   }
 }

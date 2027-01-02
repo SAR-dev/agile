@@ -46,6 +46,14 @@ export async function updateProfile(ctx: Ctx, input: { name: string; timezone: s
   });
 }
 
+/** The timezone alone, keyed by the session user. */
+export async function updateTimezone(ctx: Ctx, timezone: string): Promise<void> {
+  await db
+    .insert(userSettings)
+    .values({ userId: ctx.userId, timezone })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { timezone } });
+}
+
 /** Preferences are keyed by the session user, never by a client-supplied user id. */
 export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
   const [settings] = await db
@@ -103,12 +111,6 @@ export async function updateLocale(ctx: Ctx, locale: Locale | null): Promise<voi
 /** Stores the UI colour theme for the session user. */
 export async function updateTheme(ctx: Ctx, theme: Theme): Promise<void> {
   await db.insert(userSettings).values({ userId: ctx.userId, theme }).onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
-}
-
-/** Whether the caller has an SSO identity linked (sign-in itself stays email-code based). */
-export async function getOidcLinkStatus(ctx: Ctx): Promise<{ linked: boolean }> {
-  const [user] = await db.select({ oidcSubject: users.oidcSubject }).from(users).where(eq(users.id, ctx.userId)).limit(1);
-  return { linked: Boolean(user?.oidcSubject) };
 }
 
 /** Removes the SSO link; email-code sign-in is unaffected (it never depended on it). */

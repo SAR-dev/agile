@@ -13,6 +13,7 @@ import { validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
 import { rankBetween } from "@/lib/rank";
 import { recordSprintJoin } from "@/lib/sprints/history";
 import { formatTicketKey } from "@/lib/utils";
+import { startingStatus } from "@/lib/workspaces/project-statuses";
 import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { defaultType, ensureDefaultTypes, resolveType } from "@/lib/workspaces/ticket-types";
 import { isEmptyDescription } from "./description";
@@ -79,10 +80,11 @@ async function stageCreate(
   }
   await ensureDefaultStatuses(workspaceId);
   await ensureDefaultTypes(workspaceId);
-  const statusRow = input.status ? await resolveStatus(workspaceId, input.status) : await defaultStatus(workspaceId);
+  let statusRow = input.status ? await resolveStatus(workspaceId, input.status) : await defaultStatus(workspaceId);
   if (!statusRow) throw new ValidationError("Unknown status", { status: "invalid" });
   const typeRow = input.type ? await resolveType(workspaceId, input.type) : await defaultType(workspaceId);
   if (!typeRow) throw new ValidationError("Unknown ticket type", { type: "invalid" });
+  if (!input.status) statusRow = await startingStatus(workspaceId, project.id, typeRow.id, statusRow);
   const insertTicket = async (tx: Tx) => {
     const type = typeRow.key;
     const parentId = input.parentId ?? null;

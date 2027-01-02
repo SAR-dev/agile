@@ -16,13 +16,13 @@ test("create ticket dialog follows project roles", async ({ page, context, baseU
   await page.goto("/w/demo/projects");
   await page.getByRole("button", { name: "Create project" }).click();
   const projectDialog = page.getByRole("dialog", { name: "Create project" });
-  await projectDialog.getByLabel("Name").fill(`Role dialog ${key}`);
+  await projectDialog.getByLabel("Name").fill(`${key}Role`);
   await projectDialog.getByLabel("Key").fill(key);
   await projectDialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Project created")).toBeVisible();
 
   // Restrict the project and list a member and a viewer.
-  await page.goto(`/w/demo/p/${key}/settings`);
+  await page.goto(`/w/demo/p/${key}/settings?tab=members`);
   await expect(page.getByRole("switch", { name: "Restricted project" })).toBeVisible();
   const restricted = page.getByRole("switch", { name: "Restricted project" });
   if ((await restricted.getAttribute("aria-checked")) !== "true") await restricted.click();

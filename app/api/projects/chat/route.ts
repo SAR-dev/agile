@@ -4,9 +4,11 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
+import { selectAppDocs } from "@/lib/ai/app-docs";
 import { MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
 import { loadChatImages, loadFileContext } from "@/lib/ai/chat-files";
 import { type ChatFinishReason, saveQuestion, saveReply } from "@/lib/ai/chat-history";
+import { MAX_QUESTION_CHARS } from "@/lib/ai/chat-limits";
 import {
   detectReferences,
   loadReferenceContext,
@@ -105,7 +107,7 @@ const schema = z.object({
     id: z.string().min(1).max(64),
     content: z
       .string()
-      .max(4_000, "Message too long")
+      .max(MAX_QUESTION_CHARS, "Message too long")
       .refine((value) => value.trim().length > 0, "Message cannot be empty")
       // PostgreSQL cannot store it.
       .refine((value) => !value.includes("\u0000"), "Invalid character"),
@@ -211,15 +213,21 @@ export async function POST(request: Request) {
     files = await referenceFiles(used);
     const images = await loadChatImages(body.data.workspaceId, saved.questionIds);
     sentImages = images.some((list) => list.length > 0);
+    const questions = saved.messages
+      .filter((message) => message.role === "user")
+      .map((message) => message.content)
+      .reverse();
+    const appDocs = selectAppDocs({ questions, locale: body.data.locale });
     let subjectContext: string | undefined;
     if (saved.subject) {
-      const context = await buildSubjectContext(scope, saved.subject, CONTEXT_CAP - references.block.length);
+      const context = await buildSubjectContext(scope, saved.subject, CONTEXT_CAP - references.block.length - appDocs.length);
       subjectContext = context.block;
       contextShortened = context.cut;
       contextCommentsCut = context.commentsCut;
     }
     chat = await chatProject({
       subjectContext,
+      appDocs,
       workspaceId: body.data.workspaceId,
       projectKey,
       userId: ctx.userId,

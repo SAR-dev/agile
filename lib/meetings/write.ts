@@ -1,6 +1,7 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetingActionItems, meetingAttendees, meetingReminders, meetings } from "@/db/schema/meetings";
+import { getUserTimeZone } from "@/lib/auth/user";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
@@ -12,15 +13,17 @@ import {
   assertNotArchived,
   type MeetingRow,
   meetingById,
-  resolveMeetingDate,
   resolveProjectTag,
   validateAssignee,
   validateAttendees,
 } from "./access";
+import { assertNotCarried } from "./action-items";
+import { assertPlaceBookable, mapBookingError, planSchedule } from "./booking";
 import { syncAgendaPage } from "./meeting-pages";
 import { notifyMeetingUsers } from "./notify";
 import { getMeeting } from "./read";
 import type { UpdateMeetingInput } from "./schemas";
+import { loadRecurrence, updateFollowing } from "./series-write";
 import type { MeetingConversionResult, MeetingDetailView, MeetingUpdateResult } from "./types";
 
 export async function updateMeeting(
@@ -40,48 +43,45 @@ export async function updateMeeting(
   const projectKey = tag === undefined ? currentKey : (tag?.key ?? null);
   const attendeeIds = input.attendeeIds !== undefined ? await validateAttendees(workspaceId, input.attendeeIds) : null;
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
-  // A day-only change on a timed meeting would leave the instant on the old day. Callers must send the new
-  // start too (or `startsAt: null` to make it all-day); the UI always does, so this guards direct API use.
-  if (input.startsAt === undefined && input.meetingDate !== undefined && meeting.startsAt && input.meetingDate !== meeting.meetingDate) {
-    throw new ValidationError({ key: "meetings.dateNeedsStart" }, { startsAt: "required" });
-  }
-  const nextDate = resolveMeetingDate(input, opts.timeZone ?? "UTC");
-  const rescheduled =
-    (nextDate !== undefined && nextDate !== meeting.meetingDate) ||
-    (input.startsAt !== undefined &&
-      (input.startsAt ? new Date(input.startsAt).getTime() : null) !== (meeting.startsAt?.getTime() ?? null));
   let addedAttendees: string[] = [];
-  await db.transaction(async (tx) => {
-    // Lock the row so the marker check and the write are one step: two editors cannot both pass it.
-    const [locked] = await tx
-      .select({ updatedAt: meetings.updatedAt })
-      .from(meetings)
-      .where(eq(meetings.id, meeting.id))
-      .limit(1)
-      .for("update");
+  let nextDate: string | undefined;
+  let rescheduled = false;
+  const recurrence = meeting.recurrenceId ? await loadRecurrence(meeting.recurrenceId) : null;
+  // A series keeps its creator's zone, whoever edits it.
+  const zone = recurrence?.timeZone ?? opts.timeZone ?? "UTC";
+  let renameAgenda = true;
+  // Only needed when a meeting made before places existed takes its first one.
+  const creatorZone = meeting.timeZone ?? (await getUserTimeZone(meeting.createdBy));
+  const write = db.transaction(async (tx) => {
+    // Lock the row so the checks and the write are one step: two editors cannot both pass them.
+    const [locked] = await tx.select().from(meetings).where(eq(meetings.id, meeting.id)).limit(1).for("update");
     if (!locked) throw new NotFoundError({ key: "meetings.notFound" });
     // Millisecond precision: the marker round-trips through a JS Date.
     if (expected && locked.updatedAt.getTime() !== expected.getTime()) {
       throw new ConflictError({ key: "meetings.conflict" });
     }
-    const patch: Partial<MeetingRow> = {};
+    const schedule = planSchedule(ctx, locked, input, zone);
+    const following = input.seriesScope === "following" && locked.recurrenceId !== null;
+    if (schedule.claims && !following) await assertPlaceBookable(workspaceId, schedule.claims);
+    nextDate = schedule.patch.meetingDate;
+    rescheduled = schedule.rescheduled;
+    const patch: Partial<MeetingRow> = { ...schedule.patch };
+    if (schedule.claims && !locked.timeZone) patch.timeZone = creatorZone;
     if (input.title !== undefined) patch.title = input.title.trim();
-    if (input.startsAt !== undefined) patch.startsAt = input.startsAt ? new Date(input.startsAt) : null;
-    if (input.durationMinutes !== undefined) patch.durationMinutes = input.durationMinutes;
-    if (input.location !== undefined) patch.location = input.location?.trim() ? input.location.trim() : null;
     if (input.videoUrl !== undefined) patch.videoUrl = input.videoUrl;
     if (input.kind !== undefined) patch.kind = input.kind;
     if (tag !== undefined) patch.projectId = tag?.id ?? null;
-    if (nextDate !== undefined) patch.meetingDate = nextDate;
     if (input.outcomes !== undefined) patch.outcomes = input.outcomes?.trim() ? input.outcomes : null;
     let attendeesChanged = false;
+    let added: string[] = [];
+    let removed: string[] = [];
     if (attendeeIds !== null) {
       // Apply the difference rather than delete-and-reinsert everyone.
       const current = (
         await tx.select({ userId: meetingAttendees.userId }).from(meetingAttendees).where(eq(meetingAttendees.meetingId, meeting.id))
       ).map((r) => r.userId);
-      const added = attendeeIds.filter((id) => !current.includes(id));
-      const removed = current.filter((id) => !attendeeIds.includes(id));
+      added = attendeeIds.filter((id) => !current.includes(id));
+      removed = current.filter((id) => !attendeeIds.includes(id));
       if (removed.length > 0) {
         await tx.delete(meetingAttendees).where(and(eq(meetingAttendees.meetingId, meeting.id), inArray(meetingAttendees.userId, removed)));
       }
@@ -94,19 +94,31 @@ export async function updateMeeting(
       attendeesChanged = added.length > 0 || removed.length > 0;
       addedAttendees = added;
     }
-    // An attendee-only change never touches the meetings row, so bump the marker explicitly.
-    if (Object.keys(patch).length > 0 || attendeesChanged) {
+    if (following) {
+      // Writes the edited occurrence too, together with the later ones.
+      const result = await updateFollowing(tx, ctx, { anchor: locked, schedule, patch, added, removed, timeZone: zone, creatorZone });
+      rescheduled = result.rescheduled;
+      renameAgenda = result.coversAgenda;
+    } else if (Object.keys(patch).length > 0 || attendeesChanged) {
+      // An attendee-only change never touches the meetings row, so the marker is bumped explicitly.
       await tx
         .update(meetings)
         .set({ ...patch, updatedAt: sql`now()` })
         .where(eq(meetings.id, meeting.id));
     }
     // A new time deserves a new day-of reminder: forget the ones already sent for the old slot.
-    if (rescheduled) await tx.delete(meetingReminders).where(eq(meetingReminders.meetingId, meeting.id));
+    if (rescheduled && !following) await tx.delete(meetingReminders).where(eq(meetingReminders.meetingId, meeting.id));
   });
+  await write.catch(mapBookingError);
+  // A series shares one agenda page: it has no date line, and one occurrence's title does not rename it.
+  if (recurrence && input.seriesScope !== "following") renameAgenda = false;
+  const agendaChanges = {
+    title: renameAgenda ? input.title?.trim() : undefined,
+    meetingDate: recurrence ? undefined : nextDate,
+  };
   const agendaSynced =
-    input.title !== undefined || nextDate !== undefined
-      ? await syncAgendaPage(ctx, workspaceId, meeting, { title: input.title?.trim(), meetingDate: nextDate })
+    agendaChanges.title !== undefined || agendaChanges.meetingDate !== undefined
+      ? await syncAgendaPage(ctx, workspaceId, meeting, agendaChanges)
       : true;
   const fresh = await getMeeting(ctx, workspaceId, meeting.id);
   if (addedAttendees.length > 0) {
@@ -145,11 +157,30 @@ export async function updateMeeting(
   return { ...fresh, agendaSynced };
 }
 
-export async function archiveMeeting(ctx: Ctx, workspaceId: string, input: { meetingId: string }): Promise<MeetingDetailView> {
+/** Archive one meeting, or (`seriesScope: "following"`) cancel an occurrence and all later ones. */
+export async function archiveMeeting(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { meetingId: string; seriesScope?: "this" | "following" },
+): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
   assertCanArchiveMeeting(ctx, workspaceId, meeting);
-  if (!meeting.archivedAt) {
-    await db.update(meetings).set({ archivedAt: now(), archivedBy: ctx.userId }).where(eq(meetings.id, meeting.id));
+  const stamp = { archivedAt: now(), archivedBy: ctx.userId };
+  if (input.seriesScope === "following" && meeting.recurrenceId && meeting.occurrenceDate) {
+    // Every occurrence of a series has the same creator, so the gate above covers them all.
+    await db
+      .update(meetings)
+      .set(stamp)
+      .where(
+        and(
+          eq(meetings.workspaceId, workspaceId),
+          eq(meetings.recurrenceId, meeting.recurrenceId),
+          gte(meetings.occurrenceDate, meeting.occurrenceDate),
+          isNull(meetings.archivedAt),
+        ),
+      );
+  } else if (!meeting.archivedAt) {
+    await db.update(meetings).set(stamp).where(eq(meetings.id, meeting.id));
   }
   return getMeeting(ctx, workspaceId, meeting.id);
 }
@@ -159,7 +190,9 @@ export async function restoreMeeting(ctx: Ctx, workspaceId: string, input: { mee
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
   assertCanArchiveMeeting(ctx, workspaceId, meeting);
   if (meeting.archivedAt) {
-    await db.update(meetings).set({ archivedAt: null, archivedBy: null }).where(eq(meetings.id, meeting.id));
+    // Restoring takes the place again, so it is checked like a new booking.
+    if (meeting.placeId) await assertPlaceBookable(workspaceId, meeting.placeId);
+    await db.update(meetings).set({ archivedAt: null, archivedBy: null }).where(eq(meetings.id, meeting.id)).catch(mapBookingError);
   }
   return getMeeting(ctx, workspaceId, meeting.id);
 }
@@ -198,6 +231,7 @@ export async function createTicketFromActionItem(
       .for("update");
     if (!item) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
     if (item.ticketId) return;
+    await assertNotCarried(tx, item.id);
     let assigneeId = item.assigneeId;
     if (assigneeId) {
       try {

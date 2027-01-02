@@ -1,5 +1,6 @@
 "use client";
 
+import { Download, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
@@ -62,6 +63,34 @@ export function MeetingAttachmentsView({ attachments, editable, uploads, onDelet
   const files = list.filter((attachment) => attachment.kind !== "image");
   const lightboxItems: LightboxItem[] = images.map(toLightboxItem);
 
+  const actions = (attachment: Attachment) => (
+    <RowActionsMenu
+      label={t("actionsFor", { name: attachment.name })}
+      groups={[
+        {
+          items: [
+            {
+              label: t("attachmentDownload"),
+              icon: Download,
+              onSelect: () => attachment.downloadUrl && window.open(attachment.downloadUrl, "_blank", "noopener"),
+            },
+          ],
+        },
+        {
+          items: [
+            editable && {
+              label: t("attachmentDelete"),
+              icon: Trash2,
+              destructive: true,
+              disabled: deleting,
+              onSelect: () => setDeleteTarget(attachment),
+            },
+          ],
+        },
+      ]}
+    />
+  );
+
   const openPreview = (attachment: Attachment) => {
     const index = lightboxItems.findIndex((item) => item.id === attachment.id);
     if (index >= 0) setLightboxIndex(index);
@@ -91,20 +120,11 @@ export function MeetingAttachmentsView({ attachments, editable, uploads, onDelet
       {editable ? <AttachmentDropzone onFiles={(picked) => uploads.add(picked)} /> : null}
       <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
       {list.length === 0 && uploads.items.length === 0 ? <p className="text-sm text-muted-foreground">{t("noAttachments")}</p> : null}
-      {images.length > 0 ? (
-        <AttachmentGrid attachments={images} onOpen={openPreview} onDelete={setDeleteTarget} canDelete={() => editable && !deleting} />
-      ) : null}
+      {images.length > 0 ? <AttachmentGrid attachments={images} onOpen={openPreview} renderActions={actions} /> : null}
       {files.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           {files.map((attachment) => (
-            <AttachmentRow
-              key={attachment.id}
-              attachment={attachment}
-              onOpen={openPreview}
-              onDownload={(item) => item.downloadUrl && window.open(item.downloadUrl, "_blank", "noopener")}
-              canDelete={editable && !deleting}
-              onDelete={setDeleteTarget}
-            />
+            <AttachmentRow key={attachment.id} attachment={attachment} onOpen={openPreview} renderActions={actions} />
           ))}
         </div>
       ) : null}
@@ -147,6 +167,8 @@ export function MeetingAttachmentsView({ attachments, editable, uploads, onDelet
     </section>
   );
 }
+
+import { RowActionsMenu } from "./row-actions-menu";
 
 type Props = { meetingId: string; attachments: AttachmentView[]; editable: boolean };
 

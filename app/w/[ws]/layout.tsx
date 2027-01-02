@@ -6,14 +6,16 @@ import { DayPlanNoticeHost } from "@/components/day-plan/day-plan-notice-host";
 import { ProjectChatStoreProvider } from "@/components/projects/project-chat-store";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
+import { StatusColorsProvider } from "@/components/ui/status-colors";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { canUseAiChat } from "@/lib/ai/availability";
-import { findUserById } from "@/lib/auth/user";
+import { findUserById, getUserTimeZone } from "@/lib/auth/user";
 import { rememberWorkspace } from "@/lib/navigation/last-visited";
 import { getCtx } from "@/lib/permissions/ctx";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { listSpaceProjects } from "@/lib/projects/docs";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses } from "@/lib/workspaces/statuses";
 
 /** The shell does request-specific work (session, workspace) on every navigation. */
 export const instant = false;
@@ -37,42 +39,50 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
 
-  const [workspace, user, te] = await Promise.all([
+  const [workspace, user, te, timeZone] = await Promise.all([
     workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound()),
     findUserById(ctx.userId),
     getTranslations("enums"),
+    getUserTimeZone(ctx.userId),
   ]);
   // Resolved here so a linked wiki space renders its project sidebar on the first paint.
-  const [aiChat, spaceProjects] = await Promise.all([canUseAiChat(ctx, workspace.id), listSpaceProjects(ctx, workspace.id)]);
+  const [aiChat, spaceProjects, statuses] = await Promise.all([
+    canUseAiChat(ctx, workspace.id),
+    listSpaceProjects(ctx, workspace.id),
+    listStatuses(ctx, workspace.id, { includeArchived: true }),
+  ]);
 
   // Remember where the user is for the next sign-in (D3); the upsert is a no-op when unchanged.
   const [locale] = await Promise.all([getLocale(), rememberWorkspace(ctx.userId, workspace.id)]);
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
-      <ProjectChatStoreProvider key={workspace.id} workspaceSlug={workspace.slug}>
-        <WorkspaceShell
-          key={workspace.id}
-          spaceProjects={spaceProjects}
-          workspace={{
-            id: workspace.id,
-            slug: workspace.slug,
-            name: workspace.name,
-            initials: workspace.name.slice(0, 2).toUpperCase(),
-            iconKey: workspace.iconKey,
-            role: workspace.role,
-            aiChat,
-          }}
-          user={{
-            id: ctx.userId,
-            name: user?.name ?? te("workspaceRole.member"),
-            email: user?.email,
-            avatarUrl: avatarSrc(ctx.userId, user?.avatarKey),
-          }}
-        >
-          {children}
-          <DayPlanNoticeHost />
-        </WorkspaceShell>
-      </ProjectChatStoreProvider>
+      <StatusColorsProvider statuses={statuses}>
+        <ProjectChatStoreProvider key={workspace.id} workspaceSlug={workspace.slug}>
+          <WorkspaceShell
+            key={workspace.id}
+            spaceProjects={spaceProjects}
+            timeZone={timeZone}
+            workspace={{
+              id: workspace.id,
+              slug: workspace.slug,
+              name: workspace.name,
+              initials: workspace.name.slice(0, 2).toUpperCase(),
+              iconKey: workspace.iconKey,
+              role: workspace.role,
+              aiChat,
+            }}
+            user={{
+              id: ctx.userId,
+              name: user?.name ?? te("workspaceRole.member"),
+              email: user?.email,
+              avatarUrl: avatarSrc(ctx.userId, user?.avatarKey),
+            }}
+          >
+            {children}
+            <DayPlanNoticeHost />
+          </WorkspaceShell>
+        </ProjectChatStoreProvider>
+      </StatusColorsProvider>
     </NextIntlClientProvider>
   );
 }

@@ -57,7 +57,13 @@ The app refuses to start in production with the development defaults below. Gene
 | --- | --- | --- |
 | `DIAGRAMS_URL` | unset | Base URL of the draw.io embed editor. Must be HTTPS (HTTP only in development). Unset disables diagram editing. See [Docker](docker.md). |
 | `AI_ALLOW_PRIVATE_NETWORK` | `0` | Allow AI servers on loopback/private networks (for example self-hosted Ollama). Metadata and link-local addresses stay blocked. |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | unset | Server-wide GitHub App for two-way sync (one App per server). The private key is PEM text (literal `\n` allowed). Unset disables GitHub branch creation/comments; workspaces store only their installation id. |
+| `GITHUB_APP_INSTALLATIONS` | unset | Comma-separated `workspace-slug:installation-id` pairs. A workspace can use only the installations listed for it; unset means no workspace can connect GitHub. |
+| `GITHUB_API_URL` | `https://api.github.com` | GitHub API base (`https://host/api/v3` for Enterprise). The App JWT is sent here, so workspaces cannot change it. |
+| `GITLAB_PRIVATE_HOSTS` | unset | Comma-separated exact self-hosted GitLab hosts Agile may call on private networks for two-way sync only. Operator-owned; workspace owners cannot change it. Link-local/metadata stay blocked. |
+| `GITLAB_CA_CERT` | unset | Custom CA bundle (PEM) trusted for self-hosted GitLab TLS, in addition to system CAs. Certificate verification is never disabled. |
 | `LINK_EMBED_ALLOW_PRIVATE_NETWORK` | `0` | Allow wiki link-embed fetches to private/loopback addresses. Separate because any signed-in user can paste a URL. |
+| `SENTRY_DSN` | unset | Sentry-compatible DSN for error reporting from the app and worker (for example the bundled Bugsink). Unset disables it. In Compose the DSN host is `bugsink:8000`. See [Runbook](runbook.md#error-reporting). |
 | `ALLOW_MOCK_API` | `0` | Serve the read-only `/api/mock/*` fixture API in production. Demos and screenshots only; never enable on a real deployment. |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | unset | Optional OIDC SSO. All three must be set; the callback URL is `<APP_URL>/api/auth/oidc/callback`. |
 
@@ -69,6 +75,7 @@ The app refuses to start in production with the development defaults below. Gene
 | `APP_TAGLINE` | shipped strings | Tab title and manifest description, up to 120 characters. |
 | `APP_LOGO_URL` | `/logo.svg` | Same-origin path (Docker: a file in `./branding/`) or a URL on the `APP_URL` / files origin. |
 | `APP_PRIMARY_COLOR` | `#0f766e` | `#rrggbb` only; see [Branding](docker.md#branding-make-it-yours). |
+| `CONTACT_EMAIL` | `contact@example.com` | Contact address shown on the public landing page (set to your real address before publishing). |
 
 ## Operational variables
 
@@ -81,8 +88,11 @@ Read by scripts, the worker and test tooling rather than `lib/env.ts`.
 | `E2E_BASE_URL` | `playwright.config.ts` | App origin for Playwright; default `http://localhost:4000`. |
 | `E2E_LOAD`, `K9_P95_MS` | `e2e/load.spec.ts` | Enable the 50-user probe (`E2E_LOAD=1`) and set its p95 target (default `5000` ms). |
 | `SCREENSHOT_PORT` | `scripts/screenshots.ts` | Temporary screenshot server port; default `3100`. |
+| `SCREENSHOT_ONLY` | `scripts/screenshots.ts` | Comma-separated substrings; capture only matching routes (`ROOT` is `/`). |
+| `SCREENSHOT_BASE_URL` | `scripts/screenshots.ts` | Use an already-running server instead of starting one. |
 | `DOMAIN`, `POSTGRES_DB`, `POSTGRES_USER`, `APP_IMAGE` | `docker/docker-compose.yml` | Compose configuration; `APP_IMAGE` selects the app/worker image. |
 | `COMPOSE_PROJECT_NAME`, `ENV_FILE`, `BLUEGREEN_STATE`, `BLUEGREEN_CONF`, `BLUEGREEN_DRAIN` | `scripts/deploy-blue-green.sh` | Blue/green deploy paths and drain delay (default `3` seconds). See [Docker](docker.md). |
+| `BUGSINK_SECRET_KEY`, `BUGSINK_ADMIN_PASSWORD`, `BUGSINK_DB_PASSWORD`, `BUGSINK_PORT` | `docker/docker-compose.errors.yml` | Bugsink signing key (50+ characters), first admin password, database role password (letters and digits) and loopback port (default `8000`). |
 | `BACKUP_DIR` | `scripts/backup.sh`, `scripts/backup-rustfs.sh` | Output directory for dumps and bucket mirrors. |
 | `REGISTRY`, `IMAGE_NAME`, `VERSION` | `scripts/release.sh` | Image target; defaults to `ghcr.io/<lowercase GITHUB_REPOSITORY>` and the git tag or SHA. |
 | `APP_VERSION` | `docker/Dockerfile` | Build argument stamped into `public/sw.js` by `scripts/stamp-sw.mjs`; `VERCEL_GIT_COMMIT_SHA` on Vercel, `dev` if unset. |

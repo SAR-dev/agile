@@ -11,11 +11,16 @@ import { loadMeetingAttachments } from "@/lib/attachments/list";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan, effectiveProjectRole } from "@/lib/permissions/can";
+import { loadPlaces } from "@/lib/places/service";
+import type { MeetingPlaceView } from "@/lib/places/types";
 import { avatarUrlFor } from "@/lib/profile/avatar";
 import { type MeetingProjectTag, type MeetingRow, meetingById } from "./access";
 import type { AgendaState } from "./agenda";
 import { loadAgendaRows, resolveAgendas } from "./agenda";
+import { carriedItemIds } from "./carry-over";
 import { likePattern } from "./like";
+import { loadSeriesLinks } from "./series";
+import { loadRecurrence } from "./series-write";
 import type { MeetingAgendaView, MeetingAttendeeView, MeetingDetailView, MeetingKind, MeetingListItemView, MeetingScope } from "./types";
 
 export async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
@@ -46,6 +51,7 @@ export function toListItem(
   counts: { total: number; open: number },
   attachmentCount: number,
   project: MeetingProjectTag,
+  place: MeetingPlaceView | null,
 ): MeetingListItemView {
   return {
     id: row.id,
@@ -56,6 +62,7 @@ export function toListItem(
     startsAt: row.startsAt?.toISOString() ?? null,
     durationMinutes: row.durationMinutes,
     location: row.location,
+    place: place ? { id: place.id, name: place.name, archived: place.archived } : null,
     videoUrl: row.videoUrl,
     kind: (row.kind ?? "other") as MeetingKind,
     archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -132,6 +139,7 @@ export async function getMeeting(
       ticketTitle: I.title,
       ticketProjectId: I.projectId,
       ticketCategory: ST.category,
+      completedAt: meetingActionItems.completedAt,
     })
     .from(meetingActionItems)
     .leftJoin(U, eq(meetingActionItems.assigneeId, U.id))
@@ -145,17 +153,22 @@ export async function getMeeting(
   const isHidden = (projectId: string | null) => projectId !== null && effectiveProjectRole(ctx, { workspaceId, projectId }) === null;
   const [creator] = await db.select({ id: U.id, name: U.name }).from(U).where(eq(U.id, meeting.createdBy)).limit(1);
   const attachments = (await loadMeetingAttachments([meeting.id])).get(meeting.id) ?? [];
+  const carried = await carriedItemIds(itemRows.map((item) => item.id));
+  const counted = itemRows.filter((item) => !carried.has(item.id));
   return {
     ...toListItem(
       meeting,
       resolved.agenda,
       resolved.state,
       attendeesByMeeting.get(meeting.id) ?? [],
-      { total: itemRows.length, open: itemRows.filter((i) => !i.ticketId).length },
+      { total: counted.length, open: counted.filter((i) => !i.ticketId && !i.completedAt).length },
       attachments.length,
       { projectKey, projectName },
+      (await loadPlaces(workspaceId, [meeting.placeId])).get(meeting.placeId ?? "") ?? null,
     ),
     outcomes: meeting.outcomes,
+    recurrence: meeting.recurrenceId ? await loadRecurrence(meeting.recurrenceId) : null,
+    series: await loadSeriesLinks(workspaceId, meeting),
     attachments,
     actionItems: itemRows.map((item) => ({
       id: item.id,
@@ -171,6 +184,8 @@ export async function getMeeting(
       dueDate: item.dueDate,
       rank: item.rank,
       ticketHidden: isHidden(item.ticketProjectId),
+      completed: item.completedAt !== null,
+      carriedOver: carried.has(item.id),
       ticket:
         !isHidden(item.ticketProjectId) && item.ticketId && item.ticketNumber != null && item.ticketProjectKey
           ? {
@@ -203,6 +218,10 @@ export async function listMeetingsInRange(
     query?: string;
     kind?: MeetingKind;
     includeArchived?: boolean;
+    /** Only meetings in this place. */
+    placeId?: string;
+    /** Only meetings this member attends. */
+    memberId?: string;
   } = {},
 ): Promise<MeetingRow[]> {
   assertCan(ctx, "meeting:view", { workspaceId });
@@ -221,6 +240,13 @@ export async function listMeetingsInRange(
         sql`${meetings.meetingDate} <= ${toIso}::date`,
         opts.query ? ilike(meetings.title, likePattern(opts.query)) : undefined,
         opts.kind ? eq(meetings.kind, opts.kind) : undefined,
+        opts.placeId ? eq(meetings.placeId, opts.placeId) : undefined,
+        opts.memberId
+          ? inArray(
+              meetings.id,
+              db.select({ id: meetingAttendees.meetingId }).from(meetingAttendees).where(eq(meetingAttendees.userId, opts.memberId)),
+            )
+          : undefined,
       ),
     )
     .orderBy(

@@ -5,6 +5,7 @@ import { workPlanItems, workSessions } from "@/db/schema/day-plan";
 import { dailyReport, listDay, rangeReport } from "@/lib/day-plan/reports";
 import {
   addItem,
+  addTextItem,
   deleteSession,
   editSession,
   endSession,
@@ -15,7 +16,6 @@ import {
   startSession,
   updateItem,
 } from "@/lib/day-plan/service";
-import { MAX_SESSION_SECONDS } from "@/lib/day-plan/shared";
 import { NotFoundError } from "@/lib/errors";
 import { createMeeting } from "@/lib/meetings/service";
 import type { Ctx } from "@/lib/permissions/can";
@@ -119,7 +119,8 @@ describe("plan items", () => {
     expect(own.items).toHaveLength(1);
     expect(own.items[0]?.hidden).toBe(true);
 
-    const seen = await listDay(s.memberCtx, s.workspace.id, { day: DAY, userId: s.owner.id, timeZone: "UTC" });
+    // Day reads are the caller's own: the member's day never contains the owner's item.
+    const seen = await listDay(s.memberCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
     expect(seen.items).toHaveLength(0);
   });
 
@@ -153,13 +154,15 @@ describe("sessions", () => {
     setNow(new Date("2026-12-22T10:30:00Z"));
     const ended = await endSession(s.ownerCtx, s.workspace.id, first.id);
     expect(ended.endedAt).not.toBeNull();
-    expect(ended.seconds).toBe(90 * 60);
+    expect(ended.startedAt).toBe("2026-12-22T09:00:00.000Z");
+    expect(ended.endedAt).toBe("2026-12-22T10:30:00.000Z");
     expect(ended.flagged).toBe(false);
+    expect(ended).not.toHaveProperty("seconds");
 
     const day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
     // Both sessions ran 90 minutes (the second one is still running at this frozen time).
-    expect(day.totals.itemSeconds).toBe(180 * 60);
-    expect(day.totals.spanSeconds).toBeGreaterThanOrEqual(90 * 60);
+    expect(day.items).toHaveLength(2);
+    expect(day).not.toHaveProperty("totals");
   });
 
   it("caps a forgotten timer at 12 hours and flags it", async () => {
@@ -175,32 +178,30 @@ describe("sessions", () => {
     await editSession(s.ownerCtx, s.workspace.id, session.id, { startedAt: new Date("2026-12-21T17:00:00Z") });
     setNow(new Date("2026-12-22T10:00:00Z"));
     const ended = await endSession(s.ownerCtx, s.workspace.id, session.id);
-    expect(ended.seconds).toBe(MAX_SESSION_SECONDS);
+    expect(ended.endedAt).toBe("2026-12-22T05:00:00.000Z");
     expect(ended.flagged).toBe(true);
     // Correcting it is possible.
     const fixed = await editSession(s.ownerCtx, s.workspace.id, session.id, { endedAt: new Date("2026-12-21T18:00:00Z") });
-    expect(fixed.seconds).toBe(60 * 60);
+    expect(fixed.endedAt).toBe("2026-12-21T18:00:00.000Z");
     expect(fixed.flagged).toBe(false);
   });
 
   it("splits a session across midnight when counting a day", async () => {
     const s = await setup();
-    const item = await addItem(s.ownerCtx, s.workspace.id, {
-      day: DAY,
-      sourceType: "ticket",
-      sourceId: (await createTicket({ projectId: s.project.id })).id,
-    });
+    const ticket = await createTicket({ projectId: s.project.id });
+    const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
     const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
     await editSession(s.ownerCtx, s.workspace.id, session.id, {
       startedAt: new Date("2026-12-21T23:00:00Z"),
       endedAt: new Date("2026-12-22T01:00:00Z"),
     });
     // The item is planned for DAY, so its day view counts only the part after
-    // midnight; the range report covers both sides of the split.
+    // midnight; the range history lists it on both sides of the split.
     const dayTwo = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
-    expect(dayTwo.items[0]?.seconds).toBe(3600);
+    expect(dayTwo.items[0]?.sessions).toMatchObject([{ startedAt: "2026-12-21T23:00:00.000Z", endedAt: "2026-12-22T01:00:00.000Z" }]);
     const range = await rangeReport(s.ownerCtx, s.workspace.id, { from: "2026-12-21", to: "2026-12-22", timeZone: "UTC" });
-    expect(range.person.itemSeconds).toBe(2 * 3600);
+    expect(range.days.map((entry) => entry.day)).toEqual(["2026-12-21", "2026-12-22"]);
+    expect(range.days.flatMap((entry) => entry.items.map((item) => item.sourceId))).toEqual([ticket.id, ticket.id]);
   });
 
   it("deletes a session", async () => {
@@ -216,6 +217,33 @@ describe("sessions", () => {
     expect(day.items[0]?.sessions).toHaveLength(0);
   });
 
+  it("shows half-hour slots while the stored times stay exact, and saves only the changed field", async () => {
+    const s = await setup();
+    const item = await addItem(s.ownerCtx, s.workspace.id, {
+      day: DAY,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
+    });
+    setNow(new Date(`${DAY}T12:00:00Z`));
+    const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
+    await editSession(s.ownerCtx, s.workspace.id, session.id, {
+      startedAt: new Date(`${DAY}T09:17:00Z`),
+      endedAt: new Date(`${DAY}T09:43:00Z`),
+    });
+
+    const day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]?.sessions).toMatchObject([{ startedAt: `${DAY}T09:00:00.000Z`, endedAt: `${DAY}T10:00:00.000Z` }]);
+    const [stored] = await db.select().from(workSessions).where(eq(workSessions.id, session.id));
+    expect(stored?.startedAt.toISOString()).toBe(`${DAY}T09:17:00.000Z`);
+    expect(stored?.endedAt?.toISOString()).toBe(`${DAY}T09:43:00.000Z`);
+
+    // Changing only the start leaves the exact stored end untouched.
+    await editSession(s.ownerCtx, s.workspace.id, session.id, { startedAt: new Date(`${DAY}T08:47:00Z`) });
+    const [after] = await db.select().from(workSessions).where(eq(workSessions.id, session.id));
+    expect(after?.startedAt.toISOString()).toBe(`${DAY}T08:47:00.000Z`);
+    expect(after?.endedAt?.toISOString()).toBe(`${DAY}T09:43:00.000Z`);
+  });
+
   it("starts from a source, creating the day's item when there is none", async () => {
     const s = await setup();
     const ticket = await createTicket({ projectId: s.project.id });
@@ -228,6 +256,94 @@ describe("sessions", () => {
   });
 });
 
+describe("planned times", () => {
+  it("sets a planned time snapped to half hours, patches one end, and clears it", async () => {
+    const s = await setup();
+    const item = await addItem(s.ownerCtx, s.workspace.id, {
+      day: DAY,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
+    });
+    const set = await updateItem(s.ownerCtx, s.workspace.id, item.id, {
+      plannedStartsAt: new Date(`${DAY}T09:17:00Z`),
+      plannedEndedAt: new Date(`${DAY}T09:43:00Z`),
+    });
+    expect(set.plannedStartsAt).toBe(`${DAY}T09:00:00.000Z`);
+    expect(set.plannedEndedAt).toBe(`${DAY}T10:00:00.000Z`);
+
+    let day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]).toMatchObject({ plannedStartsAt: `${DAY}T09:00:00.000Z`, plannedEndedAt: `${DAY}T10:00:00.000Z` });
+
+    // Patching only the end keeps the stored start.
+    const patched = await updateItem(s.ownerCtx, s.workspace.id, item.id, { plannedEndedAt: new Date(`${DAY}T11:00:00Z`) });
+    expect(patched.plannedStartsAt).toBe(`${DAY}T09:00:00.000Z`);
+    expect(patched.plannedEndedAt).toBe(`${DAY}T11:00:00.000Z`);
+
+    const cleared = await updateItem(s.ownerCtx, s.workspace.id, item.id, { plannedStartsAt: null, plannedEndedAt: null });
+    expect(cleared).toMatchObject({ plannedStartsAt: null, plannedEndedAt: null });
+    day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]?.plannedStartsAt).toBeNull();
+  });
+
+  it("refuses a half-set or backwards planned time", async () => {
+    const s = await setup();
+    const item = await addItem(s.ownerCtx, s.workspace.id, {
+      day: DAY,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
+    });
+    await expect(updateItem(s.ownerCtx, s.workspace.id, item.id, { plannedStartsAt: new Date(`${DAY}T09:00:00Z`) })).rejects.toThrow();
+    await expect(
+      updateItem(s.ownerCtx, s.workspace.id, item.id, {
+        plannedStartsAt: new Date(`${DAY}T10:00:00Z`),
+        plannedEndedAt: new Date(`${DAY}T09:00:00Z`),
+      }),
+    ).rejects.toThrow();
+    await updateItem(s.ownerCtx, s.workspace.id, item.id, {
+      plannedStartsAt: new Date(`${DAY}T09:00:00Z`),
+      plannedEndedAt: new Date(`${DAY}T10:00:00Z`),
+    });
+    await expect(updateItem(s.ownerCtx, s.workspace.id, item.id, { plannedStartsAt: new Date(`${DAY}T10:30:00Z`) })).rejects.toThrow();
+  });
+});
+
+describe("plain-text items and blockers", () => {
+  it("adds a plain-text item that lists, times and repeats as its own row", async () => {
+    const s = await setup();
+    const first = await addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "  support rotation  " });
+    expect(first.sourceType).toBe("text");
+    expect(first.source?.target).toBe("support rotation");
+    expect(first.plainText).toBe("support rotation");
+    const again = await addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "support rotation" });
+    expect(again.id).not.toBe(first.id);
+
+    const day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items.map((item) => item.id)).toEqual([first.id, again.id]);
+    expect(day.items[0]?.source?.href).toBe("");
+
+    await expect(addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "   " })).rejects.toThrow();
+    await expect(addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "x".repeat(201) })).rejects.toThrow();
+  });
+
+  it("sets and clears a team-visible blocker with a short reason", async () => {
+    const s = await setup();
+    const item = await addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "support rotation" });
+    const set = await updateItem(s.ownerCtx, s.workspace.id, item.id, { blocked: true, blockerReason: "  Waiting on access  " });
+    expect(set).toMatchObject({ blocked: true, blockerReason: "Waiting on access" });
+
+    let day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]).toMatchObject({ blocked: true, blockerReason: "Waiting on access" });
+
+    await expect(updateItem(s.ownerCtx, s.workspace.id, item.id, { blocked: true, blockerReason: " " })).rejects.toThrow();
+    await expect(updateItem(s.ownerCtx, s.workspace.id, item.id, { blocked: true, blockerReason: "x".repeat(201) })).rejects.toThrow();
+
+    const cleared = await updateItem(s.ownerCtx, s.workspace.id, item.id, { blocked: false });
+    expect(cleared).toMatchObject({ blocked: false, blockerReason: null });
+    day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]).toMatchObject({ blocked: false, blockerReason: null });
+  });
+});
+
 describe("reports", () => {
   it("reports the day with carryover from yesterday", async () => {
     const s = await setup();
@@ -235,9 +351,10 @@ describe("reports", () => {
     await addItem(s.ownerCtx, s.workspace.id, { day: "2026-12-21", sourceType: "ticket", sourceId: ticket.id });
     const report = await dailyReport(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
     expect(report.carryover.map((entry) => entry.sourceId)).toEqual([ticket.id]);
+    expect(report.carryoverFrom).toBe("2026-12-21");
   });
 
-  it("sums a range per person and item, and hides hidden items from others", async () => {
+  it("groups a range by day for its owner only, hidden items included in their own history", async () => {
     const s = await setup();
     const ticket = await createTicket({ projectId: s.project.id });
     const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
@@ -248,17 +365,14 @@ describe("reports", () => {
     });
 
     const own = await rangeReport(s.ownerCtx, s.workspace.id, { from: "2026-12-21", to: "2026-12-22", timeZone: "UTC" });
-    expect(own.person.itemSeconds).toBe(4 * 3600);
-    expect(own.items[0]?.seconds).toBe(4 * 3600);
+    expect(own.days.map((entry) => entry.day)).toEqual(["2026-12-21", "2026-12-22"]);
+    expect(own.days.flatMap((entry) => entry.items)).toHaveLength(2);
+    expect(JSON.stringify(own)).not.toContain("seconds");
 
     await setItemHidden(s.ownerCtx, s.workspace.id, item.id, true);
-    const other = await rangeReport(s.memberCtx, s.workspace.id, {
-      from: "2026-12-21",
-      to: "2026-12-22",
-      userId: s.owner.id,
-      timeZone: "UTC",
-    });
-    expect(other.person.itemSeconds).toBe(0);
+    // The owner's own history still lists it; another member's range is only their own (empty here).
+    expect((await rangeReport(s.ownerCtx, s.workspace.id, { from: "2026-12-21", to: "2026-12-22", timeZone: "UTC" })).days).toHaveLength(2);
+    expect((await rangeReport(s.memberCtx, s.workspace.id, { from: "2026-12-21", to: "2026-12-22", timeZone: "UTC" })).days).toEqual([]);
   });
 
   it("counts invited meetings on the day and marks past ones done", async () => {
@@ -275,9 +389,9 @@ describe("reports", () => {
     });
     const morning = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
     expect(morning.meetings).toHaveLength(1);
-    expect(morning.meetings[0]?.seconds).toBe(45 * 60);
-    expect(morning.meetings[0]?.done).toBe(false);
-    expect(morning.totals.meetingSeconds).toBe(45 * 60);
+    // The 45-minute meeting shows as its half-hour slot, with no duration reported.
+    expect(morning.meetings[0]).toMatchObject({ startsAt: `${DAY}T09:00:00.000Z`, endsAt: `${DAY}T10:00:00.000Z`, done: false });
+    expect(morning.meetings[0]).not.toHaveProperty("seconds");
 
     setNow(new Date(`${DAY}T12:00:00Z`));
     const noon = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
@@ -296,6 +410,47 @@ describe("database rules", () => {
     const row = { workspaceId: s.workspace.id, userId: s.owner.id, planItemId: item.id, startedAt: now() };
     await db.insert(workSessions).values(row);
     await expect(db.insert(workSessions).values(row)).rejects.toThrow();
+  });
+
+  it("enforces the planned range in the database", async () => {
+    const s = await setup();
+    const ticket = await createTicket({ projectId: s.project.id });
+    const base = {
+      workspaceId: s.workspace.id,
+      userId: s.owner.id,
+      day: DAY,
+      sourceType: "ticket" as const,
+      sourceId: ticket.id,
+      rank: "a0",
+    };
+    await expect(db.insert(workPlanItems).values({ ...base, plannedStartAt: new Date(`${DAY}T09:00:00Z`) })).rejects.toThrow();
+    await expect(
+      db
+        .insert(workPlanItems)
+        .values({ ...base, plannedStartAt: new Date(`${DAY}T10:00:00Z`), plannedEndAt: new Date(`${DAY}T09:00:00Z`) }),
+    ).rejects.toThrow();
+    await db
+      .insert(workPlanItems)
+      .values({ ...base, plannedStartAt: new Date(`${DAY}T09:00:00Z`), plannedEndAt: new Date(`${DAY}T10:00:00Z`) });
+  });
+
+  it("enforces the plain-text pair and blocker reason in the database", async () => {
+    const s = await setup();
+    const ticket = await createTicket({ projectId: s.project.id });
+    const base = { workspaceId: s.workspace.id, userId: s.owner.id, day: DAY, rank: "a0" };
+    // A text item needs its text; a linked item must not carry one.
+    await expect(db.insert(workPlanItems).values({ ...base, sourceType: "text", sourceId: ticket.id })).rejects.toThrow();
+    await expect(
+      db.insert(workPlanItems).values({ ...base, sourceType: "ticket", sourceId: ticket.id, planText: "sneaky" }),
+    ).rejects.toThrow();
+    // A blocker needs its reason; an unblocked item must not keep one.
+    await expect(db.insert(workPlanItems).values({ ...base, sourceType: "ticket", sourceId: ticket.id, blocked: true })).rejects.toThrow();
+    await expect(
+      db.insert(workPlanItems).values({ ...base, sourceType: "ticket", sourceId: ticket.id, blockedReason: "waiting" }),
+    ).rejects.toThrow();
+    await db
+      .insert(workPlanItems)
+      .values({ ...base, sourceType: "text", sourceId: ticket.id, planText: "support rotation", blocked: true, blockedReason: "waiting" });
   });
 
   it("allows one plan item per person, day and source", async () => {

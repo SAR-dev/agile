@@ -5,13 +5,14 @@ import { comments } from "@/db/schema/comments";
 import { tickets } from "@/db/schema/tickets";
 import { scanDueDateRules } from "@/lib/automations/due-scan";
 import { type EvaluableTicket, matchesConditions } from "@/lib/automations/evaluate";
-import { AUTOMATION_RECIPES } from "@/lib/automations/recipes";
+import { AUTOMATION_RECIPES, matchStatusKey } from "@/lib/automations/recipes";
 import { createRule, deleteRule, listRules, updateRule } from "@/lib/automations/service";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { create } from "@/lib/tickets/create";
 import { getByKey } from "@/lib/tickets/read-model";
 import { update } from "@/lib/tickets/update";
+import { createStatus } from "@/lib/workspaces/statuses";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -63,6 +64,7 @@ describe("condition evaluation", () => {
     releaseId: null,
     componentId: null,
     dueDate: "2026-12-20",
+    title: "Need help",
     labels: ["urgent"],
     labelIds: ["l1"],
     custom: { severity: "High" },
@@ -74,6 +76,9 @@ describe("condition evaluation", () => {
     expect(matchesConditions(ticket, [{ field: "label", op: "contains", value: "urgent" }])).toBe(true);
     expect(matchesConditions(ticket, [{ field: "label", op: "eq", value: "l1" }])).toBe(true);
     expect(matchesConditions(ticket, [{ field: "custom:severity", op: "eq", value: "High" }])).toBe(true);
+    // Text matching is case-insensitive.
+    expect(matchesConditions(ticket, [{ field: "title", op: "contains", value: "HELP" }])).toBe(true);
+    expect(matchesConditions(ticket, [{ field: "custom:severity", op: "eq", value: "hIgH" }])).toBe(true);
     expect(matchesConditions(ticket, [{ field: "type", op: "eq", value: "task" }])).toBe(false);
     expect(matchesConditions(ticket, [])).toBe(true);
   });
@@ -251,12 +256,16 @@ describe("automation rules", () => {
 describe("recipe gallery engines (B5)", () => {
   it("every catalogue recipe passes rule validation", async () => {
     const s = await setup();
+    const review = await createStatus(s.ownerCtx, s.workspace.id, { name: "In review", category: "doing" });
+    const keys = ["todo", "in_progress", "done", review.key];
     for (const recipe of AUTOMATION_RECIPES) {
       const created = await createRule(s.ownerCtx, s.workspace.id, {
         name: recipe.id,
         trigger: recipe.trigger,
         conditions: recipe.conditions,
-        actions: recipe.actions,
+        actions: recipe.actions.map((action) =>
+          action.type === "set_status" ? { ...action, status: matchStatusKey(String(action.status), keys) } : action,
+        ),
         enabled: true,
       });
       expect(created.name).toBe(recipe.id);

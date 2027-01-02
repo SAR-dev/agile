@@ -23,6 +23,7 @@ import type { ProjectRole } from "@/lib/permissions/can";
 import type { AccessRequestView } from "@/lib/projects/access-requests";
 import type { ProjectMemberView } from "@/lib/projects/members";
 import { deriveRolePreset, ROLE_PRESETS, type RolePreset } from "@/lib/projects/role-presets";
+import { useUnsavedGuard } from "./use-unsaved-guard";
 
 const NONE = "__none__";
 
@@ -77,6 +78,9 @@ export function ProjectMembersClient({
   const [presetDraft, setPresetDraft] = React.useState<RolePreset>("open");
   const [presetBusy, setPresetBusy] = React.useState(false);
   const [bulkText, setBulkText] = React.useState("");
+  /** The list as last submitted; only a newer, unsent list counts as unsaved. */
+  const [sentBulkText, setSentBulkText] = React.useState("");
+  useUnsavedGuard(bulkText.trim() !== "" && bulkText !== sentBulkText);
   const [bulkRole, setBulkRole] = React.useState<ProjectRole>("member");
   const [copyFrom, setCopyFrom] = React.useState("");
   const [bulkBusy, setBulkBusy] = React.useState(false);
@@ -224,6 +228,7 @@ export function ProjectMembersClient({
         }
       }
       applyResults(result.data);
+      setSentBulkText(bulkText);
     } catch {
       toast.error(terr("unexpected"));
     } finally {
@@ -311,7 +316,6 @@ export function ProjectMembersClient({
           </Select>
           <Button
             type="button"
-            size="sm"
             variant="secondary"
             disabled={presetBusy || presetDraft === currentPreset}
             onClick={() => void applyPreset()}
@@ -382,7 +386,6 @@ export function ProjectMembersClient({
             </Select>
             <Button
               type="button"
-              size="sm"
               disabled={bulkBusy || parseEmails(bulkText).length === 0}
               onClick={() => void runBulk(parseEmails(bulkText), bulkRole)}
             >
@@ -406,7 +409,7 @@ export function ProjectMembersClient({
                     ))}
                 </SelectContent>
               </Select>
-              <Button type="button" variant="secondary" size="sm" disabled={bulkBusy || !copyFrom} onClick={() => void runCopy(copyFrom)}>
+              <Button type="button" variant="secondary" disabled={bulkBusy || !copyFrom} onClick={() => void runCopy(copyFrom)}>
                 {t("copyTeamAction")}
               </Button>
             </div>

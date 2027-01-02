@@ -10,7 +10,15 @@ export type TicketPerson = {
 /** The database sprint states; `planned` was previously called `future` here. */
 export type SprintOption = { id: string; name: string; state?: "planned" | "active" | "completed" };
 export type LabelOption = { id: string; name: string; color?: string };
-export type ParentOption = { id: string; projectKey: string; number: number; title: string };
+export type ParentOption = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  type?: string;
+  typeColor?: string;
+  typeName?: string;
+};
 export type ReleaseOption = { id: string; name: string };
 export type ComponentOption = { id: string; name: string };
 

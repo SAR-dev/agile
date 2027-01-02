@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
-import { AgendaCalendar } from "@/components/ui/agenda-calendar";
 import { Button } from "@/components/ui/button";
 import { MonthCalendar, type MonthCalendarDay } from "@/components/ui/month-calendar";
 import { monthOfISODate, parseMonthParam, shiftISODate, shiftMonth, weekBounds } from "@/lib/calendar/model";
@@ -16,6 +15,7 @@ import {
   type WeekDay,
 } from "@/lib/meetings/calendar-model";
 import type { MeetingKind } from "@/lib/meetings/types";
+import { LEAVE_ID_PREFIX } from "@/lib/people/leave-entries";
 import { cn } from "@/lib/utils";
 import { MeetingsCalendarFilters } from "./meetings-calendar-filters";
 import { MeetingsWeekView } from "./meetings-week-view";
@@ -36,7 +36,13 @@ type Props = {
   /** The viewer's saved time zone, used for the "now" line. */
   timeZone?: string;
   projects: { key: string; name: string }[];
+  places?: { id: string; name: string }[];
+  /** Whose calendars can be picked; the filter is hidden without them. */
+  members?: { id: string; name: string }[];
+  viewerId?: string;
   /** Server-applied filters, kept in the URL. */
+  memberId?: string;
+  placeId?: string;
   projectKey?: string;
   search?: string;
   kind?: MeetingKind;
@@ -59,6 +65,11 @@ export function MeetingsCalendarClient({
   weekDays,
   timeZone,
   projects,
+  places,
+  placeId,
+  members,
+  memberId,
+  viewerId,
   projectKey,
   search,
   kind,
@@ -72,7 +83,7 @@ export function MeetingsCalendarClient({
   const router = useRouter();
   const [navigating, startNavigating] = React.useTransition();
   const monthDate = React.useMemo(() => parseMonthParam(month) ?? monthOfISODate(today), [month, today]);
-  const filters: MeetingsFilterState = { q: search, kind, project: projectKey, archived: showArchived };
+  const filters: MeetingsFilterState = { q: search, kind, project: projectKey, place: placeId, member: memberId, archived: showArchived };
 
   const go = (patch: { month?: string; date?: string; view?: MeetingsCalendarView; filters?: MeetingsFilterState }) =>
     startNavigating(() =>
@@ -104,9 +115,9 @@ export function MeetingsCalendarClient({
       )
     : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(monthDate);
   // The month's phone agenda lists the shown month only (the grid also carries the neighbouring months' days); the week's lists the week.
-  const agendaDays = (isWeek ? days : days.filter((day) => day.date.startsWith(month))).filter((day) => (day.entries?.length ?? 0) > 0);
-  const empty = agendaDays.length === 0;
-  const openMeeting = (id: string) => router.push(`/w/${ws}/meetings/${id}`);
+  const empty = (isWeek ? days : days.filter((day) => day.date.startsWith(month))).every((day) => (day.entries?.length ?? 0) === 0);
+  // A leave entry is not a meeting: it opens the People page.
+  const openMeeting = (id: string) => router.push(`/w/${ws}/meetings/${id.startsWith(LEAVE_ID_PREFIX) ? "people" : id}`);
   const newHref = `/w/${ws}/meetings/new${projectKey ? `?project=${projectKey}` : ""}`;
 
   return (
@@ -152,6 +163,9 @@ export function MeetingsCalendarClient({
 
       <MeetingsCalendarFilters
         projects={projects}
+        places={places}
+        members={members}
+        viewerId={viewerId}
         filters={filters}
         onChange={(next) => go({ filters: next })}
         newHref={newHref}
@@ -161,7 +175,7 @@ export function MeetingsCalendarClient({
 
       {view === "month" ? (
         // Phones get the agenda below instead of the grid.
-        <div className="hidden sm:block">
+        <div className="block">
           <MonthCalendar
             month={monthDate}
             today={today}
@@ -173,17 +187,11 @@ export function MeetingsCalendarClient({
           />
         </div>
       ) : (
-        <div className="hidden sm:block">
+        <div className="block">
           <MeetingsWeekView days={weekDays ?? []} today={today} timeZone={timeZone} onSelect={openMeeting} />
         </div>
       )}
-      {empty ? (
-        <p className={cn("text-sm text-muted-foreground", isWeek && "sm:hidden")}>{t(isWeek ? "calendarEmptyWeek" : "calendarEmpty")}</p>
-      ) : (
-        <div className="sm:hidden">
-          <AgendaCalendar days={agendaDays} onSelect={openMeeting} />
-        </div>
-      )}
+      {empty ? <p className="text-sm text-muted-foreground">{t(isWeek ? "calendarEmptyWeek" : "calendarEmpty")}</p> : null}
     </div>
   );
 }

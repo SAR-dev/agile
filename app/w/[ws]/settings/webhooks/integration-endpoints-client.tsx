@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -27,12 +28,13 @@ import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { SecretReveal } from "@/components/ui/secret-reveal";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { GIT_RECIPE_IDS, recipeNameKey } from "@/lib/automations/recipes";
 import { formatDateTime } from "@/lib/format/date";
 import type { IntegrationDeliveryView } from "@/lib/integrations/delivery-log";
 import type { CreatedEndpoint, IntegrationEndpointView } from "@/lib/integrations/endpoints";
 import { type IntegrationProvider, PROVIDER_EVENTS } from "@/lib/integrations/providers";
 
-const PROVIDERS: IntegrationProvider[] = ["github", "gitlab", "gitea", "forgejo", "generic"];
+const PROVIDERS: IntegrationProvider[] = ["github", "gitlab", "generic"];
 
 const FAILED_OUTCOMES = new Set(["failed", "invalid_payload", "rate_limited"]);
 
@@ -76,6 +78,26 @@ function EndpointDetails({
         <p className="text-xs text-muted-foreground">{t("endpointRejectedHint")}</p>
       </div>
     </details>
+  );
+}
+
+/** Links that open a ready-made rule for pull request events. */
+export function WorkflowPresets({ slug }: { slug: string }) {
+  const t = useTranslations("workspace");
+  return (
+    <div className="rounded-lg border border-border bg-card p-4 text-sm">
+      <h3 className="font-semibold">{t("gitPresetsTitle")}</h3>
+      <p className="text-muted-foreground">{t("gitPresetsHint")}</p>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        {GIT_RECIPE_IDS.map((id) => (
+          <li key={id}>
+            <Link href={`/w/${slug}/settings/automations?recipe=${id}`} className="font-medium text-primary-strong hover:underline">
+              {t(recipeNameKey(id) as never)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -226,7 +248,7 @@ export function IntegrationEndpointsClient({
             <EndpointDetails
               provider={row.provider}
               url={endpointUrl(row.provider)}
-              deliveries={deliveries.filter((d) => d.endpointId === row.id)}
+              deliveries={deliveries.filter((d) => d.endpointId === row.id).slice(0, 20)}
               defaultOpen={revealed?.id === row.id}
             />
           </div>
@@ -260,7 +282,7 @@ export function IntegrationEndpointsClient({
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+          <Button type="submit" disabled={busy || !name.trim()}>
             <Plus className="size-4" /> {t("addEndpoint")}
           </Button>
         </fieldset>

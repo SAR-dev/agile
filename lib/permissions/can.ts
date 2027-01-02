@@ -96,6 +96,7 @@ export type Action =
   | "attachment:delete"
   | "meeting:view"
   | "meeting:edit"
+  | "place:manage"
   | "ai:use";
 
 const OWNER_ONLY: ReadonlySet<Action> = new Set<Action>([
@@ -107,6 +108,7 @@ const OWNER_ONLY: ReadonlySet<Action> = new Set<Action>([
   "project:update",
   "project:archive",
   "space:create",
+  "place:manage",
 ]);
 
 const MEMBER_ALLOWED: ReadonlySet<Action> = new Set<Action>([

@@ -152,9 +152,9 @@ test("C4: the On this page outline lists headings, clicking sets aria-current an
     await page.locator(".ProseMirror").click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
+    await page.keyboard.type("/heading");
+    await page.getByRole("option", { name: "Heading 2", exact: true }).click();
     await page.keyboard.type(text);
-    await page.getByRole("button", { name: "Normal text" }).click();
-    await page.getByRole("menuitemcheckbox", { name: "Heading 2" }).click();
     await expect(page.locator(".ProseMirror h2").filter({ hasText: text }).last()).toBeVisible();
   };
   await addHeading("Alpha section");

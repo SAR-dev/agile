@@ -24,6 +24,9 @@ export const AUTOMATION_TRIGGERS = [
   "pr.merged",
   "pr.closed",
   "pr.checks_failed",
+  "pr.review_requested",
+  "pr.changes_requested",
+  "pr.approved",
   "webhook.received",
 ] as const;
 export type AutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
@@ -32,21 +35,25 @@ export type ConditionOp = "eq" | "neq" | "contains" | "before" | "after";
 
 export type Condition = { field: string; op: ConditionOp; value: unknown };
 
+const PR_TRIGGERS = AUTOMATION_TRIGGERS.filter((trigger) => trigger.startsWith("pr."));
+
 /**
  * Condition fields that describe the event, not the ticket, with the only
- * trigger that supplies each. Elsewhere they could never match.
+ * triggers that supply each. Elsewhere they could never match.
  */
-export const EVENT_CONDITION_FIELDS: Record<string, AutomationTrigger> = {
-  changedField: "ticket.field_changed",
-  commentAuthor: "comment.added",
-  commentText: "comment.added",
+export const EVENT_CONDITION_FIELDS: Record<string, readonly AutomationTrigger[]> = {
+  changedField: ["ticket.field_changed"],
+  commentAuthor: ["comment.added"],
+  commentText: ["comment.added"],
+  prDraft: ["pr.opened"],
+  openPullRequests: PR_TRIGGERS,
 };
 
 /** True when a condition on this field can never match under this trigger. */
 export function isMisplacedField(field: string, trigger: string): boolean {
   // Generic webhook conditions name payload keys, which may be called anything.
   const only = EVENT_CONDITION_FIELDS[field];
-  return !!only && trigger !== only && trigger !== "webhook.received";
+  return !!only && !(only as readonly string[]).includes(trigger) && trigger !== "webhook.received";
 }
 
 /**
@@ -89,6 +96,10 @@ export type EvaluableTicket = {
   /** The new comment (`comment.added`). */
   commentAuthor?: string;
   commentText?: string;
+  /** The opened PR/MR is a draft (`pr.opened`). */
+  prDraft?: boolean;
+  /** Linked PRs/MRs still open or in draft, after this event (`pr.*`). */
+  openPullRequests?: number;
   /** Extra payload fields (generic webhooks, G9): condition fields fall back to these. */
   [key: string]: unknown;
 };
@@ -112,6 +123,7 @@ function fieldValue(ticket: EvaluableTicket, field: string): unknown {
 function equals(left: unknown, right: unknown): boolean {
   if (left === right) return true;
   if (left === null || left === undefined || right === null || right === undefined) return false;
+  if (typeof left === "string" && typeof right === "string") return left.toLowerCase() === right.toLowerCase();
   return String(left) === String(right);
 }
 
@@ -138,7 +150,9 @@ export function matchesCondition(ticket: EvaluableTicket, condition: Condition):
       return !equals(actual, condition.value);
     case "contains":
       if (Array.isArray(actual)) return actual.some((entry) => equals(entry, condition.value));
-      return typeof actual === "string" && typeof condition.value === "string" && actual.includes(condition.value);
+      return (
+        typeof actual === "string" && typeof condition.value === "string" && actual.toLowerCase().includes(condition.value.toLowerCase())
+      );
   }
 }
 

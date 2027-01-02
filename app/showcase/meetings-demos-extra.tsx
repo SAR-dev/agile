@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -117,16 +117,7 @@ export function MeetingDetail({ meeting, onCreateActionItem }: { meeting: DemoMe
       <MeetingDetailHeader
         meeting={meeting}
         timeZone="UTC"
-        actions={
-          <>
-            <Button type="button" variant="secondary" size="sm" onClick={() => toast(tm("editMeeting"))}>
-              <Pencil className="size-4" aria-hidden="true" /> {tm("editMeeting")}
-            </Button>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={tm("moreActions")} onClick={() => toast(tm("moreActions"))}>
-              <MoreHorizontal className="size-4" aria-hidden="true" />
-            </Button>
-          </>
-        }
+        manage={[{ label: tm("editMeeting"), icon: Pencil, onSelect: () => toast(tm("editMeeting")) }]}
       />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="order-2 flex min-w-0 flex-col gap-4 lg:order-1">

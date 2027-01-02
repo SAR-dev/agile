@@ -31,6 +31,7 @@ const item = (id: string, title: string, meetingDate: string): MeetingListItemVi
   startsAt: null,
   durationMinutes: null,
   location: null,
+  place: null,
   videoUrl: null,
   kind: "other",
   archivedAt: null,

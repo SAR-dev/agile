@@ -4,7 +4,7 @@ import * as React from "react";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
-import { findUserById } from "@/lib/auth/user";
+import { findUserById, getUserTimeZone } from "@/lib/auth/user";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { requireAdminPage } from "./_guard";
 
@@ -18,7 +18,7 @@ export const instant = false;
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <React.Suspense fallback={<ShellSkeleton rail={false} />}>
+    <React.Suspense fallback={<ShellSkeleton />}>
       <AdminShellLoader>{children}</AdminShellLoader>
     </React.Suspense>
   );
@@ -26,7 +26,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
 async function AdminShellLoader({ children }: { children: React.ReactNode }) {
   const ctx = await requireAdminPage();
-  const [user, nav] = await Promise.all([findUserById(ctx.userId), getTranslations("nav")]);
+  const [user, nav, timeZone] = await Promise.all([findUserById(ctx.userId), getTranslations("nav"), getUserTimeZone(ctx.userId)]);
 
   const locale = await getLocale();
   return (
@@ -40,6 +40,7 @@ async function AdminShellLoader({ children }: { children: React.ReactNode }) {
           avatarUrl: avatarSrc(ctx.userId, user?.avatarKey),
         }}
         signedIn
+        timeZone={timeZone}
       >
         {children}
       </WorkspaceShell>

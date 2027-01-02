@@ -66,7 +66,28 @@ const schema = z.object({
     .string()
     .default("0")
     .transform((value) => value === "1" || value.toLowerCase() === "true"),
+  // Two-way Git sync (Phase 5): one GitHub App for the whole server. The
+  // private key stays in the environment (PEM, literal "\n" allowed); only
+  // per-installation ids live in the database.
+  GITHUB_APP_ID: optionalText(z.string().trim().min(1).max(32)),
+  GITHUB_APP_PRIVATE_KEY: optionalText(z.string().trim().min(1)),
+  // Where the App lives (GitHub Enterprise: `https://host/api/v3`). Operator-owned
+  // because the App JWT is sent here.
+  GITHUB_API_URL: optionalText(z.string().trim().url().startsWith("https://")),
+  // `workspace-slug:installation-id`, comma-separated. An installation id is
+  // guessable and the App is shared, so the operator says who may use which.
+  GITHUB_APP_INSTALLATIONS: z.string().default(""),
+  // Exact self-hosted GitLab hosts the server may call on private networks.
+  // Operator-owned allowlist: workspace owners cannot change it, and it does
+  // not widen any other feature's network policy. Comma-separated.
+  GITLAB_PRIVATE_HOSTS: z.string().default(""),
+  // Optional custom CA bundle (PEM) for self-hosted GitLab TLS. Certificate
+  // verification stays on; this only adds a trust anchor.
+  GITLAB_CA_CERT: optionalText(z.string().trim().min(1)),
   APP_URL: z.string().url().default("http://localhost:4000"),
+  // Optional error reporting (Sentry-compatible DSN, e.g. Bugsink). Empty = off.
+  // worker.js reads the same variable.
+  SENTRY_DSN: optionalText(z.string().trim().url()),
   // Instance branding (docs/docker.md, Branding). All optional: unset keeps the shipped defaults.
   APP_NAME: optionalText(
     z
@@ -92,6 +113,9 @@ const schema = z.object({
       .trim()
       .regex(/^#[0-9a-fA-F]{6}$/),
   ),
+  // Public contact address shown on the marketing landing page. Environment-owned
+  // so one image can serve multiple operators without rebuilding (runtime branding).
+  CONTACT_EMAIL: z.string().trim().email().default("contact@example.com"),
   // Only enable when the app is exclusively behind your own proxy, which overwrites
   // X-Forwarded-For. Otherwise the app ignores the client-controllable header.
   TRUST_PROXY: z
@@ -164,6 +188,35 @@ export const env: Env = parsed.data;
  * worker mirrors this in worker.js); in production it stays undefined and
  * every job request is rejected until a real secret is configured.
  */
+/** Exact GitLab hosts allowed on private networks (lowercased, port-free). */
+export function parseGitlabPrivateHosts(raw: string | undefined): string[] {
+  return [...new Set((raw ?? "").split(",").map((host) => host.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "")))]
+    .filter((host) => host.length > 0 && host.length <= 253)
+    .slice(0, 50);
+}
+
+export const gitlabPrivateHosts: string[] = parseGitlabPrivateHosts(parsed.data.GITLAB_PRIVATE_HOSTS);
+
+/** `slug:installationId` pairs; malformed entries grant nothing. */
+export function parseGithubInstallations(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((entry) => entry.replace(/\s/g, "").toLowerCase())
+    .filter((entry) => /^[a-z0-9-]+:\d+$/.test(entry));
+}
+
+export const githubInstallations: string[] = parseGithubInstallations(parsed.data.GITHUB_APP_INSTALLATIONS);
+export const githubApiUrl: string = (parsed.data.GITHUB_API_URL ?? "https://api.github.com").replace(/\/+$/, "");
+
+/** PEM text from an env value: literal "\n" sequences become real newlines. */
+export function pemFromEnv(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  return value.includes("\\n") && !value.includes("\n") ? value.replace(/\\n/g, "\n") : value;
+}
+
+export const githubAppPrivateKey: string | undefined = pemFromEnv(parsed.data.GITHUB_APP_PRIVATE_KEY);
+export const gitlabCaCert: string | undefined = pemFromEnv(parsed.data.GITLAB_CA_CERT);
+
 export const jobSecret: string | undefined =
   parsed.data.JOB_SECRET ?? parsed.data.CRON_SECRET ?? (parsed.data.NODE_ENV === "production" ? undefined : DEV_JOB_SECRET);
 

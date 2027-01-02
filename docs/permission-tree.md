@@ -38,7 +38,7 @@ flowchart TD
     PROJECTQ -- Yes --> EFFROLE{"effectiveProjectRole<br/>(can.ts:214-223)"}
 
     EFFROLE --> R1["Owner = lead; listed project_members<br/>= lead/member/viewer"]
-    R1 --> RESTRICT{"Project restricted?<br/>(has any project_members rows)"}
+    R1 --> RESTRICT{"Project restricted?<br/>(projects.restricted = true)"}
     RESTRICT -- "Yes, not listed" --> NF404
     RESTRICT -- "No → member" --> VIEWERCHK
     RESTRICT -- "Yes, listed" --> VIEWERCHK
@@ -73,7 +73,7 @@ flowchart TD
     PAGEEDIT -- Yes --> ALLOW
     PAGEEDIT -- No --> FORBID403
 
-    WSACTION -- "MEMBER_ALLOWED<br/>(17 actions)" --> ALLOW
+    WSACTION -- "MEMBER_ALLOWED<br/>(19 actions)" --> ALLOW
     WSACTION -- "Other" --> FORBID403
 
     WSACTION -.-> WIKI["Wiki access resolution:<br/>owner = admin; else pageAccess<br/>if restricted, else<br/>space.memberAccess ?? space.defaultAccess"]
@@ -84,7 +84,7 @@ flowchart TD
 1. **Context loading** (`lib/permissions/ctx.ts`):
    - Deactivated account → empty memberships, project roles and restricted-project set.
    - `system_role = admin` → empty memberships, `systemRole: "admin"`. Even a leftover membership row from before the migration is ignored (`loadCtxForUser` is the second guard; `db/migrations/0037_admin_no_memberships.sql` is the DB backstop).
-   - Otherwise → active memberships in **non-archived** workspaces, plus the caller's `project_members` rows and the set of restricted projects (any project with at least one `project_members` row).
+   - Otherwise → active memberships in **non-archived** workspaces, plus the caller's `project_members` rows and the set of restricted projects (`projects.restricted = true`). Adding or removing `project_members` rows alone does not make a project restricted.
    - `getCtx()` returns `null` when there is no session or `mfa_pending` is true; CLI/actor/feed paths call `loadCtxForUser(userId)` directly.
 2. **API tokens** (`lib/api/auth.ts`, `lib/permissions/can.ts:132-151`): a token is scoped to one workspace (`apiWorkspaceId`) and re-resolves the creator's *current* membership, deactivation and project roles on every request. `read` tokens may perform only the six `READ_ACTIONS`; `write` tokens may perform all actions the underlying user could.
 3. **Project roles** (`lib/permissions/can.ts:204-223`): workspace owners are implicit `lead`; on a restricted project only listed users have access; on an unrestricted project every workspace member is treated as `member`. A listed `viewer` sees projects, tickets, pages and attachment downloads but cannot mutate anything.
@@ -111,7 +111,7 @@ flowchart TD
 | Action | Owner | Member | Evidence (`can.ts`) |
 |---|---|---|---|
 | `workspace:view`, `project:view`, `ticket:view`, `ticket:create`, `ticket:edit`, `ticket:move`, `ticket:comment`, `comment:create`, `comment:edit`, `sprint:create`, `sprint:manage`, `sprint:start`, `sprint:complete`, `attachment:upload`, `attachment:download`, `meeting:view`, `meeting:edit`, `ai:use` | yes | yes | `MEMBER_ALLOWED:108-130` |
-| `workspace:manage`, `member:invite`, `member:remove`, `member:role`, `project:create`, `project:update`, `project:archive`, `space:create` | yes | no | `OWNER_ONLY:97-106` |
+| `workspace:manage`, `member:invite`, `member:remove`, `member:role`, `project:create`, `project:update`, `project:archive`, `space:create`, `place:manage` | yes | no | `OWNER_ONLY:97-106` |
 | `ticket:overrideBlocked` (confirm Done past blockers) | yes (or project lead) | no | `:245-247,264-265` |
 | `automation:manage` | yes (all rules) | project `lead` only, for that project's rules | `:250-251,266` |
 | `ticket:delete`, `comment:delete`, `attachment:delete` | yes (any) | own only (or project lead on project-scoped resources) | `:248-250,266-269` |

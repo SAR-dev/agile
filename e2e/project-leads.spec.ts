@@ -31,9 +31,9 @@ test("E1/E2/E3: primary lead grants the lead role only on restricted projects, t
   test.setTimeout(150_000);
   const stamp = Date.now();
   const key = newProjectKey("L");
-  await createOpenProject(page, `Lead project ${stamp}`, key);
+  await createOpenProject(page, `L${stamp.toString(36).slice(-8)}`, key);
 
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   // Creation lists the primary lead, so the select already shows Lead.
   await expect(roleSelect(page, "Demo Member")).toContainText("Lead");
   await expect(page.getByText("Primary lead", { exact: true })).toBeVisible();
@@ -45,15 +45,17 @@ test("E1/E2/E3: primary lead grants the lead role only on restricted projects, t
   // E2: demoting the only listed lead is refused and changes nothing.
   await setRole(page, "Demo Member", "Member");
   await expect(page.getByText(/restricted project needs at least one lead/i)).toBeVisible();
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await expect(roleSelect(page, "Demo Member")).toContainText("Lead");
 
   // E1: naming Demo Viewer the primary lead on a restricted project grants
   // them the lead role and records it in the audit (E3).
+  await gotoReady(page, `/w/demo/p/${key}/settings`);
   await page.getByLabel("Project lead").click();
   await page.getByRole("option", { name: "Demo Viewer" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Project settings saved")).toBeVisible();
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await expect(roleSelect(page, "Demo Viewer")).toContainText("Lead");
   const audit = page.locator("li", { hasText: "Demo Viewer" }).first();
   await expect(audit).toContainText("Not listed → Lead");

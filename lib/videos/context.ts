@@ -11,8 +11,6 @@ export const VIDEO_PROCESSING_KEY = "video_processing";
 
 export const VIDEO_CONTEXTS = ["ticket", "comment", "wiki"] as const;
 export type VideoContext = (typeof VIDEO_CONTEXTS)[number];
-export const videoContextSchema = z.enum(VIDEO_CONTEXTS);
-
 export function isVideoContext(value: string | null | undefined): value is VideoContext {
   return value !== null && value !== undefined && (VIDEO_CONTEXTS as readonly string[]).includes(value);
 }

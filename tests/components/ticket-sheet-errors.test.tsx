@@ -8,12 +8,15 @@ import en from "@/messages/en.json";
 
 const getTicketViewAction = vi.fn();
 
-vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
 vi.mock("@/app/actions/tickets", () => ({
   getTicketViewAction: (...args: unknown[]) => getTicketViewAction(...args),
 }));
 vi.mock("@/components/tickets/ticket-view", () => ({
   TicketView: () => <div>Full ticket body</div>,
+}));
+vi.mock("@/components/shell/workspace-shell", () => ({
+  useShellDock: () => ({ available: true, ticketDocked: true }),
+  ShellDock: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 import { TicketSheet } from "@/components/tickets/ticket-sheet";

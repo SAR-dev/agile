@@ -18,3 +18,6 @@ export function cleanChatTitle(value: string): string {
 export function cleanFolderName(value: string): string {
   return oneLine(value, MAX_FOLDER_NAME_LENGTH);
 }
+
+/** The longest question the server accepts. */
+export const MAX_QUESTION_CHARS = 4_000;

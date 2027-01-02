@@ -91,6 +91,7 @@ export function BacklogToolbar({
           className="h-7 w-48 text-xs"
         />
         <FilterSheet
+          className={CHIP}
           active={active}
           initial={initial}
           onApply={(draft) =>

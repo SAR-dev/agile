@@ -29,7 +29,7 @@ export function SignOutButton() {
   return (
     <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => void signOut()} aria-label={t("signOut")}>
       <LogOut className="size-4" aria-hidden="true" />
-      <span className="max-sm:sr-only">{t("signOut")}</span>
+      <span className="">{t("signOut")}</span>
     </Button>
   );
 }

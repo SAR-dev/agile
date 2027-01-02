@@ -19,9 +19,15 @@ async function revealedSecret(page: import("playwright/test").Page): Promise<str
   return secret;
 }
 
+/** Hand-made endpoints sit in the collapsed "Advanced" section. */
+async function openAdvanced(page: import("playwright/test").Page) {
+  await page.locator("summary", { hasText: "Advanced" }).click();
+}
+
 /** Creates an inbound endpoint through the settings UI and returns its revealed secret. */
 async function createEndpoint(page: import("playwright/test").Page, name: string, provider = "github"): Promise<string> {
-  await gotoReady(page, "/w/demo/settings/webhooks");
+  await gotoReady(page, "/w/demo/settings/git");
+  await openAdvanced(page);
   await page.locator("#new-endpoint-name").fill(name);
   if (provider !== "github") {
     await page.locator("#new-endpoint-provider").click();
@@ -49,7 +55,8 @@ test("inbound endpoints: create shows the secret once, rotate replaces it, disab
   // async server round-trip to flip aria-checked; uncheck() does not wait.)
   await row.getByRole("checkbox", { name: "Enabled" }).click();
   await expect(row.getByRole("checkbox", { name: "Enabled" })).toHaveAttribute("aria-checked", "false");
-  await gotoReady(page, "/w/demo/settings/webhooks");
+  await gotoReady(page, "/w/demo/settings/git");
+  await openAdvanced(page);
   const reloadRow = page.locator("div").filter({ hasText: name }).filter({ hasText: "github" }).last();
   await expect(reloadRow.getByRole("checkbox", { name: "Enabled" })).not.toBeChecked();
 

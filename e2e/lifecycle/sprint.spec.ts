@@ -33,7 +33,8 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   await expect(row).toContainText("In progress");
 
   // Put an ticket in it through the create dialog's sprint picker.
-  await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Ticket/ }).click();
   const ticketDialog = page.getByRole("dialog", { name: /New ticket in/ });
   const summary = `Rolled over ${stamp}`;
   await ticketDialog.getByLabel("Summary").fill(summary);
@@ -57,7 +58,9 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   const finished = page.getByRole("row").filter({ hasText: name });
   await expect(finished).toContainText("Done");
-  await expect(finished.getByRole("link", { name: "Report" })).toBeVisible();
+  await finished.getByRole("button", { name: `Actions for ${name}` }).click();
+  await expect(page.getByRole("menuitem", { name: "Report" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.goto("/w/demo/p/DEMO/backlog");
   await page.waitForLoadState("networkidle");
@@ -85,7 +88,8 @@ test("completing a sprint moves unfinished tickets to the chosen next sprint and
 
   // Two tickets in the active sprint; the create dialog's sprint picker puts them there.
   async function createInCurrentSprint(summary: string): Promise<string> {
-    await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^Ticket/ }).click();
     const dialog = page.getByRole("dialog", { name: /New ticket in/ });
     await dialog.getByLabel("Summary").fill(summary);
     await dialog.getByRole("button", { name: /Sprint: none/i }).click();
@@ -124,7 +128,12 @@ test("completing a sprint moves unfinished tickets to the chosen next sprint and
   // ticket still appears under Not completed even though it moved to Next.
   await page.goto("/w/demo/p/DEMO/sprints");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("row").filter({ hasText: current }).getByRole("link", { name: "Report" }).click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: current })
+    .getByRole("button", { name: `Actions for ${current}` })
+    .click();
+  await page.getByRole("menuitem", { name: "Report" }).click();
   await page.waitForURL(/\/sprints\//);
   await expect(page.getByText("of 2 in sprint")).toBeVisible();
   await expect(page.getByText(`Finishes ${stamp}`).first()).toBeVisible();
@@ -155,7 +164,8 @@ async function planSprint(page: Page, name: string) {
 }
 
 async function confirmDelete(page: Page, row: Locator) {
-  await row.getByRole("button", { name: "Delete", exact: true }).click();
+  await row.getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   const response = page.waitForResponse((r) => r.request().method() === "POST");
   await confirm.getByRole("button", { name: "Delete sprint" }).click();
@@ -180,7 +190,8 @@ test("LS2: a planned sprint that holds a ticket is not deleted", async ({ page }
   const summary = `Held ticket ${stamp}`;
   const { key, row } = await planSprint(page, name);
 
-  await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Ticket/ }).click();
   const ticketDialog = page.getByRole("dialog", { name: /New ticket in/ });
   await ticketDialog.getByLabel("Summary").fill(summary);
   await ticketDialog.getByRole("button", { name: /Sprint: none/i }).click();

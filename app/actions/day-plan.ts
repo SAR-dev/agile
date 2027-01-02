@@ -7,6 +7,7 @@ import { calendarDaySchema, planSourceTypeSchema, timeZoneSchema } from "@/lib/d
 import { searchPlanSources } from "@/lib/day-plan/search";
 import {
   addItem,
+  addTextItem,
   carryOver,
   deleteSession,
   editSession,
@@ -26,7 +27,7 @@ import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { defineAction, signedInOnly } from "./_define";
 import { refreshWorkspacePages } from "./_result";
 
-/** Day plan is per person: any workspace member may use it and read anyone who uses it (hidden items stay out). */
+/** Day plan is per person: any workspace member may use it; day and range reads are always the caller's own. */
 const member = (ctx: Ctx, data: { workspaceId: string }) => assertCan(ctx, "workspace:view", { workspaceId: data.workspaceId });
 const workspaceId = (data: { workspaceId: string }) => data.workspaceId;
 
@@ -37,7 +38,6 @@ export const listDayPlanAction = defineAction({
   schema: z.object({
     ...base,
     day: calendarDaySchema.optional(),
-    userId: z.string().uuid().optional(),
     timeZone: timeZoneSchema,
   }),
   authorize: member,
@@ -50,7 +50,6 @@ export const dayPlanReportAction = defineAction({
   schema: z.object({
     ...base,
     day: calendarDaySchema.optional(),
-    userId: z.string().uuid().optional(),
     timeZone: timeZoneSchema,
   }),
   authorize: member,
@@ -64,7 +63,6 @@ export const dayPlanRangeReportAction = defineAction({
     ...base,
     from: calendarDaySchema,
     to: calendarDaySchema,
-    userId: z.string().uuid().optional(),
     timeZone: timeZoneSchema,
   }),
   authorize: member,
@@ -95,6 +93,24 @@ export const addDayPlanItemAction = defineAction({
   run: async (ctx, data) => {
     await assertDayPlanNotice(ctx);
     const item = await addItem(ctx, data.workspaceId, { ...data, day: data.day ?? (await todayFor(ctx)) });
+    refreshWorkspacePages();
+    return item;
+  },
+});
+
+export const addDayPlanTextItemAction = defineAction({
+  name: "dayPlan.addTextItem",
+  schema: z.object({
+    ...base,
+    day: calendarDaySchema.optional(),
+    text: z.string().trim().min(1).max(200),
+    hidden: z.boolean().optional(),
+  }),
+  authorize: member,
+  workspaceId,
+  run: async (ctx, data) => {
+    await assertDayPlanNotice(ctx);
+    const item = await addTextItem(ctx, data.workspaceId, { ...data, day: data.day ?? (await todayFor(ctx)) });
     refreshWorkspacePages();
     return item;
   },
@@ -155,6 +171,10 @@ export const updateDayPlanItemAction = defineAction({
     itemId: z.string().uuid(),
     note: z.string().max(2000).nullable().optional(),
     status: z.enum(["planned", "done", "dropped"]).optional(),
+    plannedStartsAt: z.coerce.date().nullable().optional(),
+    plannedEndedAt: z.coerce.date().nullable().optional(),
+    blocked: z.boolean().optional(),
+    blockerReason: z.string().max(200).nullable().optional(),
   }),
   authorize: member,
   workspaceId,

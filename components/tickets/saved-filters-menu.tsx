@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isSubmitEnter } from "@/lib/client/enter-submit";
 
 export type SavedFilter = { id: string; label: string };
 /** A saved view (A10): the full URL param record to restore. */
@@ -216,7 +217,7 @@ export function SavedFiltersMenu({
             disabled={savePending}
             onChange={(event) => setSaveName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void saveCurrent();
+              if (isSubmitEnter(event)) void saveCurrent();
             }}
           />
           <DialogFooter>

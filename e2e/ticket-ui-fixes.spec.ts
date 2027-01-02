@@ -67,39 +67,22 @@ test("the side sheet reflects a comment, an upload and repeated saves without a 
   const key = await createTicketWithKeyboard(page, `Sheet freshness ${Date.now()}`);
   await gotoReady(page, `/w/demo/p/DEMO/tickets?selected=${key}`);
   const sheet = page.locator('[data-slot="ticket-sheet"]');
-  // Attachments is a folded collapsible now (a span title, no heading role); open it
-  // and its add form so the upload below has a dropzone to hand the file to.
-  const attachments = sheet.locator('[data-slot="collapsible-section"]').filter({ hasText: "Attachments" });
-  await expect(attachments).toBeVisible();
-  await attachments.getByRole("button", { name: "Add attachment" }).first().click();
-  await expect(sheet.locator('[data-slot="attachment-dropzone"]')).toBeVisible();
-
-  // A posted comment shows up in the open sheet.
-  const comment = `sheet comment ${Date.now()}`;
-  await sheet.getByLabel("Write a comment").fill(comment);
-  await page.keyboard.press("Control+Enter");
-  await expect(sheet.getByText(comment)).toBeVisible();
-
-  // An uploaded file joins the list with its Delete button.
+  // The sheet uploads files through the comment composer's paperclip input.
   const name = `sheet-upload-${Date.now()}.txt`;
-  await sheet.locator('[data-slot="attachment-dropzone"] input[type="file"]').setInputFiles({
+  await sheet.getByLabel("Attach files").setInputFiles({
     name,
     mimeType: "text/plain",
     buffer: Buffer.from("hello from the sheet"),
   });
-  await expect(sheet.getByRole("button", { name: `Delete ${name}` })).toBeVisible();
+  // A posted comment and its uploaded file show up in the open sheet.
+  const comment = `sheet comment ${Date.now()}`;
+  await sheet.getByLabel("Write a comment").fill(comment);
+  await page.keyboard.press("Control+Enter");
+  await expect(sheet.getByText(comment)).toBeVisible();
+  await expect(sheet.getByText(name)).toBeVisible();
 
-  // Two description saves in a row: the second must not report a conflict.
-  const edit = sheet.getByRole("button", { name: "Edit", exact: true });
-  for (const word of ["first", "second"]) {
-    await edit.click();
-    await sheet.locator('[data-slot="editor-shell"] .ProseMirror').click();
-    await page.keyboard.type(` ${word}`);
-    await sheet.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Description saved").last()).toBeVisible();
-    await expect(edit).toBeVisible();
-  }
-  await expect(page.getByText(/changed while you were editing/)).toHaveCount(0);
+  // The docked panel is read-only: it links to the full page for description edits.
+  await expect(sheet.getByRole("link", { name: "Edit on full page" })).toBeVisible();
 });
 
 test("a file dropped on the attachment box is uploaded once, and one dropped elsewhere once", async ({ page }) => {

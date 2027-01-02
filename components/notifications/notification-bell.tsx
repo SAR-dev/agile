@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { NotificationView } from "@/lib/notifications/types";
 import { NotificationSummary } from "./notification-summary";
 
@@ -58,23 +59,25 @@ export function NotificationBell({ data, live }: { data: NotificationBellData; l
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={data.unreadCount > 0 ? t("notificationsUnread", { count: data.unreadCount }) : t("notifications")}
-          className="relative flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
-        >
-          <Bell className="size-4" aria-hidden="true" />
-          {data.unreadCount > 0 ? (
-            <span
-              className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-none font-semibold text-destructive-foreground ring-1 ring-card"
-              aria-hidden="true"
-            >
-              {data.unreadCount > 9 ? "9+" : data.unreadCount}
-            </span>
-          ) : null}
-        </button>
-      </DropdownMenuTrigger>
+      <Tooltip label={t("notifications")} side="bottom">
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={data.unreadCount > 0 ? t("notificationsUnread", { count: data.unreadCount }) : t("notifications")}
+            className="relative flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+          >
+            <Bell className="size-4" aria-hidden="true" />
+            {data.unreadCount > 0 ? (
+              <span
+                className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-none font-semibold text-destructive-foreground ring-1 ring-card"
+                aria-hidden="true"
+              >
+                {data.unreadCount > 9 ? "9+" : data.unreadCount}
+              </span>
+            ) : null}
+          </button>
+        </DropdownMenuTrigger>
+      </Tooltip>
       <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0">
         <div className="flex items-center justify-between gap-2 px-3 py-2">
           <span className="text-sm font-semibold">

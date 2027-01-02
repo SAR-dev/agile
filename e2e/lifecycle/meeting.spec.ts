@@ -10,24 +10,31 @@ test("LM1: a restored meeting can be edited again", async ({ page }) => {
   await gotoReady(page, "/w/demo/meetings/new");
   const form = page.locator('[data-slot="meeting-form"]');
   await form.getByLabel("Title").fill(`Restore me ${Date.now()}`);
+  await form.getByText("Organize").click();
   await form.getByLabel("Agenda space").selectOption("DOCS");
   await form.getByRole("button", { name: "Create meeting" }).click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   const meetingUrl = page.url();
   const path = new URL(meetingUrl).pathname;
   const more = page.getByRole("button", { name: "More actions" });
-  const editLink = page.getByRole("link", { name: "Edit meeting" });
+  const editItem = page.getByRole("menuitem", { name: "Edit meeting" });
+  // "Edit meeting" lives in the header menu; open it to look, then close it.
+  const expectEditable = async (editable: boolean) => {
+    await more.click();
+    await expect(editItem).toHaveCount(editable ? 1 : 0);
+    await page.keyboard.press("Escape");
+  };
 
   await more.click();
   await page.getByRole("menuitem", { name: "Archive meeting" }).click();
-  await expect(editLink).toHaveCount(0);
+  await expectEditable(false);
 
   await more.click();
   await page.getByRole("menuitem", { name: "Restore meeting" }).click();
-  await expect(editLink).toBeVisible();
+  await expectEditable(true);
 
   await page.reload();
-  await expect(editLink).toBeVisible();
+  await expectEditable(true);
   await gotoReady(page, `${path}/edit`);
   await expect(page).toHaveURL(`${meetingUrl}/edit`);
 });

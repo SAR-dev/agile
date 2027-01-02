@@ -24,8 +24,8 @@ test("D14: the dashboard URL redirects to Home, which carries its widgets, and s
 
   await page.goto("/w/demo/p/DEMO/sprints");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { name: "Velocity" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Cumulative flow/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Velocity" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Cumulative flow/ })).toBeVisible();
 });
 
 test("home widgets show assigned, watching and mentioned tickets", async ({ page, browser, baseURL }) => {

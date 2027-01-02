@@ -63,7 +63,7 @@ export function TemplateEditorClient({ workspaceId, backHref, template }: Templa
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 p-5">
+    <div className="flex w-full max-w-page flex-col gap-4 p-5">
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" asChild>
           <Link href={backHref}>

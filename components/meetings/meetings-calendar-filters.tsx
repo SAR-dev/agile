@@ -11,6 +11,9 @@ import { MeetingsFilters } from "./meetings-filters";
 type Props = {
   /** Projects the viewer can see: the project filter's options. */
   projects: { key: string; name: string }[];
+  places?: { id: string; name: string }[];
+  members?: { id: string; name: string }[];
+  viewerId?: string;
   filters: MeetingsFilterState;
   onChange: (next: MeetingsFilterState) => void;
   newHref: string;
@@ -20,7 +23,17 @@ type Props = {
 };
 
 /** Search plus the shared filters (kind, project, archived) for the meetings calendar. */
-export function MeetingsCalendarFilters({ projects, filters, onChange, newHref, canCreate, hasEditableSpace }: Props) {
+export function MeetingsCalendarFilters({
+  projects,
+  places,
+  members = [],
+  viewerId,
+  filters,
+  onChange,
+  newHref,
+  canCreate,
+  hasEditableSpace,
+}: Props) {
   const t = useTranslations("meetings");
   const [query, setQuery] = React.useState(filters.q ?? "");
   // Back/forward and "Clear filters" change the URL under the input.
@@ -46,16 +59,44 @@ export function MeetingsCalendarFilters({ projects, filters, onChange, newHref, 
           onChange={(event) => setQuery(event.target.value)}
         />
       </form>
-      <MeetingsFilters filters={filters} projects={projects} onChange={(next) => onChange(withQuery(next))} />
+      {members.length > 0 ? (
+        <>
+          <select
+            aria-label={t("people.calendarOf")}
+            value={filters.member ?? ""}
+            onChange={(event) => onChange(withQuery({ ...filters, member: event.target.value || undefined }))}
+            className="h-8 rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <option value="">{t("people.everyone")}</option>
+            {members.map((member) => (
+              <option key={member.id} value={member.id}>
+                {member.name}
+              </option>
+            ))}
+          </select>
+          {viewerId ? (
+            <Button
+              type="button"
+              size="sm"
+              variant={filters.member === viewerId ? "subtle" : "secondary"}
+              aria-pressed={filters.member === viewerId}
+              onClick={() => onChange(withQuery({ ...filters, member: filters.member === viewerId ? undefined : viewerId }))}
+            >
+              {t("people.myCalendar")}
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+      <MeetingsFilters filters={filters} projects={projects} places={places} onChange={(next) => onChange(withQuery(next))} />
       <span className="flex-1" />
       {canCreate && !hasEditableSpace ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
       {canCreate ? (
         hasEditableSpace ? (
-          <Button asChild size="sm">
+          <Button asChild>
             <Link href={newHref}>{t("new")}</Link>
           </Button>
         ) : (
-          <Button type="button" size="sm" disabled>
+          <Button type="button" disabled>
             {t("new")}
           </Button>
         )

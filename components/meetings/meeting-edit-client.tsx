@@ -5,9 +5,11 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { updateMeetingAction } from "@/app/actions/meetings";
+import { checkAvailabilityAction } from "@/app/actions/people";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { MeetingForm, type MeetingFormValues, meetingFieldsPayload, meetingFormValues } from "./meeting-form";
 import { showActionError } from "./meeting-hooks";
+import type { PlaceOption } from "./meeting-place-field";
 
 type Props = {
   ws: string;
@@ -16,10 +18,13 @@ type Props = {
   projects: { key: string; name: string }[];
   meeting: MeetingDetailView;
   members: { id: string; name: string }[];
+  places?: PlaceOption[];
+  /** The meeting holds a place and the viewer is neither its creator nor a workspace owner. */
+  bookingLocked?: boolean;
 };
 
 /** The edit page body: the shared form with a conflict-checked save that returns to the meeting. */
-export function MeetingEditClient({ ws, workspaceId, projects, meeting, members }: Props) {
+export function MeetingEditClient({ ws, workspaceId, projects, meeting, members, places = [], bookingLocked = false }: Props) {
   const t = useTranslations("meetings");
   const router = useRouter();
   const [saving, setSaving] = React.useState(false);
@@ -40,13 +45,16 @@ export function MeetingEditClient({ ws, workspaceId, projects, meeting, members 
     if (saving) return;
     setSaving(true);
     try {
-      const { projectKey, ...fields } = meetingFieldsPayload(values);
+      const { projectKey, meetingDate, startsAt, durationMinutes, location, placeId, ...fields } = meetingFieldsPayload(values);
       const result = await updateMeetingAction({
         workspaceId,
         meetingId: meeting.id,
         ...fields,
+        // Someone who may not move a booking sends nothing about its time or place.
+        ...(bookingLocked ? {} : { meetingDate, startsAt, durationMinutes, location, placeId }),
         // Only a changed tag is sent, so saving never re-tags (or untags) a meeting by accident.
         ...(projectKey !== (meeting.projectKey ?? null) ? { projectKey } : {}),
+        ...(meeting.recurrence ? { seriesScope: values.seriesScope } : {}),
         expectedUpdatedAt: marker,
       });
       if (!result.ok) {
@@ -72,6 +80,13 @@ export function MeetingEditClient({ ws, workspaceId, projects, meeting, members 
       initial={meetingFormValues(meeting)}
       members={members}
       projects={tagOptions}
+      places={places}
+      bookingLocked={bookingLocked}
+      recurring={Boolean(meeting.recurrence)}
+      checkAvailability={async (slot) => {
+        const result = await checkAvailabilityAction({ workspaceId, excludeMeetingId: meeting.id, ...slot });
+        return result.ok ? result.data : {};
+      }}
       busy={saving}
       submitLabel={t("saveMeeting")}
       onSubmit={save}

@@ -132,7 +132,11 @@ describe("GET /api/mock/[...path]", () => {
     ]);
     expect(await data(["workspaces", "demo", "ticket", "ENG-999", "attachments"])).toEqual([]);
     const devlinks = (await data(["workspaces", "demo", "ticket", "ENG-42", "devlinks"])) as { kind: string }[];
-    expect(devlinks).toHaveLength(2);
+    expect(devlinks).toHaveLength(3);
+    expect(devlinks.map((link) => link.kind)).toContain("deployment");
+    const listed = (await data(["workspaces", "demo", "tickets"])) as { id: string; gitStatus: unknown }[];
+    expect(listed.find((ticket) => ticket.id === "i-42")?.gitStatus).toEqual({ kind: "pr", state: "open", alert: null });
+    expect(listed.find((ticket) => ticket.id !== "i-42")?.gitStatus).toBeNull();
     expect(await data(["workspaces", "demo", "ticket", "ENG-999", "devlinks"])).toEqual([]);
     const checklists = (await data(["workspaces", "demo", "ticket", "ENG-42", "checklists"])) as { label: string; done: boolean }[];
     expect(checklists).toHaveLength(3);

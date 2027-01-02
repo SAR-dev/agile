@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { BurndownChart } from "@/components/board/lazy-charts";
 import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-change-list";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
@@ -110,48 +110,48 @@ export default async function SprintReportPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, sprint.name, t("report")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={sprint.name}
-          meta={
-            <span className="flex flex-wrap items-center gap-x-2">
-              <span>
-                {formatDate(sprint.startDate, locale)} – {formatDate(sprint.endDate, locale)}
-              </span>
-              <span>· {sprint.goal}</span>
-              {report.partialHistory ? <Lozenge>{tp("partialHistory")}</Lozenge> : null}
+      <PageHeader
+        title={sprint.name}
+        meta={
+          <span className="flex flex-wrap items-center gap-x-2">
+            <span>
+              {formatDate(sprint.startDate, locale)} – {formatDate(sprint.endDate, locale)}
             </span>
-          }
-          actions={
-            <SprintReportActions
-              projectKey={project.key}
-              sprintName={sprint.name}
-              rows={[
-                ...report.completedEntries.map((entry) => ({
-                  key: formatTicketKey(entry.projectKey, entry.number),
-                  title: entry.title,
-                  statusName: entry.statusName,
-                  points: scopeWeight(entry),
-                  outcome: "completed",
-                })),
-                ...report.remainingEntries.map((entry) => ({
-                  key: formatTicketKey(entry.projectKey, entry.number),
-                  title: entry.title,
-                  statusName: entry.statusName,
-                  points: scopeWeight(entry),
-                  outcome: "carried_over",
-                })),
-                ...report.removedEntries.map((entry) => ({
-                  key: formatTicketKey(entry.projectKey, entry.number),
-                  title: entry.title,
-                  statusName: entry.statusName,
-                  points: scopeWeight(entry),
-                  outcome: entry.outcome ?? "removed",
-                })),
-              ]}
-            />
-          }
-        />
+            <span>· {sprint.goal}</span>
+            {report.partialHistory ? <Lozenge>{tp("partialHistory")}</Lozenge> : null}
+          </span>
+        }
+        actions={
+          <SprintReportActions
+            projectKey={project.key}
+            sprintName={sprint.name}
+            rows={[
+              ...report.completedEntries.map((entry) => ({
+                key: formatTicketKey(entry.projectKey, entry.number),
+                title: entry.title,
+                statusName: entry.statusName,
+                points: scopeWeight(entry),
+                outcome: "completed",
+              })),
+              ...report.remainingEntries.map((entry) => ({
+                key: formatTicketKey(entry.projectKey, entry.number),
+                title: entry.title,
+                statusName: entry.statusName,
+                points: scopeWeight(entry),
+                outcome: "carried_over",
+              })),
+              ...report.removedEntries.map((entry) => ({
+                key: formatTicketKey(entry.projectKey, entry.number),
+                title: entry.title,
+                statusName: entry.statusName,
+                points: scopeWeight(entry),
+                outcome: entry.outcome ?? "removed",
+              })),
+            ]}
+          />
+        }
+      />
+      <PageBody>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile
             label={t("committedPoints")}
@@ -184,7 +184,7 @@ export default async function SprintReportPage({ params }: Props) {
           <h2 className="text-base font-semibold">{t("scopeChanges")}</h2>
           <ScopeChangeList changes={scopeChanges} partialHistory={report.partialHistory} />
         </section>
-      </div>
+      </PageBody>
     </>
   );
 }

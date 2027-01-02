@@ -5,6 +5,7 @@ install never needs a source checkout:
 
 - `docker/docker-compose.yml` — the stack (app, worker, Postgres, RustFS)
 - `docker/docker-compose.bluegreen.yml` — optional zero-downtime overlay (local proxy + two app slots)
+- `docker/docker-compose.errors.yml` — optional self-hosted error tracker (Bugsink)
 - `.env.example` — copy to `.env.production` and fill in real values
 - `scripts/` — `quickstart.sh` / `dev-up.sh` (local trial), `backup.sh`,
   `backup-rustfs.sh`, `restore.sh`, `deploy-blue-green.sh` (operations)

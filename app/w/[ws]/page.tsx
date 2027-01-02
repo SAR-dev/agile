@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { findUserById } from "@/lib/auth/user";
@@ -48,9 +48,8 @@ export default async function WorkspaceHomePage({
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("home")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("forYou")} meta={t("welcomeBack", { name: user?.name.split(" ")[0] ?? user?.name ?? t("there") })} />
-
+      <PageHeader title={t("forYou")} meta={t("welcomeBack", { name: user?.name.split(" ")[0] ?? user?.name ?? t("there") })} />
+      <PageBody>
         {activeProjects.length === 0 ? (
           <EmptyState title={workspace.role === "owner" ? t("noProjectsOwner") : t("noProjectsMember")} />
         ) : null}
@@ -63,7 +62,7 @@ export default async function WorkspaceHomePage({
         {view === "starred" ? <StarredView {...shared} /> : null}
         {view === "activity" ? <ActivityView {...shared} /> : null}
         {view === "saved" ? <SavedView {...shared} /> : null}
-      </div>
+      </PageBody>
     </>
   );
 }

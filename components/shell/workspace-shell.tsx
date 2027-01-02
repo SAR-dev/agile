@@ -1,20 +1,21 @@
 "use client";
 
-import { ArrowLeft, Folder, LayoutGrid, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Folder, LayoutGrid, PanelsTopLeft, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { notificationBellAction, notificationCountsAction } from "@/app/actions/notifications";
-import { homeNavAction, projectNavAction } from "@/app/actions/project-nav";
+import { homeNavAction, myWorkspacesAction, projectNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
-import { ProjectIcon } from "@/components/projects/project-icon";
+import { AccountLogoutButton } from "@/components/shell/account-logout-button";
 import { AppShell, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
-import { MobileNav } from "@/components/shell/mobile-nav";
+import { CreateMenu } from "@/components/shell/create-menu";
 import { isProjectSection, railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
+import { ProjectCard } from "@/components/shell/project-card";
 import { Rail } from "@/components/shell/rail";
 import {
   accountPageFromPath,
@@ -25,23 +26,26 @@ import {
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
+import { useRailCollapsed } from "@/components/shell/use-rail-collapsed";
 import { useStarredNav } from "@/components/shell/use-starred-nav";
 import { UserMenu } from "@/components/shell/user-menu";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { PageTreeSkeleton } from "@/components/wiki/page-tree-skeleton";
 import { parseListQuery } from "@/lib/feedback/query";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
-import { openCreate, openPalette } from "@/lib/shortcuts";
+import { openPalette } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import { TimezoneAlert } from "./timezone-alert";
 
 export type { ShellWorkspace } from "@/components/shell/nav-items";
 
 /** What a wiki space layout registers for the sidebar: the page tree, tagged with the space it belongs to. */
 export type ShellPageTree = { spaceKey: string; node: React.ReactNode };
 
-/** A `ticket` dock also collapses the rail and takes the place of any other dock. */
+/** A `panel` dock collapses the navigation; a `ticket` dock leaves it alone and takes the place of any other dock. */
 type DockKind = "panel" | "ticket";
 
 type ShellStore = {
@@ -61,7 +65,13 @@ type ShellStore = {
 const ShellContext = React.createContext<ShellStore | null>(null);
 
 /** Per-project shell data, kept across client navigations so the sidebar does not re-fetch or flicker. */
-type ProjectNavData = { canManageProject: boolean; triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
+type ProjectNavData = {
+  canManageProject: boolean;
+  triageEnabled: boolean;
+  triageCount: number;
+  spaces: { key: string; name: string }[];
+  sprint: { name: string; startDate: string | null; endDate: string | null } | null;
+};
 const projectNavCache = new Map<string, ProjectNavData>();
 
 // `useLayoutEffect` warns during SSR; the browser-only pick keeps the breadcrumb in
@@ -110,8 +120,8 @@ export function ShellTopbarSlot({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Draws its children as a right-hand column. While one is mounted the left
- * navigation is icon-only, so the page keeps its room.
+ * Draws its children as a right-hand column. A `panel` makes the left navigation
+ * icon-only while mounted; a `ticket` does not.
  */
 export function ShellDock({ kind = "panel", children }: { kind?: DockKind; children: React.ReactNode }) {
   const store = React.useContext(ShellContext);
@@ -157,6 +167,7 @@ export function WorkspaceShell({
   children,
   signedIn = Boolean(workspace.slug),
   spaceProjects,
+  timeZone,
 }: {
   workspace: ShellWorkspace;
   user: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
@@ -165,10 +176,13 @@ export function WorkspaceShell({
   signedIn?: boolean;
   /** Wiki space key → linked project key, for the spaces and projects the viewer can see. */
   spaceProjects?: Record<string, string>;
+  /** The timezone in the viewer's settings; signed-out shells leave it out. */
+  timeZone?: string;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const t = useTranslations("nav");
+  const common = useTranslations("common");
   const pathSection = sectionFromPath(pathname);
   const spaceKey = spaceKeyFromPath(pathname);
   // A linked space is its project's Docs: the rail, sidebar and mobile menu follow the project.
@@ -204,7 +218,10 @@ export function WorkspaceShell({
     return () => setDocks((previous) => ({ ...previous, [kind]: previous[kind] - 1 }));
   }, []);
   const ticketDocked = docks.ticket > 0;
-  const docked = ticketDocked || docks.panel > 0;
+  const panelDocked = docks.panel > 0;
+  const [railFolded, toggleRail] = useRailCollapsed();
+  // A docked chat panel folds the rail whatever the person chose, so the button waits until it closes.
+  const railCollapsed = panelDocked || railFolded;
   const [fullSlot, setFullSlot] = React.useState<HTMLElement | null>(null);
   const [fullScreen, setFullScreen] = React.useState(false);
   const store = React.useMemo(
@@ -231,7 +248,7 @@ export function WorkspaceShell({
       .catch(() => undefined);
   }, [workspace.slug, onNotifications]);
 
-  const { starred, icons, projects: railProjects, names: projectNames, loaded: projectsLoaded } = useStarredNav(workspace.slug);
+  const { starred, icons, projects: railProjects, names: projectNames } = useStarredNav(workspace.slug);
 
   // The top-bar bell loads after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
@@ -297,6 +314,20 @@ export function WorkspaceShell({
     };
   }, [workspace.slug, projectKey]);
 
+  const [myWorkspaces, setMyWorkspaces] = React.useState<{ id: string; slug: string; name: string }[]>([]);
+  React.useEffect(() => {
+    if (section !== "account" || !signedIn) return;
+    let cancelled = false;
+    void myWorkspacesAction()
+      .then((result) => {
+        if (!cancelled && result.ok) setMyWorkspaces(result.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [section, signedIn]);
+
   const sidebar = sidebarFor({
     t,
     workspace,
@@ -317,9 +348,15 @@ export function WorkspaceShell({
     reportQuery,
     // Only the list has an active type; a single post highlights nothing.
     feedbackQuery: pathname === "/feedback" ? parseListQuery(Object.fromEntries(searchParams)) : undefined,
+    account: { userId: signedIn ? user?.id : undefined, workspaces: myWorkspaces, currentWorkspaceId: workspace.id },
   });
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
+  // The rail lists starred projects plus the one being viewed. An archived one is not in `railProjects`.
+  const listedProjects = railProjects.filter((project) => project.starred || project.projectKey === projectKey);
+  if (projectKey && currentProject && !listedProjects.some((project) => project.projectKey === projectKey)) {
+    listedProjects.push({ ...currentProject, name: projectNames[projectKey] ?? projectKey, starred: false });
+  }
   // Starred entries follow the URL like every other item, and spaces get a folder icon (they used to show a letter).
   // A project sidebar offers no other wiki spaces to switch to.
   const listedStars = isProjectSection(section) ? starred.filter((item) => item.project) : starred;
@@ -342,48 +379,45 @@ export function WorkspaceShell({
     )
   ) : undefined;
 
-  // The workspace is already named by the rail tile, so the top bar starts at the project (or page).
+  // The top bar names the workspace on its own, so the breadcrumb starts at the project (or page).
   const trail = workspace.slug && breadcrumb[0] === workspace.name ? breadcrumb.slice(1) : breadcrumb;
 
-  // Admin and the feedback board have one navigation column, with the account menu at the foot of the sidebar.
+  // The feedback board has one navigation column, with the account menu at the foot of the sidebar.
   const feedback = section === "feedback";
-  const merged = section === "admin" || feedback;
-  // System admins manage every workspace, so the title tile names the area and opens nothing.
-  const adminHeader = (variant: "sidebar" | "panel") =>
+  const merged = feedback;
+  // System admins manage every workspace, so the plain title names the area and opens nothing.
+  const adminHeader = () =>
     section === "admin" ? (
-      <div
-        title={workspace.name}
-        className={
-          variant === "sidebar"
-            ? "mb-2.5 flex h-9 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2 side-narrow:size-8 side-narrow:justify-center side-narrow:px-0"
-            : "flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2.5"
-        }
-      >
+      <div title={workspace.name} className="flex h-9 w-full shrink-0 items-center gap-2 px-2.5">
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <span className={variant === "sidebar" ? "truncate text-sm font-semibold side-narrow:sr-only" : "truncate text-sm font-semibold"}>
-          {workspace.name}
-        </span>
+        <span className="truncate text-sm font-semibold">{workspace.name}</span>
       </div>
     ) : undefined;
   // The board belongs to no workspace, so its sidebar leads back to the app. `/` picks the right place per user.
-  const feedbackHeader = (variant: "sidebar" | "panel") => (
-    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5 side-narrow:items-center">
+  const feedbackHeader = () => (
+    <div className="flex w-full shrink-0 items-center gap-2 side-narrow:justify-center">
       <Link
         href="/"
         title={t("backToApp")}
-        className={cn(
-          "flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
-          variant === "sidebar" ? "h-9 side-narrow:size-8 side-narrow:justify-center side-narrow:px-0" : "h-10",
-        )}
+        aria-label={t("backToApp")}
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
       >
-        <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-        <span className={variant === "sidebar" ? "truncate side-narrow:sr-only" : "truncate"}>{t("backToApp")}</span>
+        <ArrowLeft aria-hidden="true" className="size-4" />
       </Link>
-      {variant === "sidebar" ? <div className="px-2 text-base font-semibold side-narrow:hidden">{t("feedback")}</div> : null}
+      <div className="hidden truncate text-base font-semibold side-wide:block">{t("feedback")}</div>
     </div>
   );
+  const projectHeader =
+    sidebar?.titleKey && projectKey ? (
+      <ProjectCard
+        name={projectNames[projectKey] ?? projectKey}
+        current={currentProject}
+        sprint={projectNav ? (projectNav.sprint ?? null) : undefined}
+      />
+    ) : undefined;
   const header = feedback ? feedbackHeader : adminHeader;
-  const footer = (variant: "sidebar" | "panel") => (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
+  const accountFooter = section === "account" && signedIn ? <AccountLogoutButton /> : undefined;
+  const footer = () => accountFooter ?? (merged && signedIn ? <UserMenu user={user} variant="sidebar" /> : undefined);
 
   return (
     <ShellContext.Provider value={store}>
@@ -391,99 +425,99 @@ export function WorkspaceShell({
         rail={
           merged ? null : (
             <Rail
-              workspaceId={workspace.id}
-              workspaceInitials={workspace.initials}
-              workspaceIconKey={workspace.iconKey}
-              workspaceName={workspace.name}
               items={railItems(t, workspace, section, unread, signedIn)}
-              projects={railProjects.map((project) => ({
+              projects={listedProjects.map((project) => ({
                 ...project,
                 href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
                 active: project.projectKey === projectKey,
               }))}
-              projectsLoaded={projectsLoaded}
               user={user}
               signedIn={signedIn}
-              switchable={Boolean(workspace.slug)}
-              tooltips={docked || fullScreen || section === "chat"}
-              forceCompact={ticketDocked}
-              workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
+              collapsed={railCollapsed}
             />
           )
         }
         sidebar={
           sidebar ? (
             <Sidebar
-              title={sidebar.titleKey ? (projectNames[sidebar.titleKey] ?? sidebar.titleKey) : sidebar.title}
-              titleKey={sidebar.titleKey}
-              titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} className="size-4 shrink-0" /> : null}
-              items={sidebar.items}
-              starred={starredItems}
-              tree={treeSlot}
-              footer={footer("sidebar")}
-              header={header("sidebar")}
-              collapsed={docked}
-              // Admin's single column can collapse to the 52px icon strip, like the rail.
-              collapsible={section === "admin"}
-            />
-          ) : null
-        }
-        mobileNav={
-          sidebar ? (
-            <MobileNav
               title={sidebar.title}
               items={sidebar.items}
-              starred={starredItems}
-              footer={footer("panel")}
-              header={header("panel")}
+              // Projects live in the rail; only starred wiki spaces stay in the context sidebar.
+              starred={isProjectSection(section) ? [] : starredItems.filter((item) => !item.project)}
+              tree={treeSlot}
+              footer={footer()}
+              header={projectHeader ?? header()}
+              placeholderRows={projectKey && !projectNav && isProjectSection(section) ? 3 : 0}
+              collapsed={panelDocked}
             />
           ) : null
         }
         dock={<div ref={setDockSlot} className="contents" />}
         fullScreen={fullScreen}
         fullScreenSlot={
-          <div ref={setFullSlot} className={fullScreen ? "flex h-[calc(100dvh-44px-var(--banner-height))] min-h-0" : "hidden"} />
+          <div
+            ref={setFullSlot}
+            className={fullScreen ? "flex h-[calc(100dvh-44px-var(--banner-height))] min-h-0 overflow-hidden" : "hidden"}
+          />
         }
         topbar={
           <Topbar
-            compact={docked}
+            leading={
+              merged ? null : (
+                <Tooltip label={railCollapsed ? t("expandRail") : t("collapseRail")} side="bottom">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    // The negative margin centres the icon over the rail's icons.
+                    className={cn("-mr-2 shrink-0", railCollapsed ? "-ml-1" : "-ml-0.5")}
+                    aria-label={railCollapsed ? t("expandRail") : t("collapseRail")}
+                    aria-expanded={!railCollapsed}
+                    disabled={panelDocked}
+                    onClick={toggleRail}
+                  >
+                    <PanelsTopLeft aria-hidden="true" className="size-4" />
+                  </Button>
+                </Tooltip>
+              )
+            }
             breadcrumb={trail}
             breadcrumbProject={currentProject}
+            brand={
+              workspace.slug
+                ? { label: workspace.name, href: `/w/${workspace.slug}` }
+                : section === "admin"
+                  ? { label: common("appName"), href: "/admin" }
+                  : undefined
+            }
             homeHref={workspace.slug ? undefined : feedback ? "/feedback" : "/"}
             onSearch={workspace.slug ? openPalette : undefined}
-            onCreate={workspace.slug ? openCreate : undefined}
+            createMenu={
+              workspace.slug && workspace.id ? (
+                <CreateMenu workspaceId={workspace.id} workspaceSlug={workspace.slug} projectKey={projectKey} />
+              ) : null
+            }
             actions={
-              feedback ? (
-                // Phones hide the sidebar, so the way back and the account menu sit in the top bar.
-                <div className="flex items-center gap-1 md:hidden">
-                  <Button asChild variant="ghost" size="icon">
-                    <Link href="/" aria-label={t("backToApp")}>
-                      <ArrowLeft aria-hidden="true" className="size-4" />
+              <>
+                {docsProjectKey ? (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href={`/w/${workspace.slug}/wiki`}>
+                      <LayoutGrid aria-hidden="true" className="size-4" />
+                      <span>{t("allSpaces")}</span>
                     </Link>
                   </Button>
-                  <UserMenu user={user} />
-                </div>
-              ) : (
-                <>
-                  {docsProjectKey ? (
-                    <Button asChild variant="secondary" size="sm" className="max-sm:size-8 max-sm:px-0">
-                      <Link href={`/w/${workspace.slug}/wiki`}>
-                        <LayoutGrid aria-hidden="true" className="size-4" />
-                        <span className="max-sm:sr-only">{t("allSpaces")}</span>
-                      </Link>
-                    </Button>
-                  ) : null}
-                  <div ref={setTopbarSlot} className="contents" />
-                  <NotificationBell
-                    data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
-                    live={workspace.slug ? liveState : undefined}
-                  />
-                </>
-              )
+                ) : null}
+                <div ref={setTopbarSlot} className="contents" />
+                <NotificationBell
+                  data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
+                  live={workspace.slug ? liveState : undefined}
+                />
+              </>
             }
           />
         }
       >
+        {timeZone ? <TimezoneAlert timeZone={timeZone} /> : null}
         {children}
         <CommandCenter ws={workspace.slug} />
       </AppShell>

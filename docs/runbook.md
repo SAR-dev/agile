@@ -344,6 +344,43 @@ Only restore a DB backup if a migration caused destructive/data-breaking changes
 
 ---
 
+## Error reporting
+
+Optional and off by default. The app and worker send errors to a Sentry-compatible server; the Compose overlay `docker/docker-compose.errors.yml` runs [Bugsink](https://www.bugsink.com/docs/) beside the stack.
+
+**Sent:** server errors caught by Next.js, every `error` or `fatal` log call from the app logger and the worker, and uncaught exceptions. Each event holds the error type, message, stack and log message. Email addresses and failed-query values are removed; request data, users and log fields are never sent.
+
+**Not sent:** browser errors, `warn` logs, `console.error` calls, and `cli.js` or `migrate.js` failures.
+
+Set it up (production; for the other stacks use `bash scripts/stack.sh <mode> -f docker/docker-compose.errors.yml` in place of `$dc`):
+
+```bash
+dc="docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/docker-compose.errors.yml"
+
+# 1. In .env.production set BUGSINK_SECRET_KEY, BUGSINK_ADMIN_PASSWORD and BUGSINK_DB_PASSWORD.
+
+# 2. Create Bugsink's database, once, with the same password as BUGSINK_DB_PASSWORD.
+$dc up -d --wait postgres
+$dc exec postgres psql -U postgres \
+  -c "CREATE ROLE bugsink LOGIN PASSWORD '<BUGSINK_DB_PASSWORD>'" \
+  -c "CREATE DATABASE bugsink OWNER bugsink"
+
+# 3. Start Bugsink.
+$dc up -d bugsink
+```
+
+4. Open `http://localhost:8000` (`8100` on the local stack, `8200` on the prod stack from `stack.sh`), log in as `admin`, and create a project.
+5. Copy its DSN into `SENTRY_DSN`, replacing `localhost:<port>` with `bugsink:8000`.
+6. Recreate the app and worker: `$dc up -d app worker`.
+
+The image must be built from a version that includes error reporting.
+
+- The dashboard binds to loopback. On a remote server use an SSH tunnel: `ssh -L 8000:localhost:8000 user@server`.
+- `scripts/backup.sh` does not dump the `bugsink` database.
+- To turn reporting off, clear `SENTRY_DSN`, recreate `app` and `worker`, then run `$dc stop bugsink`.
+
+---
+
 ## Debugging
 
 ### Logs

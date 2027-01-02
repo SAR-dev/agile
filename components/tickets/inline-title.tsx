@@ -14,10 +14,12 @@ type InlineTitleProps = {
   className?: string;
   /** Render the title inside an `h1` (full-page ticket view). */
   heading?: boolean;
+  /** Docked panel: plain read-only title with no pencil or edit affordance. */
+  readOnly?: boolean;
 };
 
 /** Title edited by double click, the pencil, or Enter/Space when focused. While editing, Enter saves, Escape cancels, blur saves. */
-function InlineTitle({ value, onSave, placeholder, className, heading = false }: InlineTitleProps) {
+function InlineTitle({ value, onSave, placeholder, className, heading = false, readOnly = false }: InlineTitleProps) {
   const t = useTranslations("tickets");
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(value);
@@ -88,6 +90,8 @@ function InlineTitle({ value, onSave, placeholder, className, heading = false }:
     );
     return heading ? <h1 className="contents">{field}</h1> : field;
   }
+
+  if (readOnly) return <h2 className={cn("-mx-1 flex min-h-8 items-center px-1 text-lg font-semibold", className)}>{value}</h2>;
 
   const trigger = (
     <button

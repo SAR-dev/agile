@@ -62,7 +62,7 @@ async function addDbSecondLead(key: string): Promise<void> {
 
 /** Restrict a scratch project to Demo Member (viewer) only, via settings. */
 async function restrictToMember(page: Page, key: string): Promise<void> {
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   // Demo Member was created as the primary lead (with a lead row), so the
   // explicit restricted switch can go on; then park a spare lead and demote
   // Demo Member to Viewer (the last-lead guard needs the spare).
@@ -97,7 +97,7 @@ test("E10: an unlisted member requests access, a lead approves in settings, and 
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
   const key = newProjectKey("A");
-  const name = `Access project ${stamp}`;
+  const name = `A${stamp.toString(36).slice(-8)}`;
   await createProject(page, name, key);
   await restrictToMember(page, key);
 
@@ -108,7 +108,7 @@ test("E10: an unlisted member requests access, a lead approves in settings, and 
     await expect(page2.getByText(/is restricted/)).toBeVisible();
     await submitRequest(page2, `I own the billing epic ${stamp}`);
 
-    await gotoReady(page, `/w/demo/p/${key}/settings`);
+    await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
     await expect(page.getByRole("heading", { name: "Access requests" })).toBeVisible();
     const row = page.locator("div", { hasText: `I own the billing epic ${stamp}` }).last();
     await expect(row).toContainText("Demo Viewer");
@@ -123,7 +123,7 @@ test("E10: an unlisted member requests access, a lead approves in settings, and 
     await expect(page2.locator("#main").getByText(name)).toBeVisible();
 
     // The decision lands in the role-change audit.
-    await gotoReady(page, `/w/demo/p/${key}/settings`);
+    await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
     await expect(page.getByText("Recent role changes")).toBeVisible();
     await expect(page.locator("li", { hasText: "Demo Viewer" }).first()).toContainText(/Not listed â†’ Member/);
   } finally {
@@ -136,7 +136,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
   const key = newProjectKey("D");
-  await createProject(page, `Deny project ${stamp}`, key);
+  await createProject(page, `D${stamp.toString(36).slice(-8)}`, key);
   await restrictToMember(page, key);
 
   const requester = await persona(browser, url, VIEWER);
@@ -148,11 +148,11 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
 
     // A non-lead cannot open project settings at all: no inbox, no decision buttons.
     const memberPage = await member.newPage();
-    await gotoReady(memberPage, `/w/demo/p/${key}/settings`);
+    await gotoReady(memberPage, `/w/demo/p/${key}/settings?tab=members`);
     await expect(memberPage.getByRole("heading", { name: "Access requests" })).toHaveCount(0);
     await expect(memberPage.getByRole("button", { name: "Approve" })).toHaveCount(0);
 
-    await gotoReady(page, `/w/demo/p/${key}/settings`);
+    await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
     const row = page.locator("div", { hasText: `first ask ${stamp}` }).last();
     await row.getByRole("button", { name: "Deny" }).click();
     await expect(page.getByText("Access declined")).toBeVisible();
@@ -164,7 +164,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
     await expect(page2.getByText("Declined")).toHaveCount(0);
     await submitRequest(page2, `second ask ${stamp}`);
 
-    await gotoReady(page, `/w/demo/p/${key}/settings`);
+    await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
     await expect(page.getByText("Access requests")).toBeVisible();
     await expect(page.getByText(`second ask ${stamp}`)).toBeVisible();
     await expect(page.getByText(`first ask ${stamp}`)).toBeVisible();
@@ -178,9 +178,9 @@ test("E4: presets in settings rewrite member rows (Stakeholders â†’ Core team â†
   test.setTimeout(150_000);
   const stamp = Date.now();
   const key = newProjectKey("S");
-  await createProject(page, `Preset project ${stamp}`, key);
+  await createProject(page, `P${stamp.toString(36).slice(-8)}`, key);
 
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   const roleSelect = (person: string) => page.getByLabel(`Project members: ${person}`);
   // Creation lists the primary lead, so Demo Member already reads Lead.
   await expect(roleSelect("Demo Member")).toContainText("Lead");
@@ -194,17 +194,17 @@ test("E4: presets in settings rewrite member rows (Stakeholders â†’ Core team â†
   };
 
   await applyPreset("Stakeholders", presetApplied);
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await expect(roleSelect("Demo Member")).toContainText("Lead");
   await expect(roleSelect("Demo Viewer")).toContainText("Viewer");
 
   await applyPreset("Core team", presetApplied);
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await expect(roleSelect("Demo Member")).toContainText("Lead");
   await expect(roleSelect("Demo Viewer")).toContainText("Not listed");
 
   await applyPreset("Open", presetApplied);
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await expect(roleSelect("Demo Member")).toContainText("Not listed");
   await expect(roleSelect("Demo Viewer")).toContainText("Not listed");
 });
@@ -212,9 +212,9 @@ test("E4: presets in settings rewrite member rows (Stakeholders â†’ Core team â†
 test("E9: bulk add reports applied, unknown, duplicate and invalid rows without inviting anyone", async ({ page }) => {
   const stamp = Date.now();
   const key = newProjectKey("B");
-  await createProject(page, `Bulk project ${stamp}`, key);
+  await createProject(page, `B${stamp.toString(36).slice(-8)}`, key);
 
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await page.locator("#bulk-member-emails").fill("viewer@example.test, ghost@nowhere.example.test, viewer@example.test, not-an-email");
   await page.getByLabel("Role", { exact: true }).click();
   await page.getByRole("option", { name: "Member" }).click();
@@ -227,7 +227,7 @@ test("E9: bulk add reports applied, unknown, duplicate and invalid rows without 
   await expect(results).toContainText("Duplicate in this batch");
   await expect(results).toContainText("Not a valid email address");
 
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await expect(page.getByLabel("Project members: Demo Viewer")).toContainText("Member");
 });
 
@@ -236,9 +236,9 @@ test("E4: creating a project with the Core team preset restricts it immediately"
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
   const key = newProjectKey("C");
-  await createProject(page, `Core project ${stamp}`, key, "Core team");
+  await createProject(page, `C${stamp.toString(36).slice(-8)}`, key, "Core team");
 
-  await gotoReady(page, `/w/demo/p/${key}/settings`);
+  await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await expect(page.getByLabel("Project members: Demo Member")).toContainText("Lead");
   await expect(page.getByLabel("Project members: Demo Viewer")).toContainText("Not listed");
   await expect(page.getByText("Primary lead", { exact: true })).toBeVisible();

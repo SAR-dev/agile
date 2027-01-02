@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: fa09c4f78c50d25444c57ee28efd8660738981e9830a0f72d12c1a5b43823f8f
+source_hash: d4490f7b49156a591d9701791a30dc14f6dff965123e90f79374e4cdbc2a4344
 ---
 
 # Docker で Agile を動かす
@@ -9,9 +9,9 @@ source_hash: fa09c4f78c50d25444c57ee28efd8660738981e9830a0f72d12c1a5b43823f8f
 
 初めてのセットアップなら、ここに来たのは正解です。
 
-- **ローカルで Agile を試したり開発したりするなら?** [パート A — ローカルの開発スタック](#part-a--local-dev-stack)から始めてください
-- **ドメインのある本番サーバーに配備するなら?** [パート B — サーバーへの配備](#part-b--server-deployment)から始めてください
-- **すでに動いているなら?** [最初の起動のあと](#after-the-first-launch)と[デイ 2 の運用](#day-2-operations)を見てください
+- **ローカルで Agile を試したり開発したりするなら?** [パート A — ローカルの開発スタック](#パート-a--ローカルの開発スタック)から始めてください
+- **ドメインのある本番サーバーに配備するなら?** [パート B — サーバーへの配備](#パート-b--サーバーへの配備)から始めてください
+- **すでに動いているなら?** [最初の起動のあと](#最初の起動のあと)と[デイ 2 の運用](#デイ-2-の運用)を見てください
 
 起動後のリリース、バックアップ、ロールバックの詳細は[ランブック](runbook.md)を参照してください。HTTPS を Cloudflare Tunnel 経由で設定する場合は、[`cloudflare.md`](cloudflare.md)を参照してください。環境変数の完全なリファレンスは、リポジトリ内の `docs/env.md` にあります。
 
@@ -34,6 +34,7 @@ source_hash: fa09c4f78c50d25444c57ee28efd8660738981e9830a0f72d12c1a5b43823f8f
 | `rustfs` | `rustfs/rustfs:1.0.7` | S3 互換の添付ファイルストレージ | `127.0.0.1:9000`（`RUSTFS_PORT` で変更可能） |
 | `diagrams` | バージョン固定の `jgraph/drawio` | セルフホストの draw.io エディター。図の編集に必須 | `127.0.0.1:8081`（プロファイル `diagrams`） |
 | `clamav` | バージョン固定の `clamav/clamav` | ウイルススキャナー（既定で有効） | 内部のみ |
+| `bugsink` | `bugsink/bugsink:2.7.4` | 任意のエラートラッカー。[ランブック](runbook.md#エラー報告) を参照 | `127.0.0.1:8000`（`BUGSINK_PORT`、`docker-compose.errors.yml`） |
 | `mailpit` | `axllent/mailpit` | 送信メールをローカルで受け止める（プロファイル `dev`） | `127.0.0.1:11025`（SMTP）、`127.0.0.1:11125`（Web UI） |
 
 Compose スタックにはリバースプロキシは同梱されません。公開されるポートはすべてループバックにバインドされます。公開サーバーでは、`127.0.0.1:4000`、`127.0.0.1:9000`、`127.0.0.1:8081` の前に HTTPS プロキシを用意します（例: Cloudflare Tunnel（[`cloudflare.md`](cloudflare.md)））。
@@ -175,7 +176,7 @@ chmod 600 .env.production secrets/pg_password
 | `DIAGRAMS_URL` | `https://diagrams.<domain>`（図の編集に必須） |
 | `TRUST_PROXY` | プロキシが `X-Forwarded-For` を上書きする場合のみ `1`。それ以外は `0` |
 
-任意のブランディング変数（`APP_NAME`、`APP_TAGLINE`、`APP_LOGO_URL`、`APP_PRIMARY_COLOR`）は今でもあとでも設定できます。
+任意のブランディング変数（`APP_NAME`、`APP_TAGLINE`、`APP_LOGO_URL`、`APP_PRIMARY_COLOR`）と `CONTACT_EMAIL`（ランディングページの問い合わせ先）は今でもあとでも設定できます。
 
 > `NODE_ENV=production` を維持してください。上書きするプロキシなしでアプリを直接公開する場合は、`TRUST_PROXY=0` のままにしてください。この場合、アドレス単位のレート制限は適用されないため、本番環境ではリバースプロキシを前段に置き、`TRUST_PROXY=1` を設定してください。
 
@@ -261,6 +262,7 @@ curl -fsS https://<domain>/api/health
 | `APP_TAGLINE` | タイトル/メタデータのタグライン | 120 文字まで | 組み込みの既定値 |
 | `APP_LOGO_URL` | ナビバー/サインインに表示されるロゴ | 同一サイト内のパス、またはアプリ/ファイルのオリジン上の URL | `/logo.svg` |
 | `APP_PRIMARY_COLOR` | ボタン/リンク/フォーカス/テーマの色 | `#rrggbb` | `#0f766e` |
+| `CONTACT_EMAIL` | 公開ランディングページの問い合わせ先 | 有効なメールアドレス | `contact@example.com` |
 
 ロゴを `./branding/` に置き（例: `branding/logo.svg`）、`APP_LOGO_URL=/branding/logo.svg` を設定して、app のコンテナを作り直します:
 

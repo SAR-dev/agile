@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, Copy, MapPin, Video } from "lucide-react";
+import { CalendarDays, Clock, Copy, Link2, MapPin, Repeat, Video } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type * as React from "react";
@@ -13,6 +13,7 @@ import { formatDate, formatDateTime, formatTimeOfDay } from "@/lib/format/date";
 import { type MeetingProvider, meetingProvider } from "@/lib/meetings/provider";
 import { type MeetingTimeState, meetingTimeState } from "@/lib/meetings/time-state";
 import type { MeetingDetailView } from "@/lib/meetings/types";
+import { type MenuGroup, RowActionsMenu } from "./row-actions-menu";
 
 const STATE_LABEL_KEYS: Record<MeetingTimeState, string> = {
   upcoming: "upcoming",
@@ -53,6 +54,7 @@ export type MeetingDetailsData = Pick<
   | "durationMinutes"
   | "kind"
   | "location"
+  | "place"
   | "videoUrl"
   | "archivedAt"
   | "projectKey"
@@ -60,6 +62,7 @@ export type MeetingDetailsData = Pick<
   | "attendees"
   | "createdBy"
   | "updatedAt"
+  | "recurrence"
 >;
 
 function useCopy() {
@@ -84,11 +87,17 @@ function useCopy() {
 export function MeetingDetailHeader({
   meeting,
   timeZone,
-  actions,
+  manage = [],
+  danger = [],
+  busy,
 }: {
   meeting: MeetingDetailsData;
   timeZone?: string;
-  actions?: React.ReactNode;
+  /** Edit and similar actions; the header adds the Share group itself. */
+  manage?: MenuGroup["items"];
+  /** Archive or restore, listed last. */
+  danger?: MenuGroup["items"];
+  busy?: boolean;
 }) {
   const t = useTranslations("meetings");
   const locale = useLocale();
@@ -103,7 +112,7 @@ export function MeetingDetailHeader({
       [
         meeting.title,
         `${formatDate(meeting.meetingDate, locale, "UTC")}${time ? ` ${time}` : ""}`,
-        meeting.location ?? "",
+        meeting.place?.name ?? meeting.location ?? "",
         meeting.videoUrl ?? "",
       ]
         .filter(Boolean)
@@ -129,6 +138,11 @@ export function MeetingDetailHeader({
             </span>
           ) : null}
           <span>{t(`kind.${meeting.kind}`)}</span>
+          {meeting.recurrence ? (
+            <span className="flex items-center gap-1">
+              <Repeat className="size-3.5" aria-hidden="true" /> {t(`repeat.${meeting.recurrence.frequency}`)}
+            </span>
+          ) : null}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -140,12 +154,23 @@ export function MeetingDetailHeader({
             </a>
           </Button>
         ) : null}
-        {meeting.videoUrl || meeting.location ? (
-          <Button type="button" variant="secondary" size="sm" onClick={() => void copyInvite()}>
-            <Copy className="size-4" aria-hidden="true" /> {t("copyInvite")}
-          </Button>
-        ) : null}
-        {actions}
+        <RowActionsMenu
+          label={t("moreActions")}
+          disabled={busy}
+          groups={[
+            { label: t("menuManage"), items: manage },
+            {
+              label: t("menuShare"),
+              items: [
+                { label: t("copyInvite"), icon: Copy, onSelect: () => void copyInvite() },
+                meeting.videoUrl
+                  ? { label: t("copyLink"), icon: Link2, onSelect: () => void copy(meeting.videoUrl ?? "", t("linkCopied")) }
+                  : null,
+              ],
+            },
+            { label: t("menuDanger"), items: danger },
+          ]}
+        />
       </div>
     </header>
   );
@@ -159,6 +184,7 @@ export function MeetingDetailsAside({ meeting, timeZone, ws }: { meeting: Meetin
   const t = useTranslations("meetings");
   const locale = useLocale();
   const copy = useCopy();
+  const where = meeting.place?.name ?? meeting.location;
   return (
     <aside className="flex flex-col gap-3" data-slot="meeting-detail-aside">
       <section aria-label={t("attendees")} className={CARD}>
@@ -196,12 +222,12 @@ export function MeetingDetailsAside({ meeting, timeZone, ws }: { meeting: Meetin
               </dd>
             </div>
           ) : null}
-          {meeting.location ? (
+          {where ? (
             <div className="flex items-start gap-2">
               <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <div className="min-w-0">
-                <dt className="text-[11px] text-muted-foreground uppercase">{t("location")}</dt>
-                <dd className="[overflow-wrap:anywhere]">{meeting.location}</dd>
+                <dt className="text-[11px] text-muted-foreground uppercase">{t(meeting.place ? "place" : "location")}</dt>
+                <dd className="[overflow-wrap:anywhere]">{where}</dd>
               </div>
             </div>
           ) : null}
@@ -219,14 +245,6 @@ export function MeetingDetailsAside({ meeting, timeZone, ws }: { meeting: Meetin
                   >
                     {hostOf(meeting.videoUrl)}
                   </a>
-                  <button
-                    type="button"
-                    aria-label={t("copyLink")}
-                    className="shrink-0 rounded-sm p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-                    onClick={() => void copy(meeting.videoUrl ?? "", t("linkCopied"))}
-                  >
-                    <Copy className="size-3.5" aria-hidden="true" />
-                  </button>
                 </dd>
               </div>
             </div>

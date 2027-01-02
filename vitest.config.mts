@@ -39,17 +39,21 @@ export default defineConfig({
     env: { AI_ALLOW_PRIVATE_NETWORK: "1", ALLOW_MOCK_API: "1", JOB_SECRET: "test-only-job-secret-for-vitest" },
     coverage: {
       provider: "v8",
-      include: ["lib/**/*.ts", "components/**/*.{ts,tsx}"],
+      include: ["lib/**/*.ts", "components/**/*.{ts,tsx}", "app/actions/**/*.ts", "app/api/**/route.ts"],
       exclude: ["lib/mock/**"],
       reporter: ["text-summary", "json-summary"],
-      // Ratchets calibrated 2026-12-26 (measured lib lines 91.67, statements
-      // 87.85, functions 90.30, branches 78.18; components lines 57.30,
-      // statements 54.71, functions 50.35, branches 52.42), set about two
-      // points below measured. CI fails below these.
+      // Ratchets calibrated 2027-01-02 (measured lib lines 93.42, statements
+      // 89.67, functions 92.54, branches 80.12; components lines 78.46,
+      // statements 75.39, functions 70.65, branches 68.02; app/actions lines
+      // 60.69, statements 60.71, functions 63.05, branches 53.28; app/api
+      // lines 81.78, statements 75.14, functions 73.05, branches 67.87), set
+      // about two points below measured. CI fails below these.
       thresholds: {
-        "lib/**/*.ts": { lines: 89, functions: 88, branches: 76, statements: 85 },
-        "lib/permissions/**/*.ts": { lines: 95, branches: 88 },
-        "components/**": { lines: 55, functions: 48, branches: 50, statements: 52 },
+        "lib/**/*.ts": { lines: 90, functions: 89, branches: 77, statements: 87 },
+        "lib/permissions/**/*.ts": { lines: 96, branches: 88 },
+        "components/**": { lines: 76, functions: 69, branches: 66, statements: 73 },
+        "app/actions/**/*.ts": { lines: 58, functions: 60, branches: 51, statements: 58 },
+        "app/api/**/route.ts": { lines: 79, functions: 70, branches: 65, statements: 73 },
       },
     },
   },

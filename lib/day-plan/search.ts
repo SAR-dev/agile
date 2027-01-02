@@ -7,7 +7,7 @@ import { pageComments, pages, spaces } from "@/db/schema/wiki";
 import { likePattern } from "@/lib/meetings/like";
 import type { Ctx } from "@/lib/permissions/can";
 import { globalSearch } from "@/lib/search/service";
-import { loadSources } from "@/lib/todos/sources";
+import { loadSources } from "./sources";
 import type { PlanSourceRef, WorkPlanSourceType } from "./types";
 
 export type SourceSearchHit = PlanSourceRef & { sourceType: WorkPlanSourceType };
@@ -18,7 +18,7 @@ const CANDIDATES = 50;
 
 /**
  * Sources to add to a plan, searched by text: tickets and pages through the
- * access-aware global search, comments filtered by the todo source loaders.
+ * access-aware global search, comments filtered by the access-aware source loaders.
  * Every hit is something the caller can already open.
  */
 export async function searchPlanSources(ctx: Ctx, workspaceId: string, workspaceSlug: string, query: string): Promise<SourceSearchHit[]> {

@@ -59,6 +59,7 @@ test("E2: ticket fields and formatted description persist after reload", async (
   await memberOption.scrollIntoViewIfNeeded();
   await memberOption.click();
   await choose(page, /^Estimate \(points\):/, "3");
+  await page.getByRole("button", { name: /^Show empty fields/ }).click();
   await page.getByRole("button", { name: /^Due date:/ }).click();
   await page.getByRole("textbox", { name: "Due date" }).fill("2026-12-24");
   await expect(page.getByRole("button", { name: /^Status: In progress/ }).first()).toBeVisible();

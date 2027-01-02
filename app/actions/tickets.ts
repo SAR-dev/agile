@@ -25,13 +25,7 @@ import { buildPageFilters, toTicketListRow } from "@/lib/tickets/page-filters";
 import { parseTicketSort, TICKET_SORTS } from "@/lib/tickets/pagination";
 import { countTickets, listTicketsPage } from "@/lib/tickets/read-model";
 import { type RescheduleResult, rescheduleTicket } from "@/lib/tickets/reschedule";
-import {
-  deleteSavedFilter,
-  listSavedFilters,
-  type SavedFilterView,
-  saveSavedFilter,
-  setSavedFilterShared,
-} from "@/lib/tickets/saved-filters";
+import { deleteSavedFilter, type SavedFilterView, saveSavedFilter, setSavedFilterShared } from "@/lib/tickets/saved-filters";
 import {
   addChecklistItemSchema,
   addWorklogSchema,
@@ -47,7 +41,6 @@ import {
   deleteWorklogSchema,
   labelMutationSchema,
   linkTicketSchema,
-  listSavedFiltersSchema,
   moveChecklistItemSchema,
   moveTicketSchema,
   removeChecklistItemSchema,
@@ -80,7 +73,12 @@ import { getTicketViewData, type TicketViewData } from "@/lib/tickets/view-data"
 import { addWorklog, deleteWorklog, type WorklogView } from "@/lib/tickets/worklogs";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
-const ticketViewSchema = z.object({ workspaceId: z.uuid(), key: ticketKeySchema, commentId: z.uuid().optional() });
+const ticketViewSchema = z.object({
+  workspaceId: z.uuid(),
+  key: ticketKeySchema,
+  commentId: z.uuid().optional(),
+  mode: z.enum(["page", "panel"]).optional(),
+});
 
 /** Bulk update across selected tickets of one project (A5); results are per ticket. */
 export async function bulkUpdateTicketsAction(input: unknown): Promise<ActionResult<BulkTicketResult[]>> {
@@ -101,7 +99,7 @@ export async function getTicketViewAction(input: unknown): Promise<ActionResult<
   return runAction(async () => {
     const data = ticketViewSchema.parse(input);
     const ctx = await requireCtx();
-    return getTicketViewData(ctx, data.workspaceId, data.key, { commentId: data.commentId });
+    return getTicketViewData(ctx, data.workspaceId, data.key, { commentId: data.commentId, mode: data.mode });
   });
 }
 
@@ -233,14 +231,6 @@ export async function rescheduleTicketAction(input: unknown): Promise<ActionResu
     const result = await rescheduleTicket(ctx, data.workspaceId, data.key, data);
     refreshWorkspacePages();
     return result;
-  });
-}
-
-export async function listSavedFiltersAction(input: unknown): Promise<ActionResult<SavedFilterView[]>> {
-  return runAction(async () => {
-    const data = listSavedFiltersSchema.parse(input);
-    const ctx = await requireCtx();
-    return listSavedFilters(ctx, data.workspaceId, data.projectId);
   });
 }
 

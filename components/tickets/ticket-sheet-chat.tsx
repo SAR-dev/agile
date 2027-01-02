@@ -6,6 +6,7 @@ import { ProjectChat } from "@/components/projects/project-chat";
 import { ProjectChatActions } from "@/components/projects/project-chat-actions";
 import { useProjectChat } from "@/components/projects/project-chat-provider";
 import { ChatPageSubjectContext } from "@/components/projects/project-chat-subject";
+import { ProjectChatTitle } from "@/components/projects/project-chat-title";
 import { Button } from "@/components/ui/button";
 import type { ChatSubject } from "@/lib/ai/reference-types";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,7 @@ export function TicketSheetAskAi({
       aria-label={label}
       title={label}
       aria-expanded={open}
-      className="ask-ai-button ml-auto"
+      className="ask-ai-button"
       onClick={() => {
         if (!open) openAbout(ticket);
         onOpenChange(!open);
@@ -45,7 +46,7 @@ export function TicketSheetAskAi({
 /** The chat column inside the side panel. On a narrow screen, or with `fill`, it takes the ticket's place. */
 export function TicketSheetChat({ ticket, onClose, fill = false }: { ticket: ChatSubject; onClose: () => void; fill?: boolean }) {
   const t = useTranslations("projectChat");
-  const { assistantName } = useProjectChat();
+  const { assistantName, projectKey } = useProjectChat();
   const title = assistantName ?? t("generalTitle");
   return (
     <aside
@@ -53,9 +54,10 @@ export function TicketSheetChat({ ticket, onClose, fill = false }: { ticket: Cha
       className={cn("flex min-h-0 w-full flex-col border-border bg-card", !fill && "md:w-96 md:shrink-0 md:border-l")}
     >
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <h3 className="min-w-0 truncate text-sm font-semibold">{title}</h3>
+        <ProjectChatTitle heading="h3" />
         <div className="flex shrink-0 items-center gap-1">
-          <ProjectChatActions />
+          {projectKey ? <span className="font-mono text-xs text-muted-foreground">{projectKey}</span> : null}
+          <ProjectChatActions quick />
           <Button type="button" variant="ghost" size="icon-sm" aria-label={t("closePanel")} title={t("closePanel")} onClick={onClose}>
             <X className="size-4" aria-hidden="true" />
           </Button>

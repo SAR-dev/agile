@@ -1,77 +1,121 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { RowSkeleton } from "@/components/system/skeleton-variants";
+import * as React from "react";
+import { sidebarFor } from "@/components/shell/nav-items";
+import { projectKeyFromPath, sectionFromPath } from "@/components/shell/shell-nav";
+import { useRailCollapsed } from "@/components/shell/use-rail-collapsed";
+import { ChatSkeleton } from "@/components/system/chat-skeleton";
+import { NotesSkeleton } from "@/components/system/notes-skeleton";
+import { PageSkeletonBody } from "@/components/system/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 const RAIL_ITEMS = ["a", "b", "c", "d", "e", "f", "g"];
 const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
 
+/** Which columns the real shell draws at a path (see `WorkspaceShell`). */
+function frameFor(pathname: string) {
+  const section = sectionFromPath(pathname);
+  const sidebar = sidebarFor({
+    t: (key: string) => key,
+    workspace: { slug: "", name: "", initials: "" },
+    section,
+    projectKey: projectKeyFromPath(pathname),
+    settingsItem: "",
+    adminPage: "overview",
+  });
+  return { rail: section !== "feedback", sidebar: sidebar !== null };
+}
+
+/** The sidebar width this browser remembers, so the placeholder matches the shell that follows. */
+function useSavedSidebar() {
+  const [width, setWidth] = React.useState(220);
+  React.useLayoutEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("layout:sidebar-width"));
+      setWidth(saved > 0 ? Math.min(400, Math.max(180, saved)) : 220);
+    } catch {
+      // Storage can be blocked; the shell then uses the default too.
+    }
+  }, []);
+  return width;
+}
+
 /**
- * What the person sees while a shell layout (`app/w/[ws]/layout.tsx`, `app/account/layout.tsx`,
- * `app/admin/layout.tsx`) is still resolving the session and workspace. A `loading.tsx` cannot
- * cover that gap: it only wraps the page below its layout, so on a first or hard load the
- * layout suspends into a parent fallback that has no rail, sidebar or top bar.
+ * What the person sees while a signed-in area is still loading: from its shell layout
+ * (`app/w/[ws]/layout.tsx` and the account, admin, notes and feedback layouts) while the
+ * session and workspace resolve, and from `AreaLoading` when navigating between areas.
  *
- * It mirrors `AppShell` geometry (52px rail, 180px from 768px only without a sidebar; 220px sidebar from 768px, 44px top bar) so the real
- * shell replaces it without the page jumping.
+ * It mirrors `AppShell` geometry for the current path (rail, sidebar, 44px top bar) so the
+ * real shell replaces it without the page jumping.
  */
-export function ShellSkeleton({ rail = true }: { /** Admin has no rail. */ rail?: boolean }) {
+export function ShellSkeleton() {
   const t = useTranslations("common");
+  // Null outside the app router (component tests): draw the usual rail and sidebar.
+  const pathname = usePathname() ?? "/w/-";
+  const frame = frameFor(pathname);
+  // Anchored: a workspace or wiki space called "chat…" is not the chat route.
+  const isChat = /^\/w\/[^/]+\/(p\/[^/]+\/)?chat(\/|$)/.test(pathname);
+  const isNotes = pathname.startsWith("/notes");
+  const sidebarWidth = useSavedSidebar();
+  const [railCollapsed] = useRailCollapsed();
   return (
-    <div aria-busy="true" aria-live="polite" className="flex min-h-[calc(100dvh-var(--banner-height))] bg-background">
+    <div aria-busy="true" aria-live="polite" className="flex min-h-[calc(100dvh-var(--banner-height))] flex-col bg-rail">
       <span className="sr-only">{t("loading")}</span>
-      <div className={rail ? "sticky top-[var(--banner-height)] h-[calc(100dvh-var(--banner-height))] shrink-0 self-start" : "hidden"}>
-        <div
-          aria-hidden="true"
-          data-slot="shell-skeleton-rail"
-          className="flex h-full w-[52px] flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
-        >
-          <Skeleton className="mb-2.5 size-8 rounded-lg" />
-          {RAIL_ITEMS.map((id) => (
-            <Skeleton key={id} className="size-[34px] rounded-lg" />
-          ))}
-          <div className="flex-1" />
-          <Skeleton className="size-[34px] rounded-lg" />
-          <Skeleton className="size-[26px] rounded-full" />
-        </div>
+      <div
+        aria-hidden="true"
+        data-slot="shell-skeleton-topbar"
+        className="sticky top-[var(--banner-height)] z-30 flex h-11 shrink-0 items-center gap-2 bg-rail px-3 md:px-4"
+      >
+        <div className="h-3 w-40 rounded bg-border" />
+        <div className="flex-1" />
+        <div className="h-[30px] w-[30px] rounded-lg bg-card lg:w-60" />
+        <div className="flex-1" />
+        <div className="h-8 w-8 rounded-lg bg-card sm:w-24" />
       </div>
-      <div className="sticky top-[var(--banner-height)] hidden h-[calc(100dvh-var(--banner-height))] self-start md:flex">
-        <div
-          aria-hidden="true"
-          data-slot="shell-skeleton-sidebar"
-          className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 md:w-[220px] md:items-stretch md:px-2.5"
-        >
-          <Skeleton className="mx-2 mb-2.5 hidden h-4 w-28 md:block" />
-          {SIDEBAR_ITEMS.map((id) => (
-            <Skeleton key={id} className="size-8 md:h-[30px] md:w-full" />
-          ))}
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div
-          aria-hidden="true"
-          data-slot="shell-skeleton-topbar"
-          className="sticky top-[var(--banner-height)] z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:gap-3 md:px-5"
-        >
-          <Skeleton className="h-3 w-40" />
-          <div className="flex-1" />
-          <Skeleton className="size-[30px] lg:w-60" />
-          <Skeleton className="h-8 w-8 sm:w-28" />
-        </div>
-        <div aria-hidden="true" className="h-10 shrink-0 border-b border-border bg-sidebar md:hidden" />
-        <main className="min-w-0 flex-1">
-          <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-            <div className="flex flex-col gap-2 border-b border-border pb-3">
-              <Skeleton className="h-7 w-52" />
-              <Skeleton className="h-3 w-72 max-w-full" />
+      <div className="flex flex-1">
+        <div className="flex min-w-0 flex-1 border-t border-border bg-background">
+          {frame.rail ? (
+            <div
+              aria-hidden="true"
+              data-slot="shell-skeleton-rail"
+              className={cn(
+                "flex w-[52px] shrink-0 flex-col items-center gap-1 border-r border-border bg-sidebar px-2 py-3",
+                !railCollapsed && "md:w-[180px] md:items-stretch md:gap-0.5 md:px-2.5",
+              )}
+            >
+              {RAIL_ITEMS.map((id) => (
+                <div key={id} className={cn("size-9 rounded-xl bg-card/70", !railCollapsed && "md:h-[30px] md:w-full md:rounded-md")} />
+              ))}
             </div>
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-              <RowSkeleton />
-              <RowSkeleton />
-              <RowSkeleton />
-              <RowSkeleton />
+          ) : null}
+          {frame.sidebar ? (
+            <div className="sticky top-[calc(44px+var(--banner-height))] hidden h-[calc(100dvh-44px-var(--banner-height))] self-start md:flex">
+              <div
+                aria-hidden="true"
+                data-slot="shell-skeleton-sidebar"
+                style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
+                className="flex h-full w-[52px] shrink-0 flex-col overflow-y-auto border-r border-border bg-sidebar md:w-[var(--sidebar-width)]"
+              >
+                <div className="flex h-14 shrink-0 items-center border-b border-border px-2 md:px-2.5">
+                  <Skeleton className="size-8 rounded-xl md:h-9 md:w-full" />
+                </div>
+                <div className="flex flex-col items-center gap-0.5 px-2 py-3 md:items-stretch md:px-2.5">
+                  {SIDEBAR_ITEMS.map((id) => (
+                    <Skeleton key={id} className="size-8 md:h-[30px] md:w-full" />
+                  ))}
+                </div>
+              </div>
             </div>
+          ) : null}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <main className="flex min-w-0 flex-1 flex-col">
+              {isChat ? <ChatSkeleton /> : isNotes ? <NotesSkeleton /> : <PageSkeletonBody />}
+            </main>
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

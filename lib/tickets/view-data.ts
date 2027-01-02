@@ -12,6 +12,7 @@ import { commentDataFrom } from "@/lib/comments/to-data";
 import type { CommentData } from "@/lib/comments/types";
 import { type DevLinkView, listDevLinks } from "@/lib/devlinks/service";
 import { getUploadLimitsSafe } from "@/lib/images/policy";
+import { listBranchTargets } from "@/lib/integrations/connections";
 import { logger } from "@/lib/logger";
 import { type Ctx, can } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
@@ -30,11 +31,28 @@ import type { PageBacklinkView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 import { listTypes, type TicketTypeView } from "@/lib/workspaces/ticket-types";
+import { listTransitionRules } from "@/lib/workspaces/transition-list";
+import type { TransitionRule } from "@/lib/workspaces/transition-rules";
+
+type ParentCandidate = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  type: string;
+  typeColor: string;
+  typeName: string;
+};
+
+function toParentOption({ id, projectKey, number, title, type, typeColor, typeName }: ParentCandidate): ParentCandidate {
+  return { id, projectKey, number, title, type, typeColor, typeName };
+}
 
 /**
- * Everything the ticket view needs, for both the full page and the side sheet.
- * One loader keeps the two containers honest: whatever the page shows, the panel
- * shows too, because they are handed the same data.
+ * Everything the ticket view needs. `mode: "panel"` is the light docked-ticket
+ * loader: it skips parent candidates, backlinks, worklogs, dev links, git branch
+ * targets and upload limits, and trims labels to the ones on this ticket. The
+ * returned shape is identical so both containers share one `TicketViewData`.
  */
 export type TicketViewData = {
   ws: string;
@@ -61,7 +79,7 @@ export type TicketViewData = {
   people: { id: string; name: string; deactivated?: boolean }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
   labels: { id: string; name: string; color: string }[];
-  parents: { id: string; projectKey: string; number: number; title: string }[];
+  parents: ParentCandidate[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
   /** Manual custom actions available on this ticket (D3). */
@@ -72,7 +90,10 @@ export type TicketViewData = {
   commentMaxFiles: number;
   /** Linked dev objects (G1), newest first. */
   devLinks: DevLinkView[];
+  /** Mapped repositories this project can create a branch in (Phase 5); empty hides the button. */
+  gitBranchTargets: { id: string; label: string }[];
   statuses: StatusView[];
+  transitions: TransitionRule[];
   types: TicketTypeView[];
   fields: ProjectFieldView[];
   releases: ReleaseView[];
@@ -111,8 +132,9 @@ export async function getTicketViewData(
   ctx: Ctx,
   workspaceId: string,
   key: string,
-  opts: { commentId?: string } = {},
+  opts: { commentId?: string; mode?: "page" | "panel" } = {},
 ): Promise<TicketViewData> {
+  const panel = opts.mode === "panel";
   const workspace = await workspaceService.getByIdScoped(ctx, workspaceId);
   const ws = workspace.slug;
   const parsed = key.split("-");
@@ -137,6 +159,8 @@ export async function getTicketViewData(
     aiConfig,
     customActionViews,
     devLinkViews,
+    gitBranchTargetViews,
+    transitionRules,
   ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -145,7 +169,7 @@ export async function getTicketViewData(
       .from(sprints)
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
-    listTickets(ctx, workspace.id, project.key),
+    panel ? Promise.resolve([] as Awaited<ReturnType<typeof listTickets>>) : listTickets(ctx, workspace.id, project.key),
     soft("comments", listForTicketPage(ctx, workspace.id, key, { commentId: opts.commentId }), {
       roots: [],
       nextCursor: null,
@@ -155,8 +179,10 @@ export async function getTicketViewData(
       pinned: null,
     }),
     soft("attachments", listAttachmentsForTicket(ctx, ticket.id), []),
-    soft("backlinks", ticketBacklinks(ctx, workspace.id, ticket.id), [] as PageBacklinkView[]),
-    soft("worklogs", listWorklogs(ctx, workspace.id, key), [] as WorklogView[]),
+    panel
+      ? Promise.resolve([] as PageBacklinkView[])
+      : soft("backlinks", ticketBacklinks(ctx, workspace.id, ticket.id), [] as PageBacklinkView[]),
+    panel ? Promise.resolve([] as WorklogView[]) : soft("worklogs", listWorklogs(ctx, workspace.id, key), [] as WorklogView[]),
     soft("statuses", listStatuses(ctx, workspace.id), [] as StatusView[]),
     soft("types", listTypes(ctx, workspace.id), [] as TicketTypeView[]),
     soft("fields", listFields(ctx, workspace.id, project.key), [] as ProjectFieldView[]),
@@ -164,7 +190,13 @@ export async function getTicketViewData(
     soft("components", listComponents(ctx, workspace.id, project.key), [] as ComponentView[]),
     aiSettings.getSettings(workspace.id),
     soft("customActions", listCustomActions(ctx, workspace.id, key), [] as { id: string; name: string }[]),
-    soft("devLinks", listDevLinks(ctx, workspace.id, key), [] as DevLinkView[]),
+    panel ? Promise.resolve([] as DevLinkView[]) : soft("devLinks", listDevLinks(ctx, workspace.id, key), [] as DevLinkView[]),
+    panel
+      ? Promise.resolve([] as { id: string; label: string }[])
+      : soft("gitBranchTargets", listBranchTargets(ctx, workspace.id, project.id), [] as { id: string; label: string }[]),
+    panel
+      ? Promise.resolve([] as TransitionRule[])
+      : soft("transitions", listTransitionRules(ctx, workspace.id, project.id), [] as TransitionRule[]),
   ]);
 
   const mayChat = aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id, projectId: project.id });
@@ -174,16 +206,15 @@ export async function getTicketViewData(
 
   // The real parent, even when it falls outside the candidate list the picker gets.
   const parents = candidates
-    .filter((candidate) => candidate.id !== ticket.id && (candidate.typeParentRule === "none" || ticket.typeParentRule === "subtask"))
-    .map((candidate) => ({
-      id: candidate.id,
-      projectKey: candidate.projectKey,
-      number: candidate.number,
-      title: candidate.title,
-    }));
-  if (ticket.parentKey && !parents.some((parent) => formatTicketKey(parent.projectKey, parent.number) === ticket.parentKey)) {
+    // Only what the server accepts: a subtask sits under a standard ticket, everything else under an epic.
+    .filter(
+      (candidate) =>
+        candidate.id !== ticket.id && candidate.typeParentRule === (ticket.typeParentRule === "subtask" ? "epic_child" : "none"),
+    )
+    .map(toParentOption);
+  if (!panel && ticket.parentKey && !parents.some((parent) => formatTicketKey(parent.projectKey, parent.number) === ticket.parentKey)) {
     const parent = await soft("parent", getByKey(ctx, workspace.id, ticket.parentKey), null);
-    if (parent) parents.unshift({ id: parent.id, projectKey: parent.projectKey, number: parent.number, title: parent.title });
+    if (parent) parents.unshift(toParentOption(parent));
   }
 
   return {
@@ -208,15 +239,19 @@ export async function getTicketViewData(
     attachments: attachmentViews,
     people: members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null })),
     sprints: sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state })),
-    labels: labels.map(({ id, name, color }) => ({ id, name, color })),
+    labels: (panel ? labels.filter((label) => ticket.labels.some((assigned) => assigned.id === label.id)) : labels).map(
+      ({ id, name, color }) => ({ id, name, color }),
+    ),
     parents,
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
     customActions: customActionViews,
     reactionEmojis: normalizeReactionEmojis(project.reactionEmojis),
-    commentMaxFiles: (await getUploadLimitsSafe("comment")).maxFiles,
+    commentMaxFiles: panel ? 0 : (await getUploadLimitsSafe("comment")).maxFiles,
     devLinks: devLinkViews,
+    gitBranchTargets: gitBranchTargetViews,
     statuses: workspaceStatuses,
+    transitions: transitionRules,
     types: workspaceTypes,
     fields: projectFieldsList,
     releases: projectReleases,

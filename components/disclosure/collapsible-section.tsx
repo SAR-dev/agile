@@ -6,6 +6,9 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+/** In a compact group, an empty folded section shrinks to one "add" pill. */
+const CompactSections = React.createContext(false);
+
 type CollapsibleSectionProps = {
   icon?: LucideIcon;
   title: string;
@@ -64,6 +67,7 @@ export function CollapsibleSection({
   bodyClassName,
 }: CollapsibleSectionProps) {
   const bodyId = React.useId();
+  const compact = React.useContext(CompactSections);
   const [open, setOpenState] = React.useState(hasValues || defaultOpen);
   const setOpen = React.useCallback(
     (next: boolean) => {
@@ -102,9 +106,20 @@ export function CollapsibleSection({
   if (!hasValues && !canEdit) return null;
   const canAdd = canEdit && addLabel !== undefined;
 
+  if (compact && canAdd && !hasValues && !open && !adding) {
+    return (
+      <div data-slot="collapsible-section" className="order-last">
+        <Button ref={addRef} type="button" variant="secondary" size="sm" aria-label={addLabel} title={addLabel} onClick={startAdding}>
+          {Icon ? <Icon aria-hidden="true" className="size-4" /> : <Plus aria-hidden="true" className="size-4" />}
+          {title}
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen} asChild>
-      <div data-slot="collapsible-section" className={cn("min-w-0", className)}>
+      <div data-slot="collapsible-section" className={cn("min-w-0", compact && "basis-full border-b border-border", className)}>
         <div className="flex h-8 items-center gap-1 rounded-md hover:bg-accent/60">
           <Collapsible.Trigger asChild>
             <button
@@ -161,7 +176,26 @@ export function CollapsibleSection({
   );
 }
 
-/** The sections as one divided list - the compact details-block look. */
-export function CollapsibleSectionGroup({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col divide-y divide-border border-y border-border empty:hidden", className)}>{children}</div>;
+/** The sections as one divided list - the compact details-block look. `compact` also collapses empty ones into pills. */
+export function CollapsibleSectionGroup({
+  children,
+  className,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  compact?: boolean;
+}) {
+  return (
+    <CompactSections.Provider value={compact}>
+      <div
+        className={cn(
+          compact ? "flex flex-wrap gap-1.5 empty:hidden" : "flex flex-col divide-y divide-border border-y border-border empty:hidden",
+          className,
+        )}
+      >
+        {children}
+      </div>
+    </CompactSections.Provider>
+  );
 }

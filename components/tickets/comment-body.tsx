@@ -35,21 +35,6 @@ function isSafeHref(href: string): boolean {
   return SAFE_HREF.test(href) && !href.startsWith("//");
 }
 
-/** The safe links of a document, one per address, each with its linked text. */
-export function docLinks(doc: unknown): { href: string; text: string }[] {
-  const links = new Map<string, string>();
-  const walk = (node: unknown) => {
-    if (!isPlainObject(node)) return;
-    for (const mark of Array.isArray(node.marks) ? node.marks : []) {
-      const href = mark?.type === "link" ? mark.attrs?.href : null;
-      if (typeof href === "string" && isSafeHref(href)) links.set(href, `${links.get(href) ?? ""}${node.text ?? ""}`);
-    }
-    if (Array.isArray(node.content)) node.content.forEach(walk);
-  };
-  walk(doc);
-  return [...links].map(([href, text]) => ({ href, text }));
-}
-
 /** Wraps inline content in its marks (innermost first). Links re-check the href defensively. */
 function renderInline(node: EditorJson, key: Key, plainLinks: boolean): ReactNode {
   if (node.type === "ticket") return renderTicketChip(node, key);

@@ -8,7 +8,6 @@ import { CommentThread } from "@/components/tickets/comment-thread";
 import type { CommentData } from "@/lib/comments/types";
 import en from "@/messages/en.json";
 
-vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
 vi.mock("@/app/actions/day-plan", () => ({}));
 vi.mock("@/components/day-plan/use-day-plan-source", () => ({ useDayPlanSource: () => ({ busy: false, addToDayPlan: vi.fn() }) }));
 vi.mock("next/navigation", () => ({

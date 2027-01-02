@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { workPlanItems, workSessions } from "@/db/schema/day-plan";
@@ -10,7 +11,8 @@ import { now } from "@/lib/time";
 import { addPlanItemSchema, calendarDaySchema, editSessionSchema, movePlanItemSchema, planSourceTypeSchema } from "./schemas";
 import { effectiveEnd, itemColumns, MAX_SESSION_SECONDS, scope, timeZoneFor, todayIn, toSessionView } from "./shared";
 import { loadPlanSources, sourceKey } from "./sources";
-import type { PlanItemView, SessionView, WorkPlanSourceType, WorkPlanStatus } from "./types";
+import { roundSpan } from "./time";
+import type { BlockerPatch, PlanItemView, PlannedPatch, SessionView, WorkPlanSourceType, WorkPlanStatus } from "./types";
 
 /** Clock skew allowed when a hand-edited time is compared with now. */
 const FUTURE_TOLERANCE_MS = 60_000;
@@ -57,6 +59,17 @@ export async function ownedItem(ctx: Ctx, workspaceId: string, itemId: string) {
   return row;
 }
 
+/** The rank that puts a new item last on the caller's day. */
+async function nextRank(ctx: Ctx, workspaceId: string, day: string): Promise<string> {
+  const [last] = await db
+    .select({ rank: workPlanItems.rank })
+    .from(workPlanItems)
+    .where(and(eq(workPlanItems.userId, ctx.userId), eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.day, day)))
+    .orderBy(desc(workPlanItems.rank))
+    .limit(1);
+  return rankBetween(last?.rank ?? null, null);
+}
+
 /** Adds a source to the caller's plan for a day; adding the same source twice returns the existing item. */
 export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Promise<PlanItemView> {
   scope(ctx, workspaceId);
@@ -66,13 +79,6 @@ export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Pr
   const source = sources.get(sourceKey(parsed.sourceType, parsed.sourceId));
   if (!source) throw new NotFoundError({ key: "dayPlan.sourceNotFound" });
 
-  const [last] = await db
-    .select({ rank: workPlanItems.rank })
-    .from(workPlanItems)
-    .where(and(eq(workPlanItems.userId, ctx.userId), eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.day, parsed.day)))
-    .orderBy(desc(workPlanItems.rank))
-    .limit(1);
-
   const [inserted] = await db
     .insert(workPlanItems)
     .values({
@@ -81,7 +87,7 @@ export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Pr
       day: parsed.day,
       sourceType: parsed.sourceType,
       sourceId: parsed.sourceId,
-      rank: rankBetween(last?.rank ?? null, null),
+      rank: await nextRank(ctx, workspaceId, parsed.day),
       note: parsed.note ?? null,
       hiddenFromOthers: parsed.hidden ?? false,
     })
@@ -118,10 +124,61 @@ export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Pr
     source,
     status: row.status,
     note: row.note,
+    plannedStartsAt: row.plannedStartAt?.toISOString() ?? null,
+    plannedEndedAt: row.plannedEndAt?.toISOString() ?? null,
+    plainText: row.plainText,
+    blocked: row.blocked,
+    blockerReason: row.blockedReason,
     hidden: row.hidden,
     rank: row.rank,
     sessions: [],
-    seconds: 0,
+    carried: false,
+    rolledOver: false,
+  };
+}
+
+/** Adds a plain-text item ("support rotation") to the caller's day. Each text item is its own row, so adding the same words twice plans them twice. */
+export async function addTextItem(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { day: string; text: string; hidden?: boolean },
+): Promise<PlanItemView> {
+  scope(ctx, workspaceId);
+  const day = calendarDaySchema.parse(input.day);
+  const plainText = input.text.trim();
+  if (plainText.length < 1 || plainText.length > 200) throw new ValidationError({ key: "invalidInput" }, { text: "invalidText" });
+
+  const sourceId = randomUUID();
+  const [row] = await db
+    .insert(workPlanItems)
+    .values({
+      workspaceId,
+      userId: ctx.userId,
+      day,
+      sourceType: "text",
+      sourceId,
+      rank: await nextRank(ctx, workspaceId, day),
+      planText: plainText,
+      hiddenFromOthers: input.hidden ?? false,
+    })
+    .returning(itemColumns);
+  if (!row) throw new ValidationError({ key: "dayPlan.addFailed" });
+  return {
+    id: row.id,
+    day: row.day,
+    sourceType: row.sourceType,
+    sourceId: row.sourceId,
+    source: { id: sourceId, target: plainText, href: "" },
+    status: row.status,
+    note: row.note,
+    plannedStartsAt: null,
+    plannedEndedAt: null,
+    plainText,
+    blocked: row.blocked,
+    blockerReason: row.blockedReason,
+    hidden: row.hidden,
+    rank: row.rank,
+    sessions: [],
     carried: false,
     rolledOver: false,
   };
@@ -187,27 +244,81 @@ export async function setItemHidden(
   return { id: item.id, hidden };
 }
 
-/** Sets an item's note, and its status (done/dropped are bookkeeping; a running session is "doing"). */
+/**
+ * Sets an item's note, its status (done/dropped are bookkeeping; a running
+ * session is "doing"), and/or its planned time. A planned patch sends only
+ * the fields it changes; the resulting pair must be both set or both clear,
+ * snapped outward to half hours on the owner's clock.
+ */
 export async function updateItem(
   ctx: Ctx,
   workspaceId: string,
   itemId: string,
-  input: { note?: string | null; status?: WorkPlanStatus },
-): Promise<{ id: string; note: string | null; status: WorkPlanStatus }> {
+  input: { note?: string | null; status?: WorkPlanStatus } & PlannedPatch & BlockerPatch,
+): Promise<{
+  id: string;
+  note: string | null;
+  status: WorkPlanStatus;
+  plannedStartsAt: string | null;
+  plannedEndedAt: string | null;
+  blocked: boolean;
+  blockerReason: string | null;
+}> {
   const item = await ownedItem(ctx, workspaceId, itemId);
   if (input.status && !["planned", "done", "dropped"].includes(input.status))
     throw new ValidationError({ key: "invalidInput" }, { status: "invalid" });
   const note = input.note === undefined ? item.note : (input.note?.slice(0, 2000) ?? null);
   const status = input.status ?? item.status;
-  await db.update(workPlanItems).set({ note, status }).where(eq(workPlanItems.id, item.id));
-  return { id: item.id, note, status };
+  let plannedStartAt = item.plannedStartAt;
+  let plannedEndAt = item.plannedEndAt;
+  if (input.plannedStartsAt !== undefined || input.plannedEndedAt !== undefined) {
+    plannedStartAt = input.plannedStartsAt === undefined ? item.plannedStartAt : input.plannedStartsAt;
+    plannedEndAt = input.plannedEndedAt === undefined ? item.plannedEndAt : input.plannedEndedAt;
+    if ((plannedStartAt === null) !== (plannedEndAt === null))
+      throw new ValidationError({ key: "invalidInput" }, { plannedEndedAt: "plannedPair" });
+    if (plannedStartAt && plannedEndAt) {
+      if (Number.isNaN(plannedStartAt.getTime()) || Number.isNaN(plannedEndAt.getTime()) || plannedEndAt <= plannedStartAt)
+        throw new ValidationError({ key: "invalidInput" }, { plannedEndedAt: "beforeStart" });
+      const span = roundSpan(plannedStartAt, plannedEndAt, await timeZoneFor(ctx));
+      plannedStartAt = span.start;
+      plannedEndAt = span.end;
+    }
+  }
+  // A blocker is team-visible coordination (unlike the private note): setting
+  // it needs a short reason, clearing it drops the reason.
+  let blocked = item.blocked;
+  let blockedReason = item.blockedReason;
+  if (input.blocked !== undefined || input.blockerReason !== undefined) {
+    blocked = input.blocked ?? item.blocked;
+    if (!blocked) {
+      blockedReason = null;
+    } else {
+      const raw = input.blockerReason === undefined ? item.blockedReason : input.blockerReason;
+      const reason = raw?.trim() ?? "";
+      if (reason.length < 1 || reason.length > 200) throw new ValidationError({ key: "invalidInput" }, { blockerReason: "blockerReason" });
+      blockedReason = reason;
+    }
+  }
+  await db
+    .update(workPlanItems)
+    .set({ note, status, plannedStartAt, plannedEndAt, blocked, blockedReason })
+    .where(eq(workPlanItems.id, item.id));
+  return {
+    id: item.id,
+    note,
+    status,
+    plannedStartsAt: plannedStartAt?.toISOString() ?? null,
+    plannedEndedAt: plannedEndAt?.toISOString() ?? null,
+    blocked,
+    blockerReason: blockedReason,
+  };
 }
 
 /** Starts a timer on one of the caller's items. A running timer on that item is returned instead of a second one. */
 export async function startSession(ctx: Ctx, workspaceId: string, itemId: string): Promise<SessionView> {
   const item = await ownedItem(ctx, workspaceId, itemId);
   const running = await runningOnItem(item.id);
-  if (running) return toSessionView(running);
+  if (running) return toSessionView(running, await timeZoneFor(ctx));
   const [row] = await db
     .insert(workSessions)
     .values({ workspaceId, userId: ctx.userId, planItemId: item.id, startedAt: now() })
@@ -216,7 +327,7 @@ export async function startSession(ctx: Ctx, workspaceId: string, itemId: string
     .returning(sessionColumns);
   const session = row ?? (await runningOnItem(item.id));
   if (!session) throw new ValidationError({ key: "dayPlan.startFailed" });
-  return toSessionView(session);
+  return toSessionView(session, await timeZoneFor(ctx));
 }
 
 /** Starts work on a source: keeps a timer already running on it (from any day), else creates the day's item when needed. */
@@ -230,7 +341,7 @@ export async function startForSource(
   const running = await runningOnSource(ctx, workspaceId, sourceType, input.sourceId);
   if (running) {
     if (input.hidden) await setItemHidden(ctx, workspaceId, running.itemId, true);
-    return { itemId: running.itemId, session: toSessionView(running) };
+    return { itemId: running.itemId, session: toSessionView(running, await timeZoneFor(ctx)) };
   }
   const item = await addItem(ctx, workspaceId, {
     day: input.day,
@@ -250,14 +361,14 @@ export async function endSession(ctx: Ctx, workspaceId: string, sessionId: strin
     .where(and(eq(workSessions.workspaceId, workspaceId), eq(workSessions.userId, ctx.userId), eq(workSessions.id, sessionId)))
     .limit(1);
   if (!row) throw new NotFoundError({ key: "dayPlan.sessionNotFound" });
-  if (row.endedAt) return toSessionView(row);
+  if (row.endedAt) return toSessionView(row, await timeZoneFor(ctx));
   const [updated] = await db
     .update(workSessions)
     .set({ endedAt: effectiveEnd(row.startedAt, null) })
     .where(eq(workSessions.id, row.id))
     .returning(sessionColumns);
   if (!updated) throw new ValidationError({ key: "dayPlan.endFailed" });
-  return toSessionView(updated);
+  return toSessionView(updated, await timeZoneFor(ctx));
 }
 
 /** Corrects a session's times (a flagged forgotten timer, or a mistake). Reopening needs the item to have no other running timer. */
@@ -285,7 +396,7 @@ export async function editSession(ctx: Ctx, workspaceId: string, sessionId: stri
       .where(eq(workSessions.id, row.id))
       .returning(sessionColumns);
     if (!updated) throw new ValidationError({ key: "dayPlan.editFailed" });
-    return toSessionView(updated);
+    return toSessionView(updated, await timeZoneFor(ctx));
   } catch (error) {
     if (isUniqueViolation(error)) throw new ValidationError({ key: "dayPlan.alreadyRunning" });
     throw error;
@@ -317,7 +428,7 @@ export async function runningForSource(
 ): Promise<{ itemId: string; session: SessionView } | null> {
   scope(ctx, workspaceId);
   const running = await runningOnSource(ctx, workspaceId, planSourceTypeSchema.parse(input.sourceType), input.sourceId);
-  return running ? { itemId: running.itemId, session: toSessionView(running) } : null;
+  return running ? { itemId: running.itemId, session: toSessionView(running, await timeZoneFor(ctx)) } : null;
 }
 
 /**
@@ -368,6 +479,9 @@ export async function carryOver(
       sourceId: workPlanItems.sourceId,
       note: workPlanItems.note,
       hidden: workPlanItems.hiddenFromOthers,
+      plainText: workPlanItems.planText,
+      blocked: workPlanItems.blocked,
+      blockedReason: workPlanItems.blockedReason,
     })
     .from(workPlanItems)
     .where(
@@ -379,25 +493,69 @@ export async function carryOver(
       ),
     )
     .orderBy(asc(workPlanItems.rank));
+  // What the target day already holds is left as it is, so a blocker cleared there never comes back.
+  const existing = await db
+    .select({ sourceType: workPlanItems.sourceType, sourceId: workPlanItems.sourceId })
+    .from(workPlanItems)
+    .where(and(eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.userId, ctx.userId), eq(workPlanItems.day, toDay)));
+  const present = new Set(existing.map((row) => sourceKey(row.sourceType, row.sourceId)));
   let moved = 0;
   let skipped = 0;
   for (const row of rows) {
     // Meetings come from the invite, not from yesterday's plan.
     if (row.sourceType === "meeting") continue;
+    if (present.has(sourceKey(row.sourceType, row.sourceId))) {
+      moved += 1;
+      continue;
+    }
     try {
-      await addItem(ctx, workspaceId, {
-        day: toDay,
-        sourceType: row.sourceType,
-        sourceId: row.sourceId,
-        note: row.note ?? undefined,
-        hidden: row.hidden,
-      });
+      if (row.sourceType === "text") {
+        // A text item is its own source: copy the words, keeping the id so it is offered only once.
+        await db
+          .insert(workPlanItems)
+          .values({
+            workspaceId,
+            userId: ctx.userId,
+            day: toDay,
+            sourceType: "text",
+            sourceId: row.sourceId,
+            planText: row.plainText,
+            rank: await nextRank(ctx, workspaceId, toDay),
+            note: row.note,
+            hiddenFromOthers: row.hidden,
+          })
+          .onConflictDoNothing();
+      } else {
+        await addItem(ctx, workspaceId, {
+          day: toDay,
+          sourceType: row.sourceType,
+          sourceId: row.sourceId,
+          note: row.note ?? undefined,
+          hidden: row.hidden,
+        });
+      }
       moved += 1;
     } catch (error) {
       if (!(error instanceof NotFoundError)) throw error;
       // The source was deleted or is no longer readable: leave it behind.
       skipped += 1;
     }
+  }
+  // Unfinished work is usually still blocked: the flag and its reason travel with it.
+  for (const row of rows) {
+    if (!row.blocked || row.sourceType === "meeting" || present.has(sourceKey(row.sourceType, row.sourceId))) continue;
+    await db
+      .update(workPlanItems)
+      .set({ blocked: true, blockedReason: row.blockedReason })
+      .where(
+        and(
+          eq(workPlanItems.workspaceId, workspaceId),
+          eq(workPlanItems.userId, ctx.userId),
+          eq(workPlanItems.day, toDay),
+          eq(workPlanItems.sourceType, row.sourceType),
+          eq(workPlanItems.sourceId, row.sourceId),
+        ),
+      );
   }
   return { moved, skipped };
 }

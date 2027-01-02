@@ -124,3 +124,9 @@ export function agendaSkeleton(meetingDate: string, locale: string) {
     content: [{ type: "paragraph", content: [{ type: "text", text: meetingDate }] }, heading(agenda), paragraph, heading(notes), paragraph],
   } as { type: string; content: Record<string, unknown>[] } & Record<string, unknown>;
 }
+
+/** The agenda shared by every occurrence of a repeating meeting: the skeleton without a date line. */
+export function seriesAgendaSkeleton(firstDate: string, locale: string) {
+  const skeleton = agendaSkeleton(firstDate, locale);
+  return { ...skeleton, content: skeleton.content.slice(1) };
+}

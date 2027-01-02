@@ -7,7 +7,11 @@
  */
 :root {
   --banner-height: 0px;
+  --page-max-width: var(--light-page-max-width);
   --radius: 0.5rem;
+
+  --light-page-max-width: 1200px;
+  --dark-page-max-width: 1200px;
 
   --light-background: #fbfaf7;
   --light-foreground: #2b2622;
@@ -34,6 +38,8 @@
   --light-rail: #f1ede5;
   --light-primary-subtle: #e6f2f0;
   --light-primary-strong: #0b5f58;
+  --light-band: #0c5f58;
+  --light-band-foreground: #ffffff;
   --light-border-strong: #d3cbbb;
   --light-rail-foreground: #6b6157;
   --light-neutral-strong: #5c5249;
@@ -49,6 +55,18 @@
   --light-status-done-bg: #d5f0e3;
   --light-status-done-fg: #0b5f58;
   --light-status-done-bar: #6fcba6;
+  --light-status-amber-bg: #fbeccb;
+  --light-status-amber-fg: #85530a;
+  --light-status-amber-bar: #e5b860;
+  --light-status-red-bg: #fbe0db;
+  --light-status-red-fg: #9b2a20;
+  --light-status-red-bar: #e79a90;
+  --light-status-purple-bg: #ece3fb;
+  --light-status-purple-fg: #5b32a8;
+  --light-status-purple-bar: #b79aee;
+  --light-status-pink-bg: #fae0ec;
+  --light-status-pink-fg: #95245c;
+  --light-status-pink-bar: #e79bc0;
   --light-avatar-1: #e9b872;
   --light-avatar-2: #bfe3d4;
   --light-avatar-3: #f4cf9a;
@@ -106,6 +124,8 @@
   --dark-rail: #302c26;
   --dark-primary-subtle: #17332f;
   --dark-primary-strong: #7fd6ca;
+  --dark-band: #12312d;
+  --dark-band-foreground: #e6f2f0;
   --dark-border-strong: #4a443b;
   --dark-rail-foreground: #b6ab9c;
   --dark-neutral-strong: #c4b8a8;
@@ -121,6 +141,18 @@
   --dark-status-done-bg: #17362b;
   --dark-status-done-fg: #8fd9bb;
   --dark-status-done-bar: #2f7a5e;
+  --dark-status-amber-bg: #3d2f12;
+  --dark-status-amber-fg: #f0cd85;
+  --dark-status-amber-bar: #8a6a25;
+  --dark-status-red-bg: #44221e;
+  --dark-status-red-fg: #f3b3ab;
+  --dark-status-red-bar: #8c453d;
+  --dark-status-purple-bg: #2f2545;
+  --dark-status-purple-fg: #cdb8f5;
+  --dark-status-purple-bar: #6c539e;
+  --dark-status-pink-bg: #432232;
+  --dark-status-pink-fg: #f2b4d2;
+  --dark-status-pink-bar: #8a4768;
   --dark-avatar-1: #8a6230;
   --dark-avatar-2: #3d6b5c;
   --dark-avatar-3: #9a7440;
@@ -178,6 +210,8 @@
   --rail: var(--light-rail);
   --primary-subtle: var(--light-primary-subtle);
   --primary-strong: var(--light-primary-strong);
+  --band: var(--light-band);
+  --band-foreground: var(--light-band-foreground);
   --border-strong: var(--light-border-strong);
   --rail-foreground: var(--light-rail-foreground);
   --neutral-strong: var(--light-neutral-strong);
@@ -193,6 +227,18 @@
   --status-done-bg: var(--light-status-done-bg);
   --status-done-fg: var(--light-status-done-fg);
   --status-done-bar: var(--light-status-done-bar);
+  --status-amber-bg: var(--light-status-amber-bg);
+  --status-amber-fg: var(--light-status-amber-fg);
+  --status-amber-bar: var(--light-status-amber-bar);
+  --status-red-bg: var(--light-status-red-bg);
+  --status-red-fg: var(--light-status-red-fg);
+  --status-red-bar: var(--light-status-red-bar);
+  --status-purple-bg: var(--light-status-purple-bg);
+  --status-purple-fg: var(--light-status-purple-fg);
+  --status-purple-bar: var(--light-status-purple-bar);
+  --status-pink-bg: var(--light-status-pink-bg);
+  --status-pink-fg: var(--light-status-pink-fg);
+  --status-pink-bar: var(--light-status-pink-bar);
   --avatar-1: var(--light-avatar-1);
   --avatar-2: var(--light-avatar-2);
   --avatar-3: var(--light-avatar-3);
@@ -228,6 +274,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --page-max-width: var(--dark-page-max-width);
   --background: var(--dark-background);
   --foreground: var(--dark-foreground);
   --card: var(--dark-card);
@@ -253,6 +300,8 @@
   --rail: var(--dark-rail);
   --primary-subtle: var(--dark-primary-subtle);
   --primary-strong: var(--dark-primary-strong);
+  --band: var(--dark-band);
+  --band-foreground: var(--dark-band-foreground);
   --border-strong: var(--dark-border-strong);
   --rail-foreground: var(--dark-rail-foreground);
   --neutral-strong: var(--dark-neutral-strong);
@@ -268,6 +317,18 @@
   --status-done-bg: var(--dark-status-done-bg);
   --status-done-fg: var(--dark-status-done-fg);
   --status-done-bar: var(--dark-status-done-bar);
+  --status-amber-bg: var(--dark-status-amber-bg);
+  --status-amber-fg: var(--dark-status-amber-fg);
+  --status-amber-bar: var(--dark-status-amber-bar);
+  --status-red-bg: var(--dark-status-red-bg);
+  --status-red-fg: var(--dark-status-red-fg);
+  --status-red-bar: var(--dark-status-red-bar);
+  --status-purple-bg: var(--dark-status-purple-bg);
+  --status-purple-fg: var(--dark-status-purple-fg);
+  --status-purple-bar: var(--dark-status-purple-bar);
+  --status-pink-bg: var(--dark-status-pink-bg);
+  --status-pink-fg: var(--dark-status-pink-fg);
+  --status-pink-bar: var(--dark-status-pink-bar);
   --avatar-1: var(--dark-avatar-1);
   --avatar-2: var(--dark-avatar-2);
   --avatar-3: var(--dark-avatar-3);
@@ -304,6 +365,7 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
+    --page-max-width: var(--dark-page-max-width);
     --background: var(--dark-background);
     --foreground: var(--dark-foreground);
     --card: var(--dark-card);
@@ -329,6 +391,8 @@
     --rail: var(--dark-rail);
     --primary-subtle: var(--dark-primary-subtle);
     --primary-strong: var(--dark-primary-strong);
+    --band: var(--dark-band);
+    --band-foreground: var(--dark-band-foreground);
     --border-strong: var(--dark-border-strong);
     --rail-foreground: var(--dark-rail-foreground);
     --neutral-strong: var(--dark-neutral-strong);
@@ -344,6 +408,18 @@
     --status-done-bg: var(--dark-status-done-bg);
     --status-done-fg: var(--dark-status-done-fg);
     --status-done-bar: var(--dark-status-done-bar);
+    --status-amber-bg: var(--dark-status-amber-bg);
+    --status-amber-fg: var(--dark-status-amber-fg);
+    --status-amber-bar: var(--dark-status-amber-bar);
+    --status-red-bg: var(--dark-status-red-bg);
+    --status-red-fg: var(--dark-status-red-fg);
+    --status-red-bar: var(--dark-status-red-bar);
+    --status-purple-bg: var(--dark-status-purple-bg);
+    --status-purple-fg: var(--dark-status-purple-fg);
+    --status-purple-bar: var(--dark-status-purple-bar);
+    --status-pink-bg: var(--dark-status-pink-bg);
+    --status-pink-fg: var(--dark-status-pink-fg);
+    --status-pink-bar: var(--dark-status-pink-bar);
     --avatar-1: var(--dark-avatar-1);
     --avatar-2: var(--dark-avatar-2);
     --avatar-3: var(--dark-avatar-3);
@@ -378,33 +454,26 @@
   }
 }
 
-/* Full-width rail rows: from 768px, only where no sidebar needs the room. */
-/* The context sidebar is an icon strip inside [data-collapsed]; below 768px the shell hides it. */
+/* Desktop-only shell variants: width is controlled by the docked-panel collapsed state, not the viewport. */
 @custom-variant side-narrow {
-  @media (width < 48rem) {
-    @slot;
-  }
   &:where([data-collapsed], [data-collapsed] *) {
     @slot;
   }
 }
 @custom-variant side-wide {
-  @media (width >= 48rem) {
-    &:where(:not([data-collapsed], [data-collapsed] *)) {
-      @slot;
-    }
+  &:where(:not([data-collapsed], [data-collapsed] *)) {
+    @slot;
   }
 }
 
 @custom-variant rail-wide {
-  @media (width >= 48rem) {
-    &:where([data-rail="full"], [data-rail="full"] *) {
-      @slot;
-    }
+  &:where([data-rail="full"], [data-rail="full"] *) {
+    @slot;
   }
 }
 
 @theme inline {
+  --container-page: var(--page-max-width);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -431,6 +500,8 @@
   --color-rail: var(--rail);
   --color-primary-subtle: var(--primary-subtle);
   --color-primary-strong: var(--primary-strong);
+  --color-band: var(--band);
+  --color-band-foreground: var(--band-foreground);
   --color-border-strong: var(--border-strong);
   --color-rail-foreground: var(--rail-foreground);
   --color-neutral-strong: var(--neutral-strong);
@@ -450,6 +521,18 @@
   --color-status-done-bg: var(--status-done-bg);
   --color-status-done-fg: var(--status-done-fg);
   --color-status-done-bar: var(--status-done-bar);
+  --color-status-amber-bg: var(--status-amber-bg);
+  --color-status-amber-fg: var(--status-amber-fg);
+  --color-status-amber-bar: var(--status-amber-bar);
+  --color-status-red-bg: var(--status-red-bg);
+  --color-status-red-fg: var(--status-red-fg);
+  --color-status-red-bar: var(--status-red-bar);
+  --color-status-purple-bg: var(--status-purple-bg);
+  --color-status-purple-fg: var(--status-purple-fg);
+  --color-status-purple-bar: var(--status-purple-bar);
+  --color-status-pink-bg: var(--status-pink-bg);
+  --color-status-pink-fg: var(--status-pink-fg);
+  --color-status-pink-bar: var(--status-pink-bar);
   --color-avatar-1: var(--avatar-1);
   --color-avatar-2: var(--avatar-2);
   --color-avatar-3: var(--avatar-3);
@@ -1240,14 +1323,14 @@ span.code-block-language {
     max-width: 100%;
   }
 }
-.wiki-prose :is(.hljs-comment, .hljs-quote) {
+:is(.wiki-prose, .chat-code) :is(.hljs-comment, .hljs-quote) {
   color: var(--muted-foreground);
   font-style: italic;
 }
-.wiki-prose :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type) {
+:is(.wiki-prose, .chat-code) :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type) {
   color: var(--primary);
 }
-.wiki-prose :is(.hljs-string, .hljs-number, .hljs-attr, .hljs-built_in, .hljs-title) {
+:is(.wiki-prose, .chat-code) :is(.hljs-string, .hljs-number, .hljs-attr, .hljs-built_in, .hljs-title) {
   font-weight: 600;
 }
 
@@ -1437,6 +1520,8 @@ html {
     --rail: var(--light-rail);
     --primary-subtle: var(--light-primary-subtle);
     --primary-strong: var(--light-primary-strong);
+    --band: var(--light-band);
+    --band-foreground: var(--light-band-foreground);
     --border-strong: var(--light-border-strong);
     --rail-foreground: var(--light-rail-foreground);
     --neutral-strong: var(--light-neutral-strong);
@@ -1452,6 +1537,18 @@ html {
     --status-done-bg: var(--light-status-done-bg);
     --status-done-fg: var(--light-status-done-fg);
     --status-done-bar: var(--light-status-done-bar);
+    --status-amber-bg: var(--light-status-amber-bg);
+    --status-amber-fg: var(--light-status-amber-fg);
+    --status-amber-bar: var(--light-status-amber-bar);
+    --status-red-bg: var(--light-status-red-bg);
+    --status-red-fg: var(--light-status-red-fg);
+    --status-red-bar: var(--light-status-red-bar);
+    --status-purple-bg: var(--light-status-purple-bg);
+    --status-purple-fg: var(--light-status-purple-fg);
+    --status-purple-bar: var(--light-status-purple-bar);
+    --status-pink-bg: var(--light-status-pink-bg);
+    --status-pink-fg: var(--light-status-pink-fg);
+    --status-pink-bar: var(--light-status-pink-bar);
     --avatar-1: var(--light-avatar-1);
     --avatar-2: var(--light-avatar-2);
     --avatar-3: var(--light-avatar-3);

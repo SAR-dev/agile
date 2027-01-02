@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { listTokens } from "@/lib/api/tokens";
@@ -21,11 +21,11 @@ export default async function TokensSettingsPage({ params }: { params: Promise<{
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("tokens")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("tokens")} meta={t("tokensHint")} />
+      <PageHeader title={nav("tokens")} meta={t("tokensHint")} />
+      <PageBody>
         {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonTokens" /> : null}
         <TokensClient slug={workspace.slug} initial={tokens} canManage={workspace.role === "owner"} />
-      </div>
+      </PageBody>
     </>
   );
 }

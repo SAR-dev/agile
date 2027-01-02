@@ -15,7 +15,8 @@ import { showActionError, useBeforeUnload } from "./meeting-hooks";
  * Outcomes as a reading block with an inline edit for people who can change
  * them. The save marker comes from the page, so it never trusts a background
  * refresh.
- */
+ */ import { RowActionsMenu } from "./row-actions-menu";
+
 export function MeetingOutcomes({
   workspaceId,
   meeting,
@@ -72,9 +73,10 @@ export function MeetingOutcomes({
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outcomes")}</h3>
         {editable && !editing ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
-            <Pencil className="size-3.5" aria-hidden="true" /> {t("editOutcomes")}
-          </Button>
+          <RowActionsMenu
+            label={t("actionsFor", { name: t("outcomes") })}
+            groups={[{ items: [{ label: t("editOutcomes"), icon: Pencil, onSelect: () => setEditing(true), opensEditor: true }] }]}
+          />
         ) : null}
       </div>
       {editable && editing ? (

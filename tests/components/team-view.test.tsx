@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
@@ -9,28 +10,25 @@ const { teamDayAction } = vi.hoisted(() => ({ teamDayAction: vi.fn() }));
 vi.mock("@/app/actions/day-plan", () => ({ teamDayAction }));
 
 import { TeamView } from "@/components/day-plan/team-view";
-import type { TeamBlock, TeamDay, TeamRow } from "@/lib/day-plan/team";
-import type { PlanItemView } from "@/lib/day-plan/types";
+import type { TeamBlock, TeamDay, TeamPlanItem, TeamRow } from "@/lib/day-plan/team";
 
 const DAY = "2026-12-24";
 const NEXT = "2026-12-25";
 const PREV = "2026-12-23";
 
-function planItem(overrides: Partial<PlanItemView> = {}): PlanItemView {
+function planItem(overrides: Partial<TeamPlanItem> = {}): TeamPlanItem {
   return {
     id: "i-1",
-    day: DAY,
-    sourceType: "ticket",
-    sourceId: "t-1",
-    source: { id: "t-1", target: "ENG-42 · Fix login redirect", href: "/w/acme/tickets/ENG-42" },
-    status: "planned",
-    note: null,
-    hidden: false,
-    rank: "a0",
-    sessions: [{ id: "s-1", startedAt: `${DAY}T09:00:00Z`, endedAt: `${DAY}T10:00:00Z`, seconds: 3600, flagged: false }],
-    seconds: 3600,
-    carried: false,
-    rolledOver: false,
+    label: "ENG-42 · Fix login redirect",
+    href: "/w/acme/tickets/ENG-42",
+    running: false,
+    plannedStartsAt: null,
+    plannedEndedAt: null,
+    phase: "next",
+    blocked: false,
+    blockerReason: null,
+    meeting: false,
+    allDay: false,
     ...overrides,
   };
 }
@@ -45,6 +43,8 @@ function block(overrides: Partial<TeamBlock> = {}): TeamBlock {
     endMinute: 600,
     running: false,
     upcoming: false,
+    planned: false,
+    blocked: false,
     ...overrides,
   };
 }
@@ -54,7 +54,6 @@ function row(overrides: Partial<TeamRow> = {}): TeamRow {
     userId: "u-ada",
     name: "Ada Lovelace",
     title: "Engineer",
-    seconds: 3900,
     running: 0,
     blocks: [block()],
     plan: [planItem()],
@@ -66,15 +65,39 @@ function teamDay(overrides: Partial<TeamDay> = {}): TeamDay {
   return { day: DAY, timeZone: "UTC", rows: [row()], ...overrides };
 }
 
+/** Stands in for the page: it owns the day and writes it to the URL. */
+function Harness({ initial, today, active = true }: { initial?: TeamDay; today: string; active?: boolean }) {
+  const [day, setDay] = React.useState(initial?.day ?? DAY);
+  return (
+    <TeamView
+      workspaceId="ws-1"
+      initial={initial}
+      day={day}
+      today={today}
+      currentUserId="u-ada"
+      active={active}
+      onDayChange={(next) => {
+        window.history.replaceState(null, "", `?day=${next}`);
+        setDay(next);
+      }}
+    />
+  );
+}
+
 function renderTeam(initial = teamDay(), today = DAY, locale: "en" | "ja" = "en") {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "ja" ? ja : en}>
-      <TeamView workspaceId="ws-1" initial={initial} today={today} />
+      <Harness initial={initial} today={today} />
     </NextIntlClientProvider>,
   );
 }
 
 const details = () => document.querySelector('[aria-live="polite"]') as HTMLElement;
+
+/** The view opens on the list; the timeline is the other toggle. */
+function openTimeline(locale: "en" | "ja" = "en") {
+  fireEvent.click(screen.getByRole("radio", { name: locale === "ja" ? ja.dayPlan.teamTabs.timeline : en.dayPlan.teamTabs.timeline }));
+}
 
 beforeEach(() => {
   teamDayAction.mockReset();
@@ -159,7 +182,7 @@ describe("date navigation", () => {
 });
 
 describe("member sections and task items", () => {
-  it("renders the legend, person column, hour axis and a member's plan with status and duration", () => {
+  it("renders the legend, person column, hour axis and a member's plan, with no durations anywhere", () => {
     renderTeam(
       teamDay({
         rows: [
@@ -168,7 +191,6 @@ describe("member sections and task items", () => {
             userId: "u-mo",
             name: "Mo Tanaka",
             title: null,
-            seconds: 1800,
             blocks: [],
             plan: [],
           }),
@@ -176,23 +198,27 @@ describe("member sections and task items", () => {
       }),
     );
 
-    for (const key of ["ticket", "page", "meeting", "now"] as const) {
+    // The list tab is open first: the member's plan, with no durations anywhere.
+    const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
+    expect(within(list).getByText(/Ada Lovelace/)).toBeTruthy();
+    expect(within(list).getByText(new RegExp(en.dayPlan.teamYou))).toBeTruthy();
+    expect(within(list).getAllByText("Engineer")).toHaveLength(1);
+    expect(within(list).getByRole("link", { name: "ENG-42 · Fix login redirect" }).getAttribute("href")).toBe("/w/acme/tickets/ENG-42");
+    expect(screen.queryByText("1h 05m")).toBeNull();
+    expect(screen.queryByText("1h 00m")).toBeNull();
+    expect(within(list).getByText("Mo Tanaka")).toBeTruthy();
+    expect(within(list).getByText(en.dayPlan.teamNoTitle)).toBeTruthy();
+    expect(within(list).getByText(en.dayPlan.teamNoPlan)).toBeTruthy();
+
+    // The timeline is the second tab.
+    openTimeline();
+    for (const key of ["ticket", "page", "meeting", "planned", "now"] as const) {
       expect(screen.getByText(en.dayPlan.teamLegend[key])).toBeTruthy();
     }
     expect(screen.getByText(en.dayPlan.teamPersonColumn)).toBeTruthy();
     for (const hour of ["00", "03", "06", "09", "12", "15", "18", "21", "24"]) {
       expect(screen.getByText(hour)).toBeTruthy();
     }
-
-    const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
-    expect(within(list).getAllByText("Ada Lovelace")).toHaveLength(1);
-    expect(within(list).getAllByText("Engineer")).toHaveLength(1);
-    expect(within(list).getAllByText("1h 05m")).toHaveLength(1);
-    expect(within(list).getByRole("link", { name: "ENG-42 · Fix login redirect" }).getAttribute("href")).toBe("/w/acme/tickets/ENG-42");
-    expect(within(list).getByText("1h 00m")).toBeTruthy();
-    expect(within(list).getByText("Mo Tanaka")).toBeTruthy();
-    expect(within(list).getByText(en.dayPlan.teamNoTitle)).toBeTruthy();
-    expect(within(list).getByText(en.dayPlan.teamNoPlan)).toBeTruthy();
   });
 
   it("marks running plan items and replaces missing sources with Unavailable", () => {
@@ -202,13 +228,8 @@ describe("member sections and task items", () => {
           row({
             blocks: [block({ label: "", href: null, running: true })],
             plan: [
-              planItem({
-                id: "i-running",
-                source: { id: "t-2", target: "ENG-43 · Ship release", href: "/w/acme/tickets/ENG-43" },
-                sessions: [{ id: "s-2", startedAt: `${DAY}T09:00:00Z`, endedAt: null, seconds: 600, flagged: false }],
-                seconds: 600,
-              }),
-              planItem({ id: "i-gone", source: null, sessions: [] }),
+              planItem({ id: "i-running", label: "ENG-43 · Ship release", href: "/w/acme/tickets/ENG-43", running: true, phase: "now" }),
+              planItem({ id: "i-gone", label: "", href: null }),
             ],
           }),
         ],
@@ -219,10 +240,11 @@ describe("member sections and task items", () => {
     expect(within(list).getByText(en.dayPlan.running)).toBeTruthy();
     expect(within(list).getByRole("link", { name: "ENG-43 · Ship release" })).toBeTruthy();
     expect(within(list).getByText(en.dayPlan.unavailable)).toBeTruthy();
+    openTimeline();
     expect(screen.getByRole("button", { name: new RegExp(`^${en.dayPlan.running}, ${en.dayPlan.unavailable},`) })).toBeTruthy();
   });
 
-  it("shows block details on focus or click, including times, duration and an Open link", () => {
+  it("shows block details on focus or click, including times and an Open link, but no duration", () => {
     renderTeam(
       teamDay({
         rows: [
@@ -243,15 +265,16 @@ describe("member sections and task items", () => {
       }),
     );
     expect(details().textContent).toBe(en.dayPlan.teamHint);
+    openTimeline();
 
-    const timelineBlock = screen.getByRole("button", { name: "ENG-42 · Fix login redirect, 09:00 to 10:00, 1h 00m" });
+    const timelineBlock = screen.getByRole("button", { name: "ENG-42 · Fix login redirect, 09:00 to 10:00" });
     fireEvent.focus(timelineBlock);
     expect(details().textContent).toContain("ENG-42 · Fix login redirect");
     expect(details().textContent).toContain("09:00–10:00");
-    expect(details().textContent).toContain("1h 00m");
+    expect(details().textContent).not.toContain("1h 00m");
     expect(within(details()).getByRole("link", { name: en.dayPlan.teamOpen }).getAttribute("href")).toBe("/w/acme/tickets/ENG-42");
 
-    fireEvent.click(screen.getByRole("button", { name: "Design sync, 14:00 to 14:20, 20m 00s" }));
+    fireEvent.click(screen.getByRole("button", { name: "Design sync, 14:00 to 14:20" }));
     expect(details().textContent).toContain("Design sync");
     expect(details().textContent).toContain("14:00–14:20");
     expect(within(details()).queryByRole("link", { name: en.dayPlan.teamOpen })).toBeNull();
@@ -271,9 +294,10 @@ describe("member sections and task items", () => {
       }),
     );
 
-    const short = screen.getByRole("button", { name: "Quick check, 10:00 to 10:20, 20m 00s" });
+    openTimeline();
+    const short = screen.getByRole("button", { name: "Quick check, 10:00 to 10:20" });
     expect(short.textContent).toBe("");
-    expect(screen.getByRole("button", { name: `${en.dayPlan.running}, Live incident, 12:00 to 13:00, 1h 00m` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `${en.dayPlan.running}, Live incident, 12:00 to 13:00` })).toBeTruthy();
   });
 
   it("folds blocks beyond three lanes and reveals them on Show less / +N more", () => {
@@ -286,8 +310,9 @@ describe("member sections and task items", () => {
       }),
     );
     renderTeam(teamDay({ rows: [row({ blocks: overlapping })] }));
+    openTimeline();
 
-    expect(screen.queryByRole("button", { name: "Overlapping task 4, 09:00 to 10:00, 1h 00m" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Overlapping task 4, 09:00 to 10:00" })).toBeNull();
     const more = screen.getByRole("button", { name: en.dayPlan.teamMore.replace("{count}", "1") });
     fireEvent.click(more);
 
@@ -326,6 +351,104 @@ describe("empty states", () => {
   });
 });
 
+describe("list tab and planned work", () => {
+  it("opens on the list tab grouped now/next/done, with planned times and the unscheduled note", () => {
+    renderTeam(
+      teamDay({
+        rows: [
+          row({
+            plan: [
+              planItem({
+                id: "i-now",
+                label: "ENG-1 · Doing now",
+                phase: "now",
+                plannedStartsAt: `${DAY}T09:00:00Z`,
+                plannedEndedAt: `${DAY}T10:00:00Z`,
+              }),
+              planItem({ id: "i-next", label: "ENG-2 · Up next", phase: "next" }),
+              planItem({ id: "i-done", label: "ENG-3 · Finished", phase: "done" }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(screen.getByRole("radio", { name: en.dayPlan.teamTabs.list })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: en.dayPlan.teamTabs.timeline })).toBeTruthy();
+    // The list tab is the selected one; the timeline opens only when picked.
+    expect(screen.getByRole("radio", { name: en.dayPlan.teamTabs.list }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: en.dayPlan.teamTabs.timeline }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText(en.dayPlan.teamUnscheduledNote)).toBeTruthy();
+
+    const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
+    for (const phase of ["now", "next", "done"] as const) {
+      expect(within(list).getByText(en.dayPlan.teamPhase[phase])).toBeTruthy();
+    }
+    expect(within(list).getByRole("link", { name: "ENG-1 · Doing now" })).toBeTruthy();
+    expect(within(list).getByText("09:00–10:00")).toBeTruthy();
+    const headings = [en.dayPlan.teamPhase.now, en.dayPlan.teamPhase.next, en.dayPlan.teamPhase.done].map((text) =>
+      within(list).getByText(text),
+    );
+    expect(list.textContent?.indexOf(headings[0]?.textContent ?? "")).toBeLessThan(
+      list.textContent?.indexOf(headings[1]?.textContent ?? ""),
+    );
+    expect(list.textContent?.indexOf(headings[1]?.textContent ?? "")).toBeLessThan(
+      list.textContent?.indexOf(headings[2]?.textContent ?? ""),
+    );
+  });
+
+  it("shows a plain-text item as plain label and a blocker with its reason in the list", () => {
+    renderTeam(
+      teamDay({
+        rows: [
+          row({
+            plan: [
+              planItem({
+                id: "i-text",
+                label: "support rotation",
+                href: null,
+                phase: "now",
+                blocked: true,
+                blockerReason: "Waiting on access",
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
+    expect(within(list).getByText("support rotation")).toBeTruthy();
+    expect(within(list).queryByRole("link", { name: "support rotation" })).toBeNull();
+    expect(within(list).getByText(/Waiting on access/)).toBeTruthy();
+    expect(within(list).getByText(new RegExp(en.dayPlan.blocked))).toBeTruthy();
+  });
+
+  it("draws planned blocks dashed and labelled unlike started work", () => {
+    renderTeam(
+      teamDay({
+        rows: [
+          row({
+            blocks: [
+              block({ id: "actual", label: "Actual work", startMinute: 480, endMinute: 540 }),
+              block({ id: "planned", label: "Planned work", startMinute: 660, endMinute: 720, planned: true, upcoming: true }),
+            ],
+            plan: [],
+          }),
+        ],
+      }),
+    );
+    openTimeline();
+
+    const planned = screen.getByRole("button", { name: `${en.dayPlan.teamLegend.planned}, Planned work, 11:00 to 12:00` });
+    expect(planned.className).toContain("border-dashed");
+    expect(screen.getByRole("button", { name: "Actual work, 08:00 to 09:00" }).className).not.toContain("border-dashed");
+    fireEvent.click(planned);
+    expect(details().textContent).toContain(en.dayPlan.teamLegend.planned);
+    expect(details().textContent).toContain("11:00–12:00");
+  });
+});
+
 describe("localization and long names", () => {
   it("localizes controls, legend, hint and empty state in Japanese", () => {
     renderTeam(teamDay({ rows: [] }), DAY, "ja");
@@ -339,11 +462,14 @@ describe("localization and long names", () => {
 
     cleanup();
     renderTeam(teamDay(), DAY, "ja");
-    expect(screen.getByText(ja.dayPlan.teamLegend.ticket)).toBeTruthy();
-    expect(screen.getByText(ja.dayPlan.teamLegend.now)).toBeTruthy();
+    expect(screen.getByRole("radio", { name: ja.dayPlan.teamTabs.list })).toBeTruthy();
     expect(screen.getByRole("list", { name: ja.dayPlan.teamListAria })).toBeTruthy();
-    expect(screen.getByText(ja.dayPlan.teamHint)).toBeTruthy();
     expect(screen.getByRole("link", { name: "ENG-42 · Fix login redirect" })).toBeTruthy();
+    openTimeline("ja");
+    expect(screen.getByText(ja.dayPlan.teamLegend.ticket)).toBeTruthy();
+    expect(screen.getByText(ja.dayPlan.teamLegend.planned)).toBeTruthy();
+    expect(screen.getByText(ja.dayPlan.teamLegend.now)).toBeTruthy();
+    expect(screen.getByText(ja.dayPlan.teamHint)).toBeTruthy();
   });
 
   it("keeps long member names and task titles intact while truncating them visually", () => {
@@ -357,16 +483,113 @@ describe("localization and long names", () => {
             name,
             title: jobTitle,
             blocks: [block({ label })],
-            plan: [planItem({ source: { id: "t-long", target: label, href: "/w/acme/tickets/ENG-1234" } })],
+            plan: [planItem({ label, href: "/w/acme/tickets/ENG-1234" })],
           }),
         ],
       }),
     );
 
     expect(screen.getAllByText(name).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(name)[0]?.className).toContain("truncate");
     expect(screen.getAllByText(jobTitle)[0]?.className).toContain("truncate");
     expect(screen.getByRole("link", { name: label }).textContent).toBe(label);
-    expect(screen.getByRole("button", { name: `${label}, 09:00 to 10:00, 1h 00m` })).toBeTruthy();
+    openTimeline();
+    expect(screen.getAllByText(name)[0]?.className).toContain("truncate");
+    expect(screen.getByRole("button", { name: `${label}, 09:00 to 10:00` })).toBeTruthy();
+  });
+});
+
+describe("when it loads", () => {
+  const mount = (node: React.ReactNode) =>
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        {node}
+      </NextIntlClientProvider>,
+    );
+
+  afterEach(() => vi.useRealTimers());
+
+  it("shows a skeleton and reads the day without initial data", async () => {
+    mount(<Harness today={DAY} />);
+    expect(document.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+    expect(await screen.findByRole("list", { name: en.dayPlan.teamListAria })).toBeTruthy();
+    expect(teamDayAction).toHaveBeenCalledWith({ workspaceId: "ws-1", day: DAY });
+  });
+
+  it("neither reads nor refreshes while inactive", () => {
+    vi.useFakeTimers();
+    mount(<Harness today={DAY} active={false} />);
+    act(() => void vi.advanceTimersByTime(180_000));
+    expect(teamDayAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("current time line", () => {
+  beforeEach(() => vi.useFakeTimers({ now: new Date(`${DAY}T13:07:00Z`) }));
+  afterEach(() => vi.useRealTimers());
+
+  it("labels the line on today and moves it each minute", () => {
+    renderTeam();
+    openTimeline();
+    expect(document.querySelector("[data-now-label]")?.textContent).toBe("13:07");
+    expect(document.querySelector("[data-now-line]")).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(document.querySelector("[data-now-label]")?.textContent).toBe("13:08");
+  });
+
+  it("draws nothing on another day", () => {
+    renderTeam(teamDay({ day: PREV }));
+    openTimeline();
+    expect(document.querySelector("[data-now-line]")).toBeNull();
+    expect(document.querySelector("[data-now-label]")).toBeNull();
+  });
+});
+
+describe("timeline zoom", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+  const zoom = () => Number(document.querySelector("[data-zoom]")?.getAttribute("data-zoom"));
+
+  it("stays between Fit and 12 times, with finer hour labels", () => {
+    renderTeam();
+    openTimeline();
+    expect(button(en.dayPlan.teamZoomOut).disabled).toBe(true);
+    expect(screen.queryByText("01")).toBeNull();
+
+    fireEvent.click(button(en.dayPlan.teamZoomIn));
+    fireEvent.click(button(en.dayPlan.teamZoomIn));
+    expect(screen.getByText("01")).toBeTruthy();
+    expect(screen.queryByText("00:30")).toBeNull();
+
+    for (let i = 0; i < 6; i += 1) fireEvent.click(button(en.dayPlan.teamZoomIn));
+    expect(zoom()).toBe(12);
+    expect(button(en.dayPlan.teamZoomIn).disabled).toBe(true);
+    expect(screen.getByText("00:30")).toBeTruthy();
+
+    fireEvent.click(button(en.dayPlan.teamZoomFit));
+    expect(zoom()).toBe(1);
+  });
+
+  it("labels a short block once it is wide enough", () => {
+    renderTeam(teamDay({ rows: [row({ blocks: [block({ label: "Quick check", startMinute: 600, endMinute: 620 })] })] }));
+    openTimeline();
+    const short = screen.getByRole("button", { name: "Quick check, 10:00 to 10:20" });
+    expect(short.textContent).toBe("");
+    for (let i = 0; i < 3; i += 1) fireEvent.click(button(en.dayPlan.teamZoomIn));
+    expect(short.textContent).toBe("Quick check");
+  });
+
+  it("zooms on Ctrl + wheel only, and remembers the level", () => {
+    renderTeam();
+    openTimeline();
+    const box = document.querySelector("[data-zoom]") as HTMLElement;
+    fireEvent.wheel(box, { deltaY: -100 });
+    expect(zoom()).toBe(1);
+    fireEvent.wheel(box, { deltaY: -100, ctrlKey: true });
+    const level = zoom();
+    expect(level).toBeGreaterThan(1);
+    cleanup();
+    renderTeam();
+    expect(zoom()).toBe(level);
   });
 });

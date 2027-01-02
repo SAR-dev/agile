@@ -214,11 +214,11 @@ export function RuleForm({
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" size="sm" disabled={!canSubmit}>
+          <Button type="submit" disabled={!canSubmit}>
             {editing ? null : <Plus className="size-4" />} {editing ? t("saveRule") : t("addRule")}
           </Button>
           {cancellable ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            <Button type="button" variant="ghost" onClick={onCancel}>
               {t("cancel")}
             </Button>
           ) : null}
@@ -235,7 +235,7 @@ export function RuleForm({
           {...options}
           allowGroups
           fieldOptions={[
-            ...eventFieldOptions.filter((option) => EVENT_CONDITION_FIELDS[option.value] === trigger),
+            ...eventFieldOptions.filter((option) => (EVENT_CONDITION_FIELDS[option.value] as readonly string[]).includes(trigger)),
             // The due window belongs to the due date trigger, not to a schedule.
             ...fieldOptions.filter((option) => trigger !== "schedule" || option.value !== "dueWithinDays"),
             ...eventFieldOptions.filter(

@@ -80,7 +80,7 @@ export function ComponentPicker({ components = [], ...props }: PickerProps<strin
   return <OptionPicker label={t("component")} options={options} {...props} />;
 }
 
-export function ParentPicker({ parents = [], ...props }: PickerProps<string> & { parents?: ParentOption[] }) {
+export function ParentPicker({ parents = [], ...props }: PickerProps<string> & { parents?: ParentOption[]; trigger?: React.ReactElement }) {
   const t = useTranslations("tickets");
   const options: Option<string>[] = parents.map((parent) => ({
     value: parent.id,

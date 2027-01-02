@@ -407,6 +407,118 @@
       "when": 1798386181793,
       "tag": "0057_notes_updated_at_on_content_only",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798733213896,
+      "tag": "0058_day_plan_planned_times",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798734313614,
+      "tag": "0059_day_plan_text_and_blocker",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798734320028,
+      "tag": "0060_day_plan_text_pair_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798768545485,
+      "tag": "0061_meeting_series",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798769003371,
+      "tag": "0062_meeting_action_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798772044505,
+      "tag": "0063_remove_todos",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798778226952,
+      "tag": "0064_git_providers_review_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798783868300,
+      "tag": "0065_git_sync_phase5",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798796269527,
+      "tag": "0066_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798796271577,
+      "tag": "0067_workflow_defaults",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798801370005,
+      "tag": "0068_delivery_repository",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798824584098,
+      "tag": "0069_project_name_max15",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798854042231,
+      "tag": "0070_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798854044279,
+      "tag": "0071_place_booking_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798857300320,
+      "tag": "0072_meeting_recurrences",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798858165284,
+      "tag": "0073_member_leave",
+      "breakpoints": true
     }
   ]
 }

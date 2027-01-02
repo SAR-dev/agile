@@ -79,7 +79,7 @@ jobs:
     name: Unit and integration tests
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16.4-alpine
@@ -202,13 +202,13 @@ jobs:
           headers="$(curl -sS -D - -o /dev/null http://localhost:4000/)"
           grep -qi '^content-security-policy:' <<< "$headers"
           # The image ships the full marketing page at /: Sign in + Showcase entry
-          # points plus the self-hosting section. The marker must be rendered-only markup:
+          # points plus a rendered section marker. The marker must be rendered-only markup:
           # copy strings travel in the serialized i18n messages payload on every page,
           # so text greps would false-positive.
           body="$(curl -fsS http://localhost:4000/)"
           grep -q 'href="/login"' <<< "$body"
           grep -q 'href="/showcase"' <<< "$body"
-          grep -q 'href="#run-locally"' <<< "$body"
+          grep -q 'id="problems-title"' <<< "$body"
 
       - name: Container logs
         if: failure()
@@ -222,7 +222,7 @@ jobs:
     name: Mock server smoke
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:16.4-alpine

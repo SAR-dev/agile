@@ -26,7 +26,7 @@ If a term feels unclear or inconsistent in the product, it's worth fixing — th
 | **Burndown chart** | A sprint chart showing remaining work over time. |
 | **Velocity** | How much work a team completes per sprint (often in points). |
 | **Cumulative flow** | A chart showing how many tickets sit in each status category over time. |
-| **Day plan** | A personal daily plan (tickets/pages/comments/meetings, timers, notes). |
+| **Day plan** | A personal daily plan (tickets/pages/comments/meetings/plain text, timers, optional planned times, notes, blockers); shared only as visible items on the Team view. |
 
 ## Wiki
 

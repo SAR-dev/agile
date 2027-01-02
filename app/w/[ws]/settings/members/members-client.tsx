@@ -115,7 +115,7 @@ export function MembersClient({
               size="sm"
               variant="ghost"
               aria-pressed={filter === item.id}
-              className={cn("h-7 rounded-full px-2.5 text-xs", filter === item.id && "bg-primary-subtle text-primary-strong")}
+              className={cn("h-6.5 rounded-full px-2.5 text-xs", filter === item.id && "bg-primary-subtle text-primary-strong")}
               onClick={() => {
                 setFilter(item.id);
                 paging.setPage(0);

@@ -40,7 +40,7 @@ yarn-error.log*
 secrets/
 # Blue/green runtime state (generated nginx.conf + active slot)
 /.bluegreen/
-screenshots/
+/screenshots/
 !docs/screenshots/
 !docs/screenshots/*.png
 

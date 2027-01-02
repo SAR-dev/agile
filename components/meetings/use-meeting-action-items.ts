@@ -12,6 +12,7 @@ import {
   deleteActionItemAction,
   moveActionItemAction,
   reorderActionItemAction,
+  setActionItemDoneAction,
   updateActionItemAction,
 } from "@/app/actions/meetings";
 import type { MeetingDetailView } from "@/lib/meetings/types";
@@ -199,6 +200,23 @@ export function useMeetingActionItems({
     }
   };
 
+  const setDone = async (actionItemId: string, done: boolean) => {
+    if (itemBusyId) return;
+    setItemBusyId(actionItemId);
+    try {
+      const result = await setActionItemDoneAction({ workspaceId, meetingId: meeting.id, actionItemId, done });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      router.refresh();
+    } catch {
+      toast.error(t("saveFailed"));
+    } finally {
+      setItemBusyId(null);
+    }
+  };
+
   const removeItem = async (actionItemId: string) => {
     if (itemBusyId) return;
     setItemBusyId(actionItemId);
@@ -247,5 +265,6 @@ export function useMeetingActionItems({
     endDrag,
     saveItem,
     removeItem,
+    setDone,
   };
 }

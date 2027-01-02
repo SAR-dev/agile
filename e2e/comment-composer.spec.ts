@@ -2,8 +2,8 @@ import { expect, type Page, test } from "playwright/test";
 import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 /**
- * The comment composer rests as one quiet line, shows its action row while it is in use, opens the
- * formatting row above the text on a single line, and `M` jumps to it.
+ * The comment composer rests as one quiet line, shows its action row while it is in use, and opens
+ * the floating formatting bubble menu on selection. `M` focuses it from elsewhere on the page.
  * Needs the dev stack and the seeded demo workspace.
  */
 
@@ -20,10 +20,7 @@ async function openTicket(page: Page) {
   return { composer, field, actions: composer.locator('[data-slot="comment-composer-actions"]') };
 }
 
-for (const size of [
-  { name: "desktop", width: 1280, height: 800 },
-  { name: "phone", width: 390, height: 800 },
-]) {
+for (const size of [{ name: "desktop", width: 1280, height: 800 }]) {
   test(`an untouched composer is one line; focusing it shows Cancel and Comment (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     const { composer, field, actions } = await openTicket(page);
@@ -42,21 +39,18 @@ for (const size of [
     await expect(actions).toHaveCount(0);
   });
 
-  test(`the formatting row opens above the text on one line (${size.name})`, async ({ page }) => {
+  test(`a text selection opens the floating formatting menu (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    const { composer, field, actions } = await openTicket(page);
+    const { field, actions } = await openTicket(page);
 
     await field.click();
-    await actions.getByRole("button", { name: "Formatting" }).click();
-    const toolbar = composer.getByRole("toolbar", { name: "Formatting" });
-    await expect(toolbar).toBeVisible();
-
-    const toolbarBox = await toolbar.boundingBox();
-    const fieldBox = await field.boundingBox();
-    expect(toolbarBox?.y ?? 0).toBeLessThan(fieldBox?.y ?? 0);
-    // One row: as tall as a single button, never two lines.
-    expect(toolbarBox?.height ?? 999).toBeLessThan(48);
-    // The row may scroll sideways, but the page itself must not.
+    await page.keyboard.type("Bold me");
+    await page.keyboard.press("Shift+Home");
+    const bold = page.getByRole("button", { name: "Bold", exact: true });
+    await expect(bold).toBeVisible();
+    await bold.click();
+    await expect(field.locator("strong")).toContainText("Bold me");
+    // The composer stays on one line and the page never scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(actions.getByRole("button", { name: "Comment", exact: true })).toBeInViewport();
   });

@@ -12,10 +12,11 @@ import {
   toConditionRows,
 } from "@/lib/automations/form";
 import { listRuleFormOptions } from "@/lib/automations/options";
-import { AUTOMATION_RECIPES } from "@/lib/automations/recipes";
+import { AUTOMATION_RECIPES, matchStatusKey } from "@/lib/automations/recipes";
 import { createRule, type RuleView, updateRule } from "@/lib/automations/service";
 import { ForbiddenError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
+import { createStatus } from "@/lib/workspaces/statuses";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -70,8 +71,16 @@ beforeEach(async () => {
 describe("rule form round trip", () => {
   it("saves every recipe and awkward stored shape back unchanged", async () => {
     const { workspace, ownerCtx } = await setup();
+    const review = await createStatus(ownerCtx, workspace.id, { name: "In review", category: "doing" });
+    const keys = ["todo", "in_progress", "done", review.key];
     const inputs = [
-      ...AUTOMATION_RECIPES.map((recipe) => ({ ...recipe, name: recipe.id })),
+      ...AUTOMATION_RECIPES.map((recipe) => ({
+        ...recipe,
+        name: recipe.id,
+        actions: recipe.actions.map((action) =>
+          action.type === "set_status" ? { ...action, status: matchStatusKey(String(action.status), keys) } : action,
+        ),
+      })),
       { name: "awkward", trigger: "webhook.received", ...AWKWARD },
     ];
     for (const input of inputs) {

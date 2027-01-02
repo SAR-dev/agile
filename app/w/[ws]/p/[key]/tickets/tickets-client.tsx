@@ -1,5 +1,7 @@
 "use client";
 
+import { MoreHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -13,12 +15,11 @@ import { TicketSheet } from "@/components/tickets/ticket-sheet";
 import { useSelectedTicket } from "@/components/tickets/use-selected-ticket";
 import { useTicketCreatedToast } from "@/components/tickets/use-ticket-created-toast";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultCount } from "@/components/ui/result-count";
-import { RowToneLegend } from "@/components/ui/row-tone";
 import { todayISO } from "@/lib/format/date";
 import { chipParams } from "@/lib/tickets/filter-model";
-import { tonesPresent } from "@/lib/tickets/row-tone";
 import { formatTicketKey } from "@/lib/utils";
 import { exportTicketsCsv } from "./export-tickets-csv";
 import { SnapshotBaselineDialog } from "./snapshot-baseline-dialog";
@@ -38,6 +39,7 @@ export function TicketsContent({
   projectKey,
   initialSavedFilters,
   statuses,
+  transitions,
   filterSources,
   rows,
   totalTickets,
@@ -145,21 +147,8 @@ export function TicketsContent({
   const exportCsv = () =>
     exportTicketsCsv(sorted, projectKey, totalTickets, (shown, total) => toast.warning(t("exportTruncated", { shown, total })));
   const today = todayISO();
-  const presentTones = tonesPresent(sorted, today);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={() => setCreateOpen(true)}>
-          {ti("createTicket")}
-        </Button>
-        <Button type="button" variant="secondary" disabled={sorted.length === 0} onClick={exportCsv}>
-          {t("exportCsv")}
-        </Button>
-        <Button type="button" variant="secondary" disabled={sorted.length === 0} onClick={() => setSnapshotOpen(true)}>
-          {t("snapshotBaseline")}
-        </Button>
-        <span className="text-xs text-muted-foreground">{t("selectRowHint")}</span>
-      </div>
       <FilterBar
         query={query}
         onQueryChange={onQueryChange}
@@ -175,6 +164,26 @@ export function TicketsContent({
             sources={{ ...filterSources, people, sprints, labels, components, fields }}
             onApply={applySheet}
           />
+        }
+        menu={
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreActions")}>
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={sorted.length === 0} onSelect={exportCsv}>
+                {t("exportCsv")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={sorted.length === 0} onSelect={() => setSnapshotOpen(true)}>
+                {t("snapshotBaseline")}
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href={`/w/${workspaceSlug}/p/${projectKey}/tickets?deleted=1`}>{ti("trash")}</Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         }
         sort={sortLabel}
         onSortChange={handleSortChange}
@@ -203,6 +212,7 @@ export function TicketsContent({
         selected={sorted.filter((ticket) => selected.includes(ticket.id))}
         people={people}
         statuses={statuses}
+        transitions={transitions}
         sprints={sprints}
         releases={releases}
         components={components}
@@ -221,25 +231,20 @@ export function TicketsContent({
             }
           />
         ) : (
-          <>
-            {presentTones.length > 0 ? <RowToneLegend tones={presentTones} className="px-1" /> : null}
-            <TicketsTable
-              groups={groups}
-              groupBy={groupBy}
-              colSpan={colSpan}
-              todayISO={today}
-              show={show}
-              selected={selected}
-              sortedIds={sorted.map((ticket) => ticket.id)}
-              onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((ticket) => ticket.id) : [])}
-              onToggleSelect={(id, checked) =>
-                setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))
-              }
-              workspaceSlug={workspaceSlug}
-              selectedKey={selectedKey}
-              onOpen={openTicket}
-            />
-          </>
+          <TicketsTable
+            groups={groups}
+            groupBy={groupBy}
+            colSpan={colSpan}
+            todayISO={today}
+            show={show}
+            selected={selected}
+            sortedIds={sorted.map((ticket) => ticket.id)}
+            onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((ticket) => ticket.id) : [])}
+            onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
+            workspaceSlug={workspaceSlug}
+            selectedKey={selectedKey}
+            onOpen={openTicket}
+          />
         )}
       </div>
       {totalTickets !== undefined && sorted.length > 0 ? (

@@ -6,7 +6,8 @@
 export const TICKET_KEY_PATTERN = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
 export const MAX_KEYS_PER_OBJECT = 10;
 
-const BRANCH_KEY_PATTERN = /\b[a-z][a-z0-9]{1,9}-\d+\b/gi;
+// Not `\b`: it treats "_" as part of a word, which would hide `ENG-42_fix`.
+const BRANCH_KEY_PATTERN = /(?<![a-z0-9])[a-z][a-z0-9]{1,9}-\d+(?![a-z0-9])/gi;
 
 /**
  * Keys in branch names. Tooling often lowercases branches (`eng-42-fix`), so

@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { type LargestFile, LargestFilesList } from "@/components/settings/largest-files-list";
 import { StorageBreakdownBar, type StorageSegment } from "@/components/settings/storage-breakdown-bar";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -63,8 +63,8 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("storage")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("storage")} meta={t("attachmentCount", { count: files.length })} />
+      <PageHeader title={nav("storage")} meta={t("attachmentCount", { count: files.length })} />
+      <PageBody>
         {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonStorage" /> : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -75,7 +75,7 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
         <StorageBreakdownBar segments={segments} />
         <LargestFilesList files={largest} />
         {workspace.role === "owner" ? <StorageFilesTable files={manageable} /> : null}
-      </div>
+      </PageBody>
     </>
   );
 }

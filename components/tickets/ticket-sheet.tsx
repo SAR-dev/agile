@@ -6,11 +6,10 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { getTicketViewAction } from "@/app/actions/tickets";
 import { ProjectChatLayout } from "@/components/projects/project-chat-layout";
-import { useWideScreen } from "@/components/projects/use-wide-screen";
 import { ShellDock, useShellDock } from "@/components/shell/workspace-shell";
+import { ParentTrail } from "@/components/tickets/parent-trail";
 import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ChatSubject } from "@/lib/ai/reference-types";
 import type { TicketViewData } from "@/lib/tickets/view-data";
@@ -28,12 +27,12 @@ type TicketSheetProps = {
 };
 
 /**
- * The board, backlog and tickets list open an ticket here. It loads the same
- * `getTicketViewData` the full page uses and renders the same `TicketView`, so the
- * sheet is never a poorer copy of the page.
+ * The board, backlog and tickets list open a ticket here. It loads the light
+ * `mode: "panel"` view data and renders `TicketView` in read-only detail mode,
+ * while keeping the discussion interactive.
  *
- * From 768px it docks beside the page, which stays usable, so picking another ticket
- * swaps the content. Below that it is a modal sheet.
+ * It docks beside the page, which stays usable, so picking another ticket swaps
+ * the content. There is no modal overlay.
  */
 export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: TicketSheetProps) {
   const t = useTranslations("tickets");
@@ -42,9 +41,8 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
   const [failed, setFailed] = React.useState<"unavailable" | "error" | null>(null);
   const [attempt, setAttempt] = React.useState(0);
 
-  const wide = useWideScreen();
   const { available } = useShellDock();
-  const docked = wide && available;
+  const docked = available;
   const panel = useResizableWidth("layout:ticket-width", { defaultWidth: 560, min: 360, max: 960 });
   const openerRef = React.useRef<HTMLElement | null>(null);
   // Focus moves to the docked panel on open and on every ticket swap, so Escape closes it.
@@ -75,7 +73,7 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
     const request = ++requestRef.current;
     setFailed(null);
     setData(null);
-    getTicketViewAction({ workspaceId, key: ticketKey })
+    getTicketViewAction({ workspaceId, key: ticketKey, mode: "panel" })
       .then((result) => {
         if (request !== requestRef.current) return;
         if (!result.ok) {
@@ -123,18 +121,23 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
   const chat = data?.chat;
   const about: ChatSubject | null = chat && data && ticketKey ? { kind: "ticket", id: data.ticket.id, label: ticketKey } : null;
   const showChat = chatOpen && about !== null;
+  const [actionsSlot, setActionsSlot] = React.useState<HTMLDivElement | null>(null);
 
   const content = (
     <>
-      <div
-        className="flex shrink-0 items-center justify-between gap-1 border-b border-border px-5 py-3 pr-14 data-docked:pr-3"
-        data-docked={docked || undefined}
-      >
-        {docked ? (
-          <h2 className="font-mono text-sm font-semibold">{ticketKey}</h2>
-        ) : (
-          <SheetTitle className="font-mono text-sm">{ticketKey ?? t("ticketFallback")}</SheetTitle>
-        )}
+      <div className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-border px-5 pr-3">
+        {data?.ticket.parentKey && ticketKey ? (
+          <TicketRefreshContext.Provider value={reload}>
+            <ParentTrail ws={data.ws} ticketKey={ticketKey} parentKey={data.ticket.parentKey} parents={data.parents} />
+          </TicketRefreshContext.Provider>
+        ) : ticketKey ? (
+          <Link
+            href={`/w/${data?.ws ?? ""}/tickets/${ticketKey}`}
+            className="font-mono text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
+          >
+            {ticketKey}
+          </Link>
+        ) : null}
         {ticketKey && data ? (
           // The reading page is the stable URL: open it beside the current view, never in the sheet.
           <Link
@@ -148,18 +151,17 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
             <ExternalLink className="size-4" aria-hidden="true" />
           </Link>
         ) : null}
-        {about ? <TicketSheetAskAi ticket={about} open={showChat} onOpenChange={setChatOpen} /> : null}
-        {docked ? (
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("close")} className={cn(!about && "ml-auto")} onClick={close}>
+        <div className="ml-auto flex items-center gap-0.5">
+          <div ref={setActionsSlot} className="flex items-center gap-0.5" />
+          {about ? <TicketSheetAskAi ticket={about} open={showChat} onOpenChange={setChatOpen} /> : null}
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("close")} onClick={close}>
             <X className="size-4" aria-hidden="true" />
           </Button>
-        ) : (
-          <SheetDescription className="sr-only">{t("ticketDetails")}</SheetDescription>
-        )}
+        </div>
       </div>
       <div className="flex min-h-0 flex-1">
         {/* Hidden rather than removed on narrow screens, so typed text survives. */}
-        <div className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto", showChat && (docked ? "hidden" : "hidden md:block"))}>
+        <div className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto", showChat && "hidden")}>
           {!ticketKey ? null : failed === "unavailable" ? (
             <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
               <p role="alert" className="text-sm text-muted-foreground">
@@ -179,9 +181,9 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
               </Button>
             </div>
           ) : data ? (
-            <div className={cn("@container px-5 pt-4 pb-8", !docked && "pr-14")}>
+            <div className="@container px-5 pt-4 pb-8">
               <TicketRefreshContext.Provider value={reload}>
-                <TicketView {...data} />
+                <TicketView {...data} actionsSlot={actionsSlot} />
               </TicketRefreshContext.Provider>
             </div>
           ) : (
@@ -207,44 +209,26 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
       content
     );
 
-  if (docked) {
-    if (!open || !ticketKey) return null;
-    return (
-      <ShellDock kind="ticket">
-        <aside
-          ref={focusPanel}
-          tabIndex={-1}
-          data-slot="ticket-sheet"
-          aria-label={t("ticketDetails")}
-          style={{ "--ticket-width": `${panel.width}px` } as React.CSSProperties}
-          onKeyDown={(event) => {
-            // Menus, pickers and the chat's @ list claim Escape first.
-            const target = event.target as HTMLElement;
-            if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) close();
-          }}
-          // Never so wide that the page beside it (and both icon strips) drops under 320px.
-          className="sticky top-[var(--banner-height)] flex h-[calc(100dvh-var(--banner-height))] w-[min(var(--ticket-width),60vw,calc(100vw-424px))] shrink-0 flex-col self-start border-l border-border bg-card outline-none"
-        >
-          <ResizeHandle label={t("resizeTicket")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 flex" />
-          {body}
-        </aside>
-      </ShellDock>
-    );
-  }
-
+  if (!open || !ticketKey) return null;
   return (
-    <Sheet open={open && Boolean(ticketKey)} onOpenChange={onOpenChange}>
-      {/* Fixed header, one scrollable body: only the ticket scrolls, the sheet frame stays put. */}
-      <SheetContent
+    <ShellDock kind="ticket">
+      <aside
+        ref={focusPanel}
+        tabIndex={-1}
         data-slot="ticket-sheet"
-        className="w-full overflow-hidden p-0 sm:max-w-full"
-        onEscapeKeyDown={(event) => {
-          // The chat's @ list and search claim Escape first.
-          if ((event.target as HTMLElement | null)?.dataset.pickerOpen) event.preventDefault();
+        aria-label={t("ticketDetails")}
+        style={{ "--ticket-width": `${panel.width}px` } as React.CSSProperties}
+        onKeyDown={(event) => {
+          // Menus, pickers and the chat's @ list claim Escape first.
+          const target = event.target as HTMLElement;
+          if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) close();
         }}
+        // Leaves 320px for the page beside the icon rail and default sidebar, without going under the 360px minimum.
+        className="sticky top-[calc(44px+var(--banner-height))] flex h-[calc(100dvh-44px-var(--banner-height))] w-[max(360px,min(var(--ticket-width),60vw,calc(100vw-592px)))] shrink-0 flex-col self-start border-l border-border bg-card outline-none"
       >
+        <ResizeHandle label={t("resizeTicket")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 flex" />
         {body}
-      </SheetContent>
-    </Sheet>
+      </aside>
+    </ShellDock>
   );
 }

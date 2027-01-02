@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { findUserById } from "@/lib/auth/user";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -25,8 +25,8 @@ export default async function ProfilePage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("account"), nav("profile")]} />
-      <div className="flex flex-col gap-5 p-5">
-        <PageHeader title={nav("profile")} meta={t("profileMeta")} />
+      <PageHeader title={nav("profile")} meta={t("profileMeta")} />
+      <PageBody>
         <ProfileForm
           user={{ id: user.id, name: user.name, email: user.email }}
           initialTimezone={preferences.timezone}
@@ -36,7 +36,7 @@ export default async function ProfilePage() {
           initialAvatarSrc={avatarSrc(user.id, user.avatarKey)}
           initialDetails={await getProfileDetails(user.id)}
         />
-      </div>
+      </PageBody>
     </>
   );
 }

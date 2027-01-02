@@ -91,6 +91,34 @@ export function daysBetween(from: Date, to: Date, timeZone = "UTC"): string[] {
   return days;
 }
 
+/** Half an hour in milliseconds: the finest step any Day plan time is shown in. */
+export const HALF_HOUR_MS = 30 * 60_000;
+
+/**
+ * The start of the displayed slot: `instant` rounded down to the previous
+ * half hour on `timeZone`'s wall clock (so it is :00 or :30 there, even in a
+ * zone whose offset is not a whole number of hours). Display only; the stored
+ * instant stays exact.
+ */
+export function roundStartDown(instant: Date, timeZone = "UTC"): Date {
+  const dayStart = zonedDayStart(zonedParts(instant, timeZone).date, timeZone);
+  return new Date(dayStart.getTime() + Math.floor((instant.getTime() - dayStart.getTime()) / HALF_HOUR_MS) * HALF_HOUR_MS);
+}
+
+/** The end of the displayed slot: `instant` rounded up to the next half hour (kept when already on one). */
+export function roundEndUp(instant: Date, timeZone = "UTC"): Date {
+  const dayStart = zonedDayStart(zonedParts(instant, timeZone).date, timeZone);
+  return new Date(dayStart.getTime() + Math.ceil((instant.getTime() - dayStart.getTime()) / HALF_HOUR_MS) * HALF_HOUR_MS);
+}
+
+/** A displayed session span: start down, end up, and never shorter than one half-hour slot. */
+export function roundSpan(start: Date, end: Date, timeZone = "UTC"): { start: Date; end: Date } {
+  const roundedStart = roundStartDown(start, timeZone);
+  let roundedEnd = roundEndUp(end, timeZone);
+  if (roundedEnd <= roundedStart) roundedEnd = new Date(roundedStart.getTime() + HALF_HOUR_MS);
+  return { start: roundedStart, end: roundedEnd };
+}
+
 /** A `datetime-local` value (`YYYY-MM-DDTHH:mm`) for an instant, read on `timeZone`'s wall clock. */
 export function toZonedInput(instant: Date, timeZone = "UTC"): string {
   const { date, minute } = zonedParts(instant, timeZone);

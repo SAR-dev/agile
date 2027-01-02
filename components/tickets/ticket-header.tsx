@@ -1,17 +1,20 @@
 "use client";
 
-import { Copy, Link2, ListTodo, MoreHorizontal, Zap } from "lucide-react";
+import { Copy, GitBranch, Link2, MoreHorizontal, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { createTicketBranchAction } from "@/app/actions/integrations";
 import { archiveTicketAction, cloneTicketAction } from "@/app/actions/tickets";
 import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { BlockedBadge } from "@/components/tickets/blocked-badge";
 import { InlineTitle } from "@/components/tickets/inline-title";
 import { MoveTicketDialog } from "@/components/tickets/move-ticket-dialog";
-import { WatchButton } from "@/components/tickets/watch-button";
-import { useAddToTodo } from "@/components/todos/use-add-to-todo";
+import { ParentTrail } from "@/components/tickets/parent-trail";
+import type { ParentOption } from "@/components/tickets/pickers/types";
+import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,36 +43,49 @@ export function TicketHeader({
   workspaceId,
   ticket,
   ticketKey,
-  watching,
-  watchDisabled,
-  onToggleWatch,
+  watchControl,
+  panel = false,
+  actionsSlot,
   customActions = [],
   onRunCustomAction,
   onSaveTitle,
   branchCommand,
+  gitBranchTargets = [],
+  parents = [],
+  canEdit = false,
+  readOnlyTitle = false,
   className,
 }: {
   ws: string;
   workspaceId: string;
   ticket: TicketDetail;
   ticketKey: string;
-  watching: boolean;
-  watchDisabled?: boolean;
-  onToggleWatch: () => void;
+  watchControl: React.ReactNode;
+  /** Side panel: icon-only actions, rendered into the panel's own header row. */
+  panel?: boolean;
+  actionsSlot?: HTMLElement | null;
   /** Manual custom actions matching this ticket (D3); the menu hides when empty. */
   customActions?: { id: string; name: string }[];
   onRunCustomAction?: (ruleId: string) => void;
   onSaveTitle: (title: string) => unknown;
   /** G5: full `git checkout -b …` command; the button renders only when supplied. */
   branchCommand?: string;
+  /** Phase 5: mapped repositories a branch can be created in; the copy command remains the fallback. */
+  gitBranchTargets?: { id: string; label: string }[];
+  /** Candidates for the parent picker, including the current parent. */
+  parents?: ParentOption[];
+  canEdit?: boolean;
+  /** Side panel shows a plain title; the full page offers inline editing. */
+  readOnlyTitle?: boolean;
   className?: string;
 }) {
   const t = useTranslations("tickets");
   const tc = useTranslations("common");
-  const tt = useTranslations("todos");
-  const { addToTodo, adding } = useAddToTodo(workspaceId);
+  const terr = useTranslations("errors");
   const _tm = useTranslations("dayPlan");
   const router = useRouter();
+  const refreshTicket = useTicketRefresh();
+  const [branchBusy, setBranchBusy] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,6 +96,28 @@ export function TicketHeader({
       toast.success(message);
     } catch {
       toast.error(tc("copyFailed"));
+    }
+  };
+
+  const createBranch = async (mappingId?: string) => {
+    if (branchBusy) return;
+    setBranchBusy(true);
+    try {
+      const result = await createTicketBranchAction({ workspaceId, key: ticketKey, mappingId });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(
+        result.data.existed
+          ? t("branchAlreadyExists", { branch: result.data.branch })
+          : t("branchCreatedInGit", { branch: result.data.branch }),
+      );
+      refreshTicket();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBranchBusy(false);
     }
   };
 
@@ -116,71 +154,132 @@ export function TicketHeader({
     }
   };
 
-  return (
+  const actions = (
     <>
-      <header className={cn("flex flex-wrap items-center gap-2 border-b border-border pb-3", className)}>
-        <TypeDot type={ticket.type} color={ticket.typeColor} label={ticket.typeName} />
-        <TicketKey projectKey={ticket.projectKey} number={ticket.number} />
-        <BlockedBadge count={ticket.blocked ? 1 : 0} />
-        <InlineTitle value={ticket.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />
-        {branchCommand ? <CopyButton value={branchCommand} label={t("createBranch")} /> : null}
-        <WatchButton watching={watching} count={ticket.watchers.length} disabled={watchDisabled} onToggle={onToggleWatch} />
-        {customActions.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="secondary" size="sm">
-                <Zap className="size-4" /> {t("customActions")}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {customActions.map((action) => (
-                <DropdownMenuItem key={action.id} onSelect={() => onRunCustomAction?.(action.id)}>
-                  {action.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+      {gitBranchTargets.length === 1 ? (
         <Button
           type="button"
-          variant="secondary"
-          size="icon-sm"
-          aria-label={t("copyTicketLink")}
-          onClick={() => void copy(window.location.href, t("linkCopied"))}
+          variant={panel ? "ghost" : "secondary"}
+          size={panel ? "icon-sm" : "sm"}
+          aria-label={t("createBranchInGit")}
+          title={t("createBranchInGit")}
+          disabled={branchBusy}
+          onClick={() => void createBranch(gitBranchTargets[0]?.id)}
         >
-          <Link2 className="size-4" />
+          <GitBranch className="size-4" /> {panel ? null : t("createBranchInGit")}
         </Button>
+      ) : gitBranchTargets.length > 1 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant={panel ? "ghost" : "secondary"}
+              size={panel ? "icon-sm" : "sm"}
+              aria-label={t("createBranchInGit")}
+              title={t("createBranchInGit")}
+              disabled={branchBusy}
+            >
+              <GitBranch className="size-4" /> {panel ? null : t("createBranchInGit")}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {gitBranchTargets.map((target) => (
+              <DropdownMenuItem key={target.id} onSelect={() => void createBranch(target.id)}>
+                {target.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {branchCommand ? (
+        <CopyButton value={branchCommand} label={t("createBranch")} icon={GitBranch} iconOnly variant={panel ? "ghost" : "secondary"} />
+      ) : null}
+      {watchControl}
+      {customActions.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant={panel ? "ghost" : "secondary"}
+              size={panel ? "icon-sm" : "sm"}
+              aria-label={t("customActions")}
+              title={t("customActions")}
+            >
+              <Zap className="size-4" /> {panel ? null : t("customActions")}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {customActions.map((action) => (
+              <DropdownMenuItem key={action.id} onSelect={() => onRunCustomAction?.(action.id)}>
+                {action.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      <Button
+        type="button"
+        variant={panel ? "ghost" : "secondary"}
+        size="icon-sm"
+        aria-label={t("copyTicketLink")}
+        title={t("copyTicketLink")}
+        onClick={() => void copy(window.location.href, t("linkCopied"))}
+      >
+        <Link2 className="size-4" />
+      </Button>
+      {panel ? null : (
         <Button
           type="button"
           variant="secondary"
           size="icon-sm"
           aria-label={t("copyTicketKey")}
+          title={t("copyTicketKey")}
           onClick={() => void copy(ticketKey, t("ticketKeyCopied"))}
         >
           <Copy className="size-4" />
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreTicketActions")}>
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("ticket", ticket.id)}>
-              <ListTodo className="size-4" /> {tt("addToTodo")}
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreTicketActions")}>
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {panel ? (
+            <DropdownMenuItem onSelect={() => void copy(ticketKey, t("ticketKeyCopied"))}>
+              <Copy className="size-4" /> {t("copyTicketKey")}
             </DropdownMenuItem>
-            <DayPlanMenuItems workspaceId={workspaceId} sourceType="ticket" sourceId={ticket.id} />
-            <DropdownMenuSeparator />
-            {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
-            <DropdownMenuItem disabled={busy} onSelect={() => void cloneTicket()}>
-              {t("cloneTicket")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setMoveOpen(true)}>{t("moveToProject")}</DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
-              {t("archiveTicket")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          ) : null}
+          <DayPlanMenuItems workspaceId={workspaceId} sourceType="ticket" sourceId={ticket.id} />
+          <DropdownMenuSeparator />
+          {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
+          <DropdownMenuItem disabled={busy} onSelect={() => void cloneTicket()}>
+            {t("cloneTicket")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setMoveOpen(true)}>{t("moveToProject")}</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
+            {t("archiveTicket")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+
+  return (
+    <>
+      <header className={cn("flex flex-wrap items-center gap-2 border-b border-border pb-3", className)}>
+        {/* The side panel shows this trail in its own header row. */}
+        {!panel && ticket.parentKey ? (
+          <nav aria-label={t("parent")} className="flex basis-full items-center gap-1.5 font-mono text-xs text-muted-foreground">
+            <ParentTrail ws={ws} ticketKey={ticketKey} parentKey={ticket.parentKey} parents={parents} />
+          </nav>
+        ) : null}
+        <TypeDot type={ticket.type} color={ticket.typeColor} label={ticket.typeName} />
+        {panel || ticket.parentKey ? null : <TicketKey projectKey={ticket.projectKey} number={ticket.number} />}
+        <BlockedBadge count={ticket.blocked ? 1 : 0} />
+        <InlineTitle value={ticket.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading readOnly={readOnlyTitle} />
+        {panel && actionsSlot ? createPortal(actions, actionsSlot) : actions}
       </header>
       <MoveTicketDialog
         open={moveOpen}

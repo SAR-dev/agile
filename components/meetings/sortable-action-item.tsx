@@ -17,7 +17,7 @@ type Props = {
 
 /**
  * One action-item row of the meeting detail list (idea E). The handle is a real button, so
- * dnd-kit's keyboard sensor (Space, arrows, Space) works; the up/down buttons in the row stay as
+ * dnd-kit's keyboard sensor (Space, arrows, Space) works; Move up/down in the row menu stay as
  * the non-drag fallback. Converted rows are registered but disabled so they keep their place
  * and still act as drop targets.
  */

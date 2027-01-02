@@ -56,23 +56,20 @@ export function ProjectChatEmpty({ centered = false, hint, name, attached, sampl
         {t(({ page: "emptyPage", project: "empty", general: "emptyGeneral" } as const)[hint])}
       </p>
       {suggestions.length > 0 ? (
-        <>
-          <p className="mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("suggestionsLabel")}</p>
-          <div className={cn("mt-2 grid gap-2", centered && "text-left sm:grid-cols-2")}>
-            {suggestions.map((suggestion) => (
-              <Button
-                key={suggestion}
-                type="button"
-                variant="secondary"
-                className="h-auto justify-start px-3 py-2 whitespace-normal"
-                onClick={() => onAsk(suggestion)}
-                disabled={disabled}
-              >
-                {suggestion}
-              </Button>
-            ))}
-          </div>
-        </>
+        <div className={cn("mt-5 grid gap-2", centered && "text-left sm:grid-cols-2")}>
+          {suggestions.map((suggestion) => (
+            <Button
+              key={suggestion}
+              type="button"
+              variant="secondary"
+              className="h-auto justify-start px-3 py-2 whitespace-normal"
+              onClick={() => onAsk(suggestion)}
+              disabled={disabled}
+            >
+              {suggestion}
+            </Button>
+          ))}
+        </div>
       ) : null}
     </div>
   );

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -42,18 +43,22 @@ export default async function ReleasesPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("releases")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={t("title")}
-          meta={t("meta", { count: releases.length })}
-          actions={
-            canManage ? (
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`${base}/settings`}>{t("manage")}</Link>
-              </Button>
-            ) : undefined
-          }
-        />
+      <ProjectPageHeader
+        section="releases"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
+        wide
+        meta={t("meta", { count: releases.length })}
+        actions={
+          canManage ? (
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`${base}/settings`}>{t("manage")}</Link>
+            </Button>
+          ) : undefined
+        }
+      />
+      <PageBody wide>
         {releases.length === 0 ? (
           <EmptyState
             title={t("empty")}
@@ -90,7 +95,7 @@ export default async function ReleasesPage({ params }: Props) {
             })}
           </div>
         )}
-      </div>
+      </PageBody>
     </>
   );
 }

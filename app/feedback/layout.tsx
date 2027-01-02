@@ -5,7 +5,7 @@ import * as React from "react";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
-import { findUserById } from "@/lib/auth/user";
+import { findUserById, getUserTimeZone } from "@/lib/auth/user";
 import { getCtx } from "@/lib/permissions/ctx";
 import { avatarSrc } from "@/lib/profile/avatar";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -28,7 +28,11 @@ async function FeedbackShellLoader({ children }: { children: React.ReactNode }) 
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const [locale, nav] = await Promise.all([getLocale(), getTranslations("nav")]);
-  const [user, workspaces] = await Promise.all([findUserById(ctx.userId), workspaceService.listForUser(ctx)]);
+  const [user, workspaces, timeZone] = await Promise.all([
+    findUserById(ctx.userId),
+    workspaceService.listForUser(ctx),
+    getUserTimeZone(ctx.userId),
+  ]);
   const first = workspaces[0];
   const workspace = first
     ? { id: first.id, slug: first.slug, name: first.name, initials: first.name.slice(0, 2).toUpperCase(), iconKey: first.iconKey }
@@ -40,6 +44,7 @@ async function FeedbackShellLoader({ children }: { children: React.ReactNode }) 
         workspace={workspace}
         user={{ id: ctx.userId, name: user?.name ?? nav("guest"), email: user?.email, avatarUrl: avatarSrc(ctx.userId, user?.avatarKey) }}
         signedIn
+        timeZone={timeZone}
       >
         {children}
       </WorkspaceShell>

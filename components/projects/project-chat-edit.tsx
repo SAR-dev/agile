@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { MAX_QUESTION_CHARS } from "@/lib/ai/chat-limits";
 
 type Props = { text: string; onSave: (text: string) => void; onCancel: () => void };
 
@@ -37,7 +38,7 @@ export function ProjectChatEdit({ text, onSave, onCancel }: Props) {
         aria-describedby={noteId}
         // The panel reads this so Escape cancels the edit, not the panel.
         data-picker-open
-        maxLength={4000}
+        maxLength={MAX_QUESTION_CHARS}
         rows={3}
         value={value}
         onChange={(event) => setValue(event.target.value)}

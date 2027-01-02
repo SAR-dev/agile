@@ -13,7 +13,7 @@ const { createMeetingAction, push, toast } = vi.hoisted(() => ({
 
 vi.mock("@/app/actions/meetings", () => ({ createMeetingAction: (...args: unknown[]) => createMeetingAction(...args) }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }), useParams: () => ({ ws: "demo" }) }));
 vi.mock("next/link", () => ({
   default: ({ children, href, onClick }: { children: ReactNode; href: string; onClick?: (event: React.MouseEvent) => void }) => (
     <a href={href} onClick={onClick}>
@@ -40,6 +40,7 @@ function renderCreate() {
           { key: "ENG", name: "Engineering" },
         ]}
         members={[{ id: "u1", name: "Owner" }]}
+        creatorId="u1"
       />
     </NextIntlClientProvider>,
   );
@@ -70,13 +71,23 @@ const create = () =>
 beforeEach(() => {
   for (const fn of [createMeetingAction, push, toast.error, toast.success]) fn.mockReset();
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 describe("MeetingCreateClient", () => {
-  it("starts on the date the server passed and the first editable space", () => {
+  it("starts on the date the server passed, the first editable space, and the creator as attendee", () => {
     renderCreate();
     expect((screen.getByLabelText(en.meetings.date) as HTMLInputElement).value).toBe("2026-12-19");
     expect((screen.getByLabelText(en.meetings.space) as HTMLSelectElement).value).toBe("DOCS");
+    expect(screen.getByText("Owner")).toBeTruthy();
+  });
+
+  it("preselects the agenda space used last time", () => {
+    window.localStorage.setItem(`meeting-space:${WORKSPACE_ID}`, "ENG");
+    renderCreate();
+    expect((screen.getByLabelText(en.meetings.space) as HTMLSelectElement).value).toBe("ENG");
   });
 
   it("creates the meeting in the chosen space and opens it", async () => {
@@ -92,6 +103,7 @@ describe("MeetingCreateClient", () => {
         spaceKey: "ENG",
         title: "Weekly sync",
         meetingDate: "2026-12-19",
+        attendeeIds: ["u1"],
       }),
     );
     expect(toast.success).toHaveBeenCalledWith(en.meetings.created);

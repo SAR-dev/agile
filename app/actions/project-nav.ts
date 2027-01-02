@@ -10,7 +10,7 @@ import type { ProjectIconData } from "@/lib/projects/icons";
 import { setProjectSpaceSchema } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
 import { getScoped, starredNavRows } from "@/lib/projects/service";
-import { listActiveForWorkspace } from "@/lib/sprints/queries";
+import { getActiveSprint, listActiveForWorkspace } from "@/lib/sprints/queries";
 import { countTickets } from "@/lib/tickets/read-model";
 import { listSavedFilters } from "@/lib/tickets/saved-filters";
 import { listSpaces } from "@/lib/wiki/spaces";
@@ -32,7 +32,7 @@ export async function starredNavAction(input: unknown): Promise<
   ActionResult<{
     items: { id: string; label: string; href: string; kind: "project" | "space"; project?: ProjectIconData }[];
     /** Open (not archived) projects the caller can view, for the rail: starred first, then by key. */
-    projects: (ProjectIconData & { name: string })[];
+    projects: (ProjectIconData & { name: string; starred: boolean })[];
     /** Every visible project, for the sidebar title and breadcrumb icons. */
     icons: ProjectIconData[];
     /** Project name by key for every project the caller can view, for the project sidebar header. */
@@ -65,7 +65,13 @@ export async function starredNavAction(input: unknown): Promise<
     const railProjects = allProjects
       .filter((project) => !project.archivedAt)
       .sort((a, b) => Number(starredIds.has(b.id)) - Number(starredIds.has(a.id)))
-      .map((project) => ({ projectId: project.id, projectKey: project.key, iconKey: project.iconKey, name: project.name }));
+      .map((project) => ({
+        projectId: project.id,
+        projectKey: project.key,
+        iconKey: project.iconKey,
+        name: project.name,
+        starred: starredIds.has(project.id),
+      }));
     return {
       projects: railProjects,
       icons,
@@ -105,10 +111,15 @@ export async function myWorkspacesAction(): Promise<ActionResult<{ id: string; s
  * and project key, authorized through `getScoped`, and cheap enough to call once
  * per project navigation.
  */
-export async function projectNavAction(
-  input: unknown,
-): Promise<
-  ActionResult<{ canManageProject: boolean; triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] }>
+export async function projectNavAction(input: unknown): Promise<
+  ActionResult<{
+    canManageProject: boolean;
+    triageEnabled: boolean;
+    triageCount: number;
+    spaces: { key: string; name: string }[];
+    /** The running sprint for the sidebar's project card, or null. */
+    sprint: { name: string; startDate: string | null; endDate: string | null } | null;
+  }>
 > {
   return runAction(async () => {
     const data = projectNavSchema.parse(input);
@@ -117,7 +128,9 @@ export async function projectNavAction(
     const project = await getScoped(ctx, workspace.id, data.projectKey);
     const spaces = await listProjectSpaces(ctx, workspace.id, project.id);
     const triageCount = project.triageEnabled ? await countTickets(ctx, workspace.id, project.key, { inTriage: true }) : 0;
+    const active = await getActiveSprint(ctx, workspace.id, project.key);
     return {
+      sprint: active ? { name: active.name, startDate: active.startDate, endDate: active.endDate } : null,
       canManageProject: isProjectLead(ctx, workspace.id, project.id),
       triageEnabled: project.triageEnabled,
       triageCount,

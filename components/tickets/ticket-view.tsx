@@ -7,7 +7,7 @@ import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { runCustomActionAction } from "@/app/actions/automations";
 import { listActivityPageAction } from "@/app/actions/ticket-activity";
-import { toggleWatcherAction, updateTicketAction } from "@/app/actions/tickets";
+import { updateTicketAction } from "@/app/actions/tickets";
 import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
 import type { LoadOlderActivity } from "@/components/tickets/activity-log";
 import type { CommentData } from "@/components/tickets/comment-item";
@@ -22,8 +22,10 @@ import { TicketDevSection } from "@/components/tickets/ticket-dev-section";
 import { TicketDiscussionTabs } from "@/components/tickets/ticket-discussion-tabs";
 import { TicketHeader } from "@/components/tickets/ticket-header";
 import { TicketMentionedIn } from "@/components/tickets/ticket-mentioned-in";
+import { TicketPanelDetails } from "@/components/tickets/ticket-panel-details";
 import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
 import { TicketRelationsSection } from "@/components/tickets/ticket-relations-section";
+import { TicketWatchControl } from "@/components/tickets/ticket-watch-control";
 import { useTicketDescriptionDraft } from "@/components/tickets/use-ticket-description-draft";
 import { useTicketFileDrop } from "@/components/tickets/use-ticket-file-drop";
 import { formatMinutes, WorklogsSection } from "@/components/tickets/worklogs-section";
@@ -57,8 +59,10 @@ type Props = {
   /** Per-comment file limit from the admin upload settings (0 = unlimited). */
   commentMaxFiles?: number;
   devLinks?: import("@/lib/devlinks/service").DevLinkView[];
+  gitBranchTargets?: { id: string; label: string }[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
+  transitions?: import("@/lib/workspaces/transition-rules").TransitionRule[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
   releases?: import("@/lib/projects/releases").ReleaseView[];
   components?: import("@/lib/projects/components").ComponentView[];
@@ -77,6 +81,8 @@ type Props = {
   };
   /** Set by the full page: edge-to-edge layout with a resizable details column. */
   fullPage?: boolean;
+  /** Side panel header node that receives the ticket actions. */
+  actionsSlot?: HTMLElement | null;
 };
 
 /**
@@ -86,8 +92,8 @@ type Props = {
 
 /**
  * The ticket view itself: header, description, related sections, discussion tabs and
- * field column. Rendered by the full page and by the side sheet, so both show the
- * same thing.
+ * field column. The full page gets editable fields; the docked panel gets read-only
+ * detail rows while keeping the discussion interactive.
  */
 export function TicketView({
   ws,
@@ -108,13 +114,16 @@ export function TicketView({
   reactionEmojis,
   commentMaxFiles,
   devLinks = [],
+  gitBranchTargets = [],
   statuses,
+  transitions,
   types,
   fields,
   releases,
   components,
   discussion,
   fullPage = false,
+  actionsSlot,
 }: Props) {
   const { comments, members, viewerId, canModerate, nextCursor, focus, closedCount, canCloseOwn, canCloseOthers, pinned, canPin } =
     discussion;
@@ -124,7 +133,6 @@ export function TicketView({
   const terr = useTranslations("errors");
   const locale = useLocale();
   const refresh = useTicketRefresh();
-  const [watching, setWatching] = useState(ticket.watching);
   const key = formatTicketKey(ticket.projectKey, ticket.number);
   const branchCommand = createBranchCommand(members.find((member) => member.id === viewerId) ?? null, key, ticket.title);
   const description = useTicketDescriptionDraft({ ticket, descriptionContent, workspaceId, ticketKey: key });
@@ -176,7 +184,6 @@ export function TicketView({
       customActionBusyRef.current = false;
     }
   };
-  const [watchBusy, setWatchBusy] = useState(false);
   const saveTitle = async (title: string): Promise<boolean> => {
     try {
       const result = await updateTicketAction({ workspaceId, key, title });
@@ -187,99 +194,48 @@ export function TicketView({
       return false;
     }
   };
-  const toggleWatch = () => {
-    if (watchBusy) return;
-    const next = !watching;
-    setWatchBusy(true);
-    setWatching(next);
-    void toggleWatcherAction({ workspaceId, key })
-      .then((result) => {
-        if (!result.ok) {
-          setWatching(!next);
-          toast.error(result.error.message);
-          return;
-        }
-        toast.success(next ? t("watchingTicket") : t("stoppedWatching"));
-        refresh();
-      })
-      .catch(() => {
-        setWatching(!next);
-        toast.error(terr("unexpected"));
-      })
-      .finally(() => setWatchBusy(false));
-  };
-
-  return (
-    <div className={cn("flex flex-col", fullPage ? "flex-1" : "gap-4")}>
-      <TicketHeader
-        className={fullPage ? "px-5 pt-5" : undefined}
-        ws={ws}
-        workspaceId={workspaceId}
-        ticket={ticket}
-        ticketKey={key}
-        watching={watching}
-        watchDisabled={watchBusy}
-        onToggleWatch={toggleWatch}
-        customActions={customActions}
-        onRunCustomAction={runCustomAction}
-        onSaveTitle={saveTitle}
-        branchCommand={branchCommand}
-      />
-
-      {/* One mount: the fields and the main column share a grid (see TicketFieldsClient). */}
-      <TicketFieldsClient
-        workspaceId={workspaceId}
-        ticket={ticket}
-        people={people}
-        currentUserId={discussion.viewerId}
-        statuses={statuses}
-        types={types}
-        fields={fields}
-        releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === ticket.releaseId)}
-        components={components}
-        sprints={sprints}
-        labels={labels}
-        parents={parents}
-        canOverrideBlocked={canOverrideBlocked}
-        fullPage={fullPage}
-      >
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control */}
-        <div
-          className="relative flex min-w-0 flex-col gap-5"
-          onDragEnter={onDragEnter}
-          onDragOver={onDragOver}
-          onDragLeave={onDragLeave}
-          onDrop={onDrop}
-        >
-          {dropActive ? (
-            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary-subtle/70">
-              <span className="text-sm font-medium text-primary-strong">{t("dropToAttach", { key })}</span>
-            </div>
-          ) : null}
-          <div onClickCapture={onDescriptionImageClick}>
-            <TicketDescriptionSection
-              workspaceId={workspaceId}
-              ticketKey={key}
-              descriptionContent={descriptionContent}
-              currentDescription={ticket.description}
-              editing={description.editing}
-              dirty={description.dirty}
-              saving={description.saving}
-              draftStale={description.draftStale}
-              aiEnabled={aiEnabled}
-              onEdit={description.startEditing}
-              onCancel={description.cancelDescription}
-              onSave={description.saveDescription}
-              onOverwriteDraft={description.overwriteDraft}
-              onReady={description.handleEditorReady}
-              onChange={description.handleEditorChange}
-              onUploadImage={description.uploadDescriptionImage}
-              onImageRedacted={description.redactDescriptionImage}
-              onInsertAiDraft={description.insertAiDraft}
-              onReplaceAiDraft={description.replaceAiDraft}
-            />
-          </div>
-          <CollapsibleSectionGroup>
+  const mainColumn = (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control
+    <div
+      data-slot="ticket-main-column"
+      className="relative flex min-w-0 flex-col gap-5"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      {dropActive ? (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary-subtle/70">
+          <span className="text-sm font-medium text-primary-strong">{t("dropToAttach", { key })}</span>
+        </div>
+      ) : null}
+      <div onClickCapture={onDescriptionImageClick}>
+        <TicketDescriptionSection
+          workspaceId={workspaceId}
+          ticketKey={key}
+          descriptionContent={descriptionContent}
+          currentDescription={ticket.description}
+          editing={description.editing}
+          dirty={description.dirty}
+          saving={description.saving}
+          draftStale={description.draftStale}
+          aiEnabled={aiEnabled}
+          readOnly={!fullPage}
+          onEdit={description.startEditing}
+          onCancel={description.cancelDescription}
+          onSave={description.saveDescription}
+          onOverwriteDraft={description.overwriteDraft}
+          onReady={description.handleEditorReady}
+          onChange={description.handleEditorChange}
+          onUploadImage={description.uploadDescriptionImage}
+          onImageRedacted={description.redactDescriptionImage}
+          onInsertAiDraft={description.insertAiDraft}
+          onReplaceAiDraft={description.replaceAiDraft}
+        />
+      </div>
+      {fullPage ? (
+        <>
+          <CollapsibleSectionGroup compact={!fullPage}>
             <CollapsibleSection
               icon={CheckSquare}
               title={ts("title")}
@@ -305,7 +261,14 @@ export function TicketView({
                 />
               )}
             </CollapsibleSection>
-            <TicketRelationsSection ws={ws} workspaceId={workspaceId} ticket={ticket} />
+            <TicketRelationsSection
+              ws={ws}
+              workspaceId={workspaceId}
+              ticket={ticket}
+              parent={parents.find((entry) => formatTicketKey(entry.projectKey, entry.number) === ticket.parentKey)}
+              parents={parents}
+              canEdit={canEditChecklist}
+            />
             <TicketAttachmentsCollapsible attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
             <CollapsibleSection
               icon={Clock}
@@ -334,30 +297,90 @@ export function TicketView({
           ) : null}
           <TicketDevSection links={devLinks} workspaceId={workspaceId} ticketKey={key} canEdit={canEditChecklist} />
           <TicketMentionedIn ws={ws} pages={mentionedIn} />
-          <TicketDiscussionTabs
+        </>
+      ) : (
+        <TicketPanelDetails ws={ws} ticket={ticket} fields={fields} attachments={attachments} mentionedIn={mentionedIn} />
+      )}
+      <TicketDiscussionTabs
+        workspaceId={workspaceId}
+        ticketId={ticket.id}
+        ticketKey={key}
+        comments={comments}
+        members={members}
+        viewerId={viewerId}
+        canModerate={canModerate}
+        reactionEmojis={reactionEmojis}
+        maxFiles={commentMaxFiles}
+        nextCursor={nextCursor}
+        focus={focus}
+        closedCount={closedCount}
+        canCloseOwn={canCloseOwn}
+        canCloseOthers={canCloseOthers}
+        pinned={pinned}
+        canPin={canPin}
+        canComment={canCloseOwn}
+        events={events}
+        hasMoreEvents={hasMoreEvents}
+        loadOlderEvents={loadOlderEvents}
+      />
+    </div>
+  );
+
+  return (
+    <div className={cn("flex flex-col", fullPage ? "flex-1" : "gap-4")}>
+      <TicketHeader
+        className={fullPage ? "px-5 pt-5" : undefined}
+        ws={ws}
+        workspaceId={workspaceId}
+        ticket={ticket}
+        ticketKey={key}
+        panel={!fullPage}
+        actionsSlot={actionsSlot}
+        watchControl={
+          <TicketWatchControl
             workspaceId={workspaceId}
-            ticketId={ticket.id}
             ticketKey={key}
-            comments={comments}
-            members={members}
+            initialWatching={ticket.watching}
+            initialWatchers={ticket.watchers}
+            people={people}
             viewerId={viewerId}
-            canModerate={canModerate}
-            reactionEmojis={reactionEmojis}
-            maxFiles={commentMaxFiles}
-            nextCursor={nextCursor}
-            focus={focus}
-            closedCount={closedCount}
-            canCloseOwn={canCloseOwn}
-            canCloseOthers={canCloseOthers}
-            pinned={pinned}
-            canPin={canPin}
-            canComment={canCloseOwn}
-            events={events}
-            hasMoreEvents={hasMoreEvents}
-            loadOlderEvents={loadOlderEvents}
+            compact={!fullPage}
           />
-        </div>
-      </TicketFieldsClient>
+        }
+        customActions={customActions}
+        onRunCustomAction={runCustomAction}
+        onSaveTitle={saveTitle}
+        branchCommand={branchCommand}
+        gitBranchTargets={gitBranchTargets}
+        parents={parents}
+        // The same `ticket:edit` check that gates the checklist.
+        canEdit={canEditChecklist}
+        readOnlyTitle={!fullPage}
+      />
+      {fullPage ? (
+        <TicketFieldsClient
+          workspaceId={workspaceId}
+          ticket={ticket}
+          people={people}
+          currentUserId={discussion.viewerId}
+          statuses={statuses}
+          transitions={transitions}
+          types={types}
+          fields={fields}
+          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === ticket.releaseId)}
+          components={components}
+          sprints={sprints}
+          labels={labels}
+          parents={parents}
+          canOverrideBlocked={canOverrideBlocked}
+          fullPage
+          panel={false}
+        >
+          {mainColumn}
+        </TicketFieldsClient>
+      ) : (
+        mainColumn
+      )}
       {descImageItems.length > 0 ? (
         <Lightbox
           items={descImageItems}

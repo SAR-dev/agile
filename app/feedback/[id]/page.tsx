@@ -9,6 +9,7 @@ import { PhotoGrid } from "@/components/feedback/photo-grid";
 import { DeleteButton, StatusSelect } from "@/components/feedback/post-controls";
 import { ReplyForm } from "@/components/feedback/reply-form";
 import { VoteButton } from "@/components/feedback/vote-button";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -46,16 +47,19 @@ export default async function FeedbackPostPage({ params }: { params: Promise<{ i
   return (
     <>
       <ShellBreadcrumb items={[t("title"), post.title]} />
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-5">
-        <div>
+      <PageHeader
+        title={post.title}
+        singleRow
+        actions={
           <Button asChild variant="ghost" size="sm">
             <Link href="/feedback">
               <ArrowLeft className="size-4" />
               {t("back")}
             </Link>
           </Button>
-        </div>
-
+        }
+      />
+      <PageBody>
         <div className="rounded-lg border border-border bg-card">
           <article className="flex flex-col gap-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -67,13 +71,12 @@ export default async function FeedbackPostPage({ params }: { params: Promise<{ i
             </div>
             <div className="flex items-start gap-3">
               <VoteButton postId={post.id} title={post.title} votes={post.votes} voted={post.voted} />
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <h1 className="text-xl font-semibold break-words">{post.title}</h1>
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <p className="text-xs text-muted-foreground">{byline(post.authorName, post.createdAt)}</p>
+                <LinkifiedText text={post.body} />
+                <PhotoGrid photos={post.photos} />
               </div>
             </div>
-            <LinkifiedText text={post.body} />
-            <PhotoGrid photos={post.photos} />
             {admin || post.authorId === ctx.userId ? (
               <div className="flex justify-end">
                 <DeleteButton target={{ postId: post.id }} />
@@ -117,7 +120,7 @@ export default async function FeedbackPostPage({ params }: { params: Promise<{ i
           <ReplyForm postId={post.id} limits={limits} />
         </div>
         <p className="text-xs text-muted-foreground">{t("privacyNotice")}</p>
-      </div>
+      </PageBody>
     </>
   );
 }

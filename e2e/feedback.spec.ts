@@ -7,10 +7,7 @@ test("a signed-in user posts feedback with a photo, votes, replies and deletes i
   await signIn(context, baseURL ?? "http://localhost:4000");
   const title = `Board drag is slow ${Date.now()}`;
 
-  await gotoReady(page, "/account/profile");
-  await page.getByRole("button", { name: /^Account/ }).click();
-  await page.getByRole("menuitem", { name: "Feedback" }).click();
-  await expect(page).toHaveURL(/\/feedback$/);
+  await gotoReady(page, "/feedback");
   await expect(page.getByText("Do not share private or confidential data")).toBeVisible();
 
   await page.getByRole("button", { name: "New post" }).click();

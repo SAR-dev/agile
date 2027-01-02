@@ -5,12 +5,12 @@ import { ticketTypes as IT, statusTransitions as ST, statuses as STATUSES } from
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
-import type { Tx } from "@/lib/tickets/types";
 
 /** Ticket fields a transition may require to hold a value before the status may change (D2). */
 export { TRANSITION_REQUIRED_FIELDS, type TransitionRequiredField } from "./transition-required-fields";
 
 import { TRANSITION_REQUIRED_FIELDS } from "./transition-required-fields";
+import { syncTypeWorkflow } from "./workflow-legacy";
 
 export type StatusTransitionView = {
   id: string;
@@ -109,15 +109,8 @@ export async function setTransitions(
     if (normalized.length > 0) {
       await tx.insert(ST).values(normalized.map((edge) => ({ workspaceId, typeId: type.id, ...edge })));
     }
+    await syncTypeWorkflow(tx, workspaceId, type.id, normalized);
   });
   const all = await listTransitions(ctx, workspaceId);
   return all.filter((row) => row.typeId === type.id);
-}
-
-/** Raw edges for one type, callable inside the update() transaction (D2 enforcement). */
-export async function transitionsForType(tx: Tx, typeId: string) {
-  return tx
-    .select({ fromStatusId: ST.fromStatusId, toStatusId: ST.toStatusId, requiredFields: ST.requiredFields })
-    .from(ST)
-    .where(eq(ST.typeId, typeId));
 }

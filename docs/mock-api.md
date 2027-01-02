@@ -6,6 +6,8 @@ In production the endpoint returns 404 unless `ALLOW_MOCK_API=1` is set, since i
 
 Workspace and project keys follow the same rules as the real API: `demo` resolves to `acme`, `DEMO` to `ENG`, and `DOCS` to `AUTH`. Searches are substring-only (JQL is not parsed).
 
+The `tickets` list also carries `gitStatus`, the PR/MR icon shown on board cards.
+
 ## Endpoint examples
 
 ```text
@@ -78,6 +80,6 @@ Workspace and project keys follow the same rules as the real API: `demo` resolve
 - **Personal iCalendar feed** (`/api/feed/<token>.ics`), whose token is a per-user credential rather than fixture data.
 - **Feedback board** (`/feedback`), which belongs to no workspace and is mostly mutations.
 - **Saved AI chats**, which are private per-user data.
-- **Personal to-dos** (`/w/[ws]/todos`), **Day plan** (`/w/[ws]/day-plan`) and **Team now** (`/w/[ws]/team-now`), for the same reason.
+- **Day plan** (`/w/[ws]/day-plan`, including its Team tab), for the same reason.
 
 Known fixture gaps to fill when next touching those areas: ticket relations/links and activity feed, per-sprint burndown series and scope changes, wiki page comments/reactions/backlinks, notification preferences, workspace AI settings, and account 2FA/preference fields on `Person`.

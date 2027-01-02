@@ -2,11 +2,11 @@ import { FileText } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { lozengeVariants } from "@/components/ui/lozenge";
+import { lozengeVariants } from "@/components/ui/lozenge-variants";
 import { LabelActions } from "@/components/wiki/label-actions";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -52,9 +52,8 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("wiki"), space.name, t("labels")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("labels")} meta={t("labelsHint", { space: space.name })} />
-
+      <PageHeader title={t("labels")} meta={t("labelsHint", { space: space.name })} />
+      <PageBody>
         {labels.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-3 py-6 text-sm text-muted-foreground">
             <p>{t("noLabelsInSpace")}</p>
@@ -66,7 +65,7 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
           <>
             <form action={`${base}/labels`} className="flex items-center gap-2">
               <Input name="q" defaultValue={query} placeholder={t("filterLabels")} aria-label={t("filterLabels")} className="h-8 w-64" />
-              <Button type="submit" size="sm" variant="secondary">
+              <Button type="submit" variant="secondary">
                 {t("search")}
               </Button>
             </form>
@@ -130,7 +129,7 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
         ) : labels.length > 0 ? (
           <p className="text-sm text-muted-foreground">{t("chooseLabel")}</p>
         ) : null}
-      </div>
+      </PageBody>
     </>
   );
 }

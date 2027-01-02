@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -32,15 +32,21 @@ export default async function WorkspacePickerPage() {
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, PICKER_NAMESPACES)}>
       <div className="flex min-h-screen flex-col bg-background">
         <SiteNavbar signedIn={Boolean(ctx)} />
-        <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 p-5">
-          <PageHeader title={nav("yourWorkspaces")} meta={admin ? t("pickerMetaAdmin") : t("pickerMetaChoose")} />
-          {admin ? (
-            <Button asChild variant="secondary">
-              <Link href="/admin">
-                {t("systemAdminOverview")} <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          ) : null}
+        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-5">
+          <PageHeader
+            title={nav("yourWorkspaces")}
+            meta={admin ? t("pickerMetaAdmin") : t("pickerMetaChoose")}
+            actions={
+              admin ? (
+                <Button asChild variant="secondary" size="sm">
+                  <Link href="/admin">
+                    <ShieldCheck className="size-4" aria-hidden="true" />
+                    {t("systemAdminOverview")}
+                  </Link>
+                </Button>
+              ) : null
+            }
+          />
           {!ctx ? (
             <EmptyState
               title={t("signInToSee")}

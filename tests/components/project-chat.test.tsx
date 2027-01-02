@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectChat } from "@/components/projects/project-chat";
 import { ProjectChatActions } from "@/components/projects/project-chat-actions";
 import { type ProjectChatMessage, ProjectChatProvider } from "@/components/projects/project-chat-provider";
+import { ProjectChatTitle } from "@/components/projects/project-chat-title";
 import en from "@/messages/en.json";
 
 const stopSpy = vi.fn();
@@ -118,7 +120,14 @@ function Wrapper({ showChat = true, sampleTicketKey = "ENG-12" }: { showChat?: b
     <NextIntlClientProvider locale="en" messages={en}>
       <ProjectChatProvider workspaceId="w1" workspaceSlug="demo" projectKey="ENG" projectId="p1" locale="en">
         <ProjectChatActions />
-        {showChat ? <ProjectChat sampleTicketKey={sampleTicketKey} /> : <div>Other view</div>}
+        {showChat ? (
+          <>
+            <ProjectChatTitle />
+            <ProjectChat sampleTicketKey={sampleTicketKey} />
+          </>
+        ) : (
+          <div>Other view</div>
+        )}
       </ProjectChatProvider>
     </NextIntlClientProvider>
   );
@@ -192,9 +201,11 @@ describe("ProjectChat & ProjectChatProvider", () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete chat" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(await screen.findByText("Couldn't delete the chat. Please try again.")).toBeTruthy();
+    const failed = vi.spyOn(toast, "error");
+    fireEvent.keyDown(screen.getByRole("button", { name: "More options" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete chat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledWith("Couldn't delete the chat. Please try again."));
     expect(screen.getByText("Newest answer")).toBeTruthy();
   });
 
@@ -233,16 +244,16 @@ describe("ProjectChat & ProjectChatProvider", () => {
     expect(screen.queryByRole("link", { name: "OTHER-9" })).toBeNull();
   });
 
-  it("sends a suggestion on click, and does not submit on the Enter that confirms IME input", async () => {
+  it("fills the box from a suggestion, and does not submit on the Enter that confirms IME input", async () => {
     render(<Wrapper />);
     fireEvent.click(await screen.findByRole("button", { name: "Summarize ENG-12." }));
-    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ text: "Summarize ENG-12." }));
-
     const box = screen.getByPlaceholderText("Ask about this project…") as HTMLTextAreaElement;
+    expect(box.value).toBe("Summarize ENG-12.");
+    expect(sendSpy).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: "こんにちは" } });
     // keyCode 229 is the keydown a browser sends right after an IME conversion is confirmed.
     fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
-    expect(sendSpy).toHaveBeenCalledTimes(1);
+    expect(sendSpy).not.toHaveBeenCalled();
     fireEvent.keyDown(box, { key: "Enter" });
     expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ text: "こんにちは" }));
   });
@@ -252,7 +263,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     chatState.status = "streaming";
     render(<Wrapper />);
     expect(await screen.findByText("Thinking…")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(stopSpy).toHaveBeenCalled();
   });

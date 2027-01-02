@@ -163,10 +163,6 @@ export function textContent(node: HtmlNode): string {
   return node.type === "text" ? node.text : node.children.map(textContent).join("");
 }
 
-export function findChild(node: HtmlElement, tag: string): HtmlElement | undefined {
-  return node.children.find((child): child is HtmlElement => child.type === "element" && child.tag === tag);
-}
-
 export function toHtml(node: HtmlNode): string {
   if (node.type === "text") return escapeText(node.text);
   if (node.tag === "#root") return node.children.map(toHtml).join("");

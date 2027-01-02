@@ -51,8 +51,11 @@ export default async function ProjectLayout({
         imageUploads={Boolean(aiConfig?.supportsImages)}
         user={user ? { id: ctx.userId, name: user.name, avatarUrl: avatarSrc(ctx.userId, user.avatarKey) } : undefined}
       >
-        {aiEnabled ? <ProjectChatPanel workspaceSlug={workspace.slug} projectKey={project.key} /> : null}
-        {children}
+        {aiEnabled ? <ProjectChatPanel workspaceSlug={workspace.slug} projectKey={project.key} projectName={project.name} /> : null}
+        {/* Lets PageBody hold a minimum width on project pages, and scroll once the column is narrower. */}
+        <div data-project-pages className="@container w-full min-w-0">
+          {children}
+        </div>
       </ProjectChatLayout>
     );
   }

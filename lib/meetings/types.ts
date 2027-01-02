@@ -1,4 +1,6 @@
 import type { AttachmentView } from "@/lib/attachments/types";
+import type { MeetingPlaceView } from "@/lib/places/types";
+import type { RecurrenceFrequency } from "./recurrence";
 
 export type MeetingAttendeeView = { id: string; name: string; avatarUrl?: string | null };
 
@@ -18,6 +20,10 @@ export type MeetingActionItemView = {
   /** The ticket created from this item, once converted. */
   /** A ticket exists but the viewer may not see its project; `ticket` is null. */
   ticketHidden: boolean;
+  /** Ticked off by hand (unconverted items only). */
+  completed?: boolean;
+  /** Copied into the next meeting: read-only here and not counted. */
+  carriedOver?: boolean;
   ticket: { key: string; projectKey: string; number: number; title: string; category: "todo" | "doing" | "done" } | null;
 };
 
@@ -42,7 +48,9 @@ export type MeetingListItemView = {
   /** Timed start (ISO instant) or null for an all-day meeting (idea F). */
   startsAt: string | null;
   durationMinutes: number | null;
+  /** Free-text location; null when the meeting is in a listed place. */
   location: string | null;
+  place: MeetingPlaceView | null;
   videoUrl: string | null;
   kind: MeetingKind;
   archivedAt: string | null;
@@ -53,7 +61,14 @@ export type MeetingListItemView = {
   attachmentCount: number;
 };
 
+export type MeetingSeriesLink = { id: string; title: string; meetingDate: string };
+export type MeetingSeriesView = { previous: (MeetingSeriesLink & { outcomes?: string | null }) | null; next: MeetingSeriesLink | null };
+
 export type MeetingDetailView = MeetingListItemView & {
+  /** Set on an occurrence of a repeating meeting. */
+  recurrence?: { frequency: RecurrenceFrequency } | null;
+  /** Neighbours in a "Create next" chain, or in a repeating series. */
+  series?: MeetingSeriesView;
   outcomes: string | null;
   actionItems: MeetingActionItemView[];
   /** Ready files, oldest first. Viewing is open to anyone who can see the meeting; the page decides who may add or remove. */
@@ -73,3 +88,14 @@ export type MeetingUpdateResult = MeetingDetailView & { agendaSynced: boolean };
 
 /** `createTicketFromActionItem` result: `assigneeDropped` when the item's assignee was no longer eligible at conversion. */
 export type MeetingConversionResult = MeetingDetailView & { assigneeDropped?: boolean };
+
+export type SuggestedTopic = { number: number; key: string; title: string };
+
+/** Tickets offered as agenda topics of a project-tagged meeting. */
+export type AgendaSuggestionsView = {
+  /** The project is restricted, so the agenda page may reach people who cannot see its tickets. */
+  widerAudience: boolean;
+  blocked: SuggestedTopic[];
+  overdue: SuggestedTopic[];
+  done: SuggestedTopic[];
+};

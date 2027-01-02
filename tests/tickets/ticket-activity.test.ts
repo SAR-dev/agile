@@ -131,6 +131,88 @@ describe("activityFrom", () => {
   });
 });
 
+describe("activityFrom additional event kinds", () => {
+  it("words every event kind that carries its own sentence", () => {
+    expect(words(event("comment_added", {}))).toBe("commented");
+    expect(words(event("link_added", { ticketKey: "ENG-7" }))).toBe("linked ENG-7");
+    expect(words(event("link_added", {}))).toBe("linked an ticket");
+    expect(words(event("link_removed", { ticketKey: "ENG-7" }))).toBe("unlinked ENG-7");
+    expect(words(event("link_removed", {}))).toBe("unlinked an ticket");
+    expect(words(event("attachment_added", { filename: "spec.pdf" }))).toBe("attached spec.pdf");
+    expect(words(event("attachment_added", {}))).toBe("attached a file");
+    expect(words(event("worklog_added", { minutes: 90 }))).toBe("logged 1h 30m");
+    expect(words(event("worklog_removed", { minutes: 45 }))).toBe("removed 45m of logged time");
+    expect(words(event("worklog_added", {}))).toBe("updated this ticket");
+    expect(words(event("checklist_changed", { action: "added", label: "Step 1" }))).toContain("Step 1");
+    expect(words(event("checklist_changed", { action: "removed", label: "Step 1" }))).toContain("Step 1");
+    expect(words(event("checklist_changed", { action: "moved", label: "Step 1" }))).toContain("Step 1");
+    expect(words(event("checklist_changed", { action: "toggled", label: "Step 1", done: true }))).toContain("checked off");
+    expect(words(event("checklist_changed", { action: "toggled", label: "Step 1", done: false }))).toContain("unchecked");
+    expect(words(event("checklist_changed", { action: "other", label: "Step 1" }))).toContain("Step 1");
+    expect(words(event("dev_link_added", { title: "PR #1" }))).toContain("PR #1");
+    expect(words(event("dev_link_removed", {}))).toContain("a development link");
+    expect(words(event("dev_link_updated", { title: "PR #2" }))).toContain("PR #2");
+  });
+
+  it("marks standalone entries for creation, deletion and comment-thread events", () => {
+    const events = [
+      event("created", {}, {}, "1"),
+      event("deleted", { to: false }, {}, "2"),
+      event("comment_resolved", { commentId: GONE }, {}, "3"),
+      event("field_changed", { field: "priority", from: "low", to: "high" }, {}, "4"),
+    ];
+    const entries = activityFrom(events, [], "en", t, te);
+    expect(entries.map((entry) => entry.standalone)).toEqual([true, true, true, undefined]);
+    expect(entries[1]?.action).toBe("restored this ticket");
+  });
+
+  it("formats boolean, number and array payload values without leaking ids", () => {
+    expect(words(event("field_changed", { field: "title", to: true }))).toContain("yes");
+    expect(words(event("field_changed", { field: "title", to: false }))).toContain("no");
+    expect(words(event("field_changed", { field: "estimate", to: 5 }))).toContain("5");
+    expect(words(event("field_changed", { field: "title", to: [] }))).toContain("none");
+    expect(words(event("field_changed", { field: "title", to: ["alpha", "beta"] }))).toContain("alpha, beta");
+    const long = words(event("field_changed", { field: "title", to: ["a".repeat(40), "b".repeat(40)] }));
+    expect(long).toContain("…");
+  });
+
+  it("translates every status, priority and type enum key", () => {
+    for (const value of [
+      "todo",
+      "in_progress",
+      "done",
+      "highest",
+      "high",
+      "medium",
+      "low",
+      "lowest",
+      "story",
+      "bug",
+      "task",
+      "epic",
+      "subtask",
+    ]) {
+      expect(words(event("field_changed", { field: "status", to: value }))).not.toContain(value);
+    }
+    expect(words(event("field_changed", { field: "status", to: "in_review" }))).toContain("In review");
+  });
+
+  it("handles a field change with no before value or no after value", () => {
+    expect(words(event("field_changed", { field: "priority", to: "high" }))).toBe("changed Priority High");
+    expect(words(event("field_changed", { field: "priority", from: "low" }))).toBe("changed Priority");
+    expect(words(event("field_changed", { field: "description", from: "a", to: "b" }))).toBe("edited the description");
+    expect(words(event("field_changed", { field: "rank", from: 1, to: 2 }))).toBe("changed Rank");
+  });
+
+  it("falls back to a readable label for unknown and custom fields", () => {
+    expect(words(event("field_changed", { field: "some_custom_key", to: "value" }))).toContain("Some custom key");
+    expect(words(event("field_changed", { field: "custom:urgency", label: "Urgency", to: "High" }))).toContain("Urgency");
+    expect(words(event("field_changed", { field: "custom:urgency", to: "High" }))).toContain("Urgency");
+    expect(words(event("field_changed", { field: "triage", to: false }))).toBe("triaged this ticket");
+    expect(words(event("unknown_event", {}))).toBe("updated this ticket");
+  });
+});
+
 describe("eventRefs", () => {
   it("collects the ids a payload names", () => {
     expect(eventRefs("field_changed", { field: "sprintId", from: SPRINT_A, to: SPRINT_B })).toEqual([
