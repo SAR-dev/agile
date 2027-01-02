@@ -7,7 +7,7 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("A ticket tracker and wiki you can make your own");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan the work. Keep the knowledge.");
 
   // No public signup: the one account call to action is Sign in, never signup.
   await expect(page.getByRole("link", { name: /sign up|create account|get started|register/i })).toHaveCount(0);
@@ -31,9 +31,9 @@ test("the docs site is public, shares the homepage header, and switches language
 
 test("section links scroll within the page and do not leave it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Explore the features" }).click();
+  await page.getByRole("link", { name: "See what’s built in" }).click();
   await expect(page).toHaveURL(/\/#features$/);
-  await expect(page.getByRole("heading", { name: "Everything your sprint needs." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What’s built in" })).toBeVisible();
 });
 
 test("a signed-in person skips the marketing page", async ({ context, page, baseURL }) => {
@@ -79,9 +79,9 @@ test("the top-bar workspace name links back to the workspace home", async ({ con
   await expect(page).toHaveURL(/\/w\/demo(\/|$)/);
 });
 
-test("the Day plan section says what it does, down to the daily report", async ({ page }) => {
+test("the contact step and the guides are reachable from the page", async ({ page }) => {
   await page.goto("/");
-  const section = page.locator("#day-plan");
-  await expect(section.getByRole("heading", { level: 2 })).toContainText("Your daily report writes itself");
-  await expect(section.getByRole("listitem")).toContainText(["Add your tasks", "Press Start", "Get your report"]);
+  const contactEmail = process.env.CONTACT_EMAIL ?? "contact@example.com";
+  await expect(page.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", `mailto:${contactEmail}`);
+  await expect(page.getByRole("link", { name: /^Docker guide/ })).toHaveAttribute("href", "/docs/docker");
 });

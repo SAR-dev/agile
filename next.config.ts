@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/docs/screenshots/\\[name\\]": ["./docs/screenshots/*.png"],
     "/docs": ["./docs/**/*.md"],
-    "/docs/\\[slug\\]": ["./docs/**/*.md"],
+    "/docs/**": ["./docs/**/*.md"],
     // The AI chat answers app questions from these (lib/ai/app-docs.ts).
     "/api/projects/chat": ["./docs/user-guide.md", "./docs/ja/user-guide.md", "./docs/behavior-reference.md"],
     // Imported by name inside a worker (lib/ai/chat-pdf.ts), which tracing cannot see.

@@ -43,7 +43,10 @@ const otherReportViews = REPORT_VIEWS.map((view) => view.id).filter((id) => id !
 export const ROUTES: readonly string[] = [
   "/",
   "/docs",
-  ...docSlugs().map((slug) => `/docs/${slug}`),
+  // Top-level docs only: the architecture guide parts share one page layout.
+  ...docSlugs()
+    .filter((slug) => !slug.includes("/"))
+    .map((slug) => `/docs/${slug}`),
   "/showcase",
   "/login",
   `/login/code?email=${encodeURIComponent(email)}`,

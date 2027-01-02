@@ -1,31 +1,32 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import { DocArticle } from "@/components/docs/doc-article";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { renderDocMarkdown } from "@/lib/docs/render";
-import { docSlugs, readDoc } from "@/lib/docs/site";
+import { docFile, docSlugs, readDoc } from "@/lib/docs/site";
 
 export const instant = false;
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string[] }> };
 
 export function generateStaticParams() {
-  return docSlugs().map((slug) => ({ slug }));
+  return docSlugs().map((slug) => ({ slug: slug.split("/") }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const [{ slug }, locale] = await Promise.all([params, getLocale()]);
-  const doc = readDoc(slug, locale);
+  const doc = readDoc(slug.join("/"), locale);
   return { title: doc?.title ?? "Docs" };
 }
 
 /** One documentation page, in the viewer's language with an English fallback. */
 export default async function DocPage({ params }: Props) {
   const [{ slug }, locale] = await Promise.all([params, getLocale()]);
-  const doc = readDoc(slug, locale);
+  const doc = readDoc(slug.join("/"), locale);
   if (!doc) notFound();
   const t = await getTranslations("docsSite");
-  const html = renderDocMarkdown(doc.markdown);
+  const html = renderDocMarkdown(doc.markdown, docFile(doc.slug));
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -42,9 +43,7 @@ export default async function DocPage({ params }: Props) {
         {doc.stale ? (
           <p className="rounded-md bg-panel-warning-bg px-3 py-1.5 text-xs text-panel-warning-fg">{t("staleTranslation")}</p>
         ) : null}
-        {/* The HTML comes from renderDocMarkdown over trusted repository files, with dangerous tags stripped. */}
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: docs/*.md are trusted repository files */}
-        <article className="wiki-prose" dangerouslySetInnerHTML={{ __html: html }} />
+        <DocArticle html={html} />
       </main>
     </div>
   );

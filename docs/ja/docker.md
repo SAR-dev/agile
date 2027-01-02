@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: fa09c4f78c50d25444c57ee28efd8660738981e9830a0f72d12c1a5b43823f8f
+source_hash: 064b0b62bdaf53114caa00702c0dc5d868a1b4dfdc24f5dfc0dc6017f5bf4402
 ---
 
 # Docker で Agile を動かす
@@ -175,7 +175,7 @@ chmod 600 .env.production secrets/pg_password
 | `DIAGRAMS_URL` | `https://diagrams.<domain>`（図の編集に必須） |
 | `TRUST_PROXY` | プロキシが `X-Forwarded-For` を上書きする場合のみ `1`。それ以外は `0` |
 
-任意のブランディング変数（`APP_NAME`、`APP_TAGLINE`、`APP_LOGO_URL`、`APP_PRIMARY_COLOR`）は今でもあとでも設定できます。
+任意のブランディング変数（`APP_NAME`、`APP_TAGLINE`、`APP_LOGO_URL`、`APP_PRIMARY_COLOR`）と `CONTACT_EMAIL`（ランディングページの問い合わせ先）は今でもあとでも設定できます。
 
 > `NODE_ENV=production` を維持してください。上書きするプロキシなしでアプリを直接公開する場合は、`TRUST_PROXY=0` のままにしてください。この場合、アドレス単位のレート制限は適用されないため、本番環境ではリバースプロキシを前段に置き、`TRUST_PROXY=1` を設定してください。
 
@@ -261,6 +261,7 @@ curl -fsS https://<domain>/api/health
 | `APP_TAGLINE` | タイトル/メタデータのタグライン | 120 文字まで | 組み込みの既定値 |
 | `APP_LOGO_URL` | ナビバー/サインインに表示されるロゴ | 同一サイト内のパス、またはアプリ/ファイルのオリジン上の URL | `/logo.svg` |
 | `APP_PRIMARY_COLOR` | ボタン/リンク/フォーカス/テーマの色 | `#rrggbb` | `#0f766e` |
+| `CONTACT_EMAIL` | 公開ランディングページの問い合わせ先 | 有効なメールアドレス | `contact@example.com` |
 
 ロゴを `./branding/` に置き（例: `branding/logo.svg`）、`APP_LOGO_URL=/branding/logo.svg` を設定して、app のコンテナを作り直します:
 

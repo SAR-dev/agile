@@ -110,6 +110,9 @@ const schema = z.object({
       .trim()
       .regex(/^#[0-9a-fA-F]{6}$/),
   ),
+  // Public contact address shown on the marketing landing page. Environment-owned
+  // so one image can serve multiple operators without rebuilding (runtime branding).
+  CONTACT_EMAIL: z.string().trim().email().default("contact@example.com"),
   // Only enable when the app is exclusively behind your own proxy, which overwrites
   // X-Forwarded-For. Otherwise the app ignores the client-controllable header.
   TRUST_PROXY: z

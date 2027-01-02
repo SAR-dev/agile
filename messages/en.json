@@ -5741,62 +5741,90 @@
     },
     "home": {
       "title": "Plan the work. Keep the knowledge.",
-      "text": "{appName} brings planning, management, documentation and team management into one workspace that runs on your own server.",
-      "problems": {
-        "planning": {
-          "title": "Planning",
-          "text": "Sprints, a ranked backlog, a drag-and-drop board and a roadmap show what’s next."
-        },
-        "management": {
-          "title": "Management",
-          "text": "Releases, meetings, action items and reports keep delivery moving."
-        },
-        "documentation": {
-          "title": "Documentation",
-          "text": "A wiki with drafts, version history and page permissions, linked to your tickets."
-        },
-        "team": {
-          "title": "Team management",
-          "text": "Invite people, set roles, limit project access and balance workload."
+      "text": "Tickets, sprints and a wiki in one workspace that runs on your own server.",
+      "runCta": "Run it on your server",
+      "builtCta": "See what’s built in",
+      "board": {
+        "title": "Sprint 7 board",
+        "todo": "To do",
+        "progress": "In progress",
+        "done": "Done",
+        "cards": {
+          "export": "Export reports as CSV",
+          "reminder": "Invite reminder email",
+          "sso": "Add single sign-on",
+          "search": "Faster search results",
+          "backups": "Nightly backups",
+          "japanese": "Japanese search"
         }
       },
-      "chooseTitle": "Why you should choose it",
-      "choose": {
-        "data": "Your data stays on your server.",
-        "linked": "Tickets and wiki live together, so decisions don’t get lost.",
-        "invite": "Nobody gets in without an invitation.",
-        "language": "Your team can work in English or Japanese.",
-        "ai": "You choose whether to use AI, and which server it talks to."
+      "wiki": {
+        "label": "Wiki page",
+        "title": "How sign-in works",
+        "text": "We keep accounts invitation-only. Single sign-on is optional and never creates a new user.",
+        "tracked": "The work is tracked in <ticket>ENG-14</ticket>, so anyone opening the ticket finds this decision."
       },
-      "avoidTitle": "Why you shouldn’t",
-      "avoid": {
-        "hosted": "You want a hosted service. Here, you run the server, updates and backups.",
-        "editing": "You need to type in the same document together in real time.",
-        "offline": "You need offline editing or native mobile apps.",
-        "signup": "You want public sign-up or a plugin marketplace.",
-        "ai": "You expect AI out of the box. You bring your own provider."
+      "bandCaption": "A ticket and the page that explains it stay linked, so decisions don’t get lost.",
+      "stepsTitle": "Running it takes three steps",
+      "steps": {
+        "reach": {
+          "title": "1. Reach out to us",
+          "text": "Tell us about your team."
+        },
+        "image": {
+          "title": "2. Get the Docker image",
+          "text": "The app and its deployment files come together."
+        },
+        "run": {
+          "title": "3. Run it",
+          "text": "Start it with Docker Compose on your own server."
+        }
+      },
+      "contact": "Contact us",
+      "teamTitle": "One workspace for the whole team",
+      "team": {
+        "plan": {
+          "title": "Plan the sprint",
+          "text": "Ranked backlog, drag-and-drop board and a roadmap that show what’s next."
+        },
+        "delivery": {
+          "title": "Keep delivery moving",
+          "text": "Releases, meetings, action items and reports."
+        },
+        "docs": {
+          "title": "Write it down once",
+          "text": "A wiki with drafts, version history and page permissions, linked to your tickets."
+        },
+        "people": {
+          "title": "Run the team",
+          "text": "Invite people, set roles, limit project access and balance workload."
+        }
       },
       "builtTitle": "What’s built in",
       "built": {
         "tickets": {
           "title": "Tickets",
-          "text": "Custom types, fields and workflows, checklists, worklogs, bulk edit and CSV export."
+          "text": "Custom types, fields and workflows, checklists, worklogs, CSV export."
         },
         "search": {
           "title": "Search",
-          "text": "Full-text and Japanese search, command palette and keyboard shortcuts."
+          "text": "Full-text and Japanese search, command palette, shortcuts."
+        },
+        "calendar": {
+          "title": "Calendar",
+          "text": "Due dates and meetings in a month view, plus a personal iCal feed."
         },
         "reports": {
           "title": "Reports",
-          "text": "Burndown, velocity, cumulative flow, cycle time and workload."
+          "text": "Burndown, velocity, cumulative flow, cycle time, workload."
         },
         "automations": {
           "title": "Automations",
-          "text": "15 triggers, 16 actions, 12 starter recipes and dry runs."
+          "text": "18 triggers, 16 actions, 14 starter recipes and dry runs."
         },
         "integrations": {
           "title": "Integrations",
-          "text": "REST API, signed webhooks, GitHub and GitLab, plus Slack, Discord and Teams messages."
+          "text": "REST API, signed webhooks, GitHub, GitLab, Slack, Discord, Teams."
         },
         "ai": {
           "title": "Your own AI",
@@ -5804,23 +5832,96 @@
         },
         "security": {
           "title": "Security",
-          "text": "Email codes, optional SSO and two-factor sign-in, virus-scanned uploads."
+          "text": "Email codes, optional SSO and 2FA, virus-scanned uploads."
         },
         "personal": {
-          "title": "Personal planning",
-          "text": "Day plan with timers and notes."
+          "title": "Day plan",
+          "text": "Personal planning with timers and notes."
         },
         "importer": {
           "title": "Moving in",
           "text": "Command-line importer for Jira and Confluence."
         }
       },
-      "testsTitle": "Test scores",
+      "chooseTitle": "Yours to run",
+      "choose": {
+        "data": "Your data stays on your server.",
+        "invite": "Nobody gets in without an invitation.",
+        "language": "Work in English or Japanese.",
+        "ai": "You choose whether to use AI, and which server it talks to."
+      },
+      "avoidTitle": "Probably not for you if",
+      "avoid": {
+        "hosted": "You want a hosted service. You run the server, updates and backups.",
+        "editing": "You need real-time co-editing.",
+        "offline": "You need offline editing or native mobile apps.",
+        "signup": "You want public sign-up or a plugin marketplace."
+      },
+      "archTitle": "Simple to run, easy to follow",
+      "archText": "An app, a worker, PostgreSQL and file storage, behind your HTTPS proxy.",
+      "arch": {
+        "browser": {
+          "title": "Browser",
+          "text": "Your team"
+        },
+        "proxy": {
+          "title": "HTTPS proxy",
+          "text": "Public entry"
+        },
+        "app": {
+          "title": "App",
+          "text": "Next.js"
+        },
+        "worker": {
+          "title": "Worker",
+          "text": "Background jobs"
+        },
+        "db": {
+          "title": "PostgreSQL",
+          "text": "Data and job queue"
+        },
+        "storage": {
+          "title": "RustFS",
+          "text": "S3 file storage"
+        },
+        "smtp": {
+          "title": "SMTP server",
+          "text": "Email"
+        },
+        "ai": {
+          "title": "AI server",
+          "text": "Optional, yours"
+        },
+        "label": "Browser to HTTPS proxy to the app and file storage; the app and worker share PostgreSQL and storage, and the worker sends email"
+      },
+      "testsTitle": "Tested, with the numbers",
       "unit": "unit and integration tests passed, 0 failed",
-      "e2e": "end-to-end tests passed, 1 skipped",
+      "e2e": "end-to-end tests passed, 0 failed, 1 skipped",
       "coverage": "line coverage",
       "testsNote": "Recorded {date}. Statements 82.74%, branches 74.04%, functions 79.61%. End-to-end tests run locally, not in CI.",
-      "problemsTitle": "Four problems it solves"
+      "feedbackTitle": "Always getting better",
+      "feedbackText": "Found a bug or missing something? The built-in feedback page lets your team report it or request a feature, vote and reply. We keep improving the product.",
+      "docsTitle": "Read the docs before you decide",
+      "docsText": "Setup, daily use and the design are all written down. Start wherever you like.",
+      "guides": {
+        "user-guide": {
+          "title": "User guide",
+          "text": "How your team works in it day to day."
+        },
+        "docker": {
+          "title": "Docker guide",
+          "text": "Run it on your own machine."
+        },
+        "architecture": {
+          "title": "Architecture",
+          "text": "How the pieces fit together."
+        },
+        "runbook": {
+          "title": "Runbook",
+          "text": "Backups, releases and administration."
+        }
+      },
+      "docsCta": "Read the docs"
     }
   },
   "dayPlan": {

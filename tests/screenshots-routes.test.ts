@@ -14,6 +14,7 @@ import { FEEDBACK_POST_ID, filename, ROUTES } from "../scripts/screenshots";
 const SEGMENTS: Record<string, string> = {
   ws: "demo",
   slug: "docker",
+  "...slug": "docker",
   key: "DEMO",
   "KEY-N": "DEMO-1",
   space: "DOCS",
@@ -54,7 +55,13 @@ describe("screenshot coverage", () => {
   const routes = pageFiles(path.resolve("app"))
     .map(toRoute)
     // `/docs/[slug]` is one page file with a route per published document.
-    .flatMap((route) => (route === "/docs/docker" ? docSlugs().map((slug) => `/docs/${slug}`) : [route]))
+    .flatMap((route) =>
+      route === "/docs/docker"
+        ? docSlugs()
+            .filter((slug) => !slug.includes("/"))
+            .map((slug) => `/docs/${slug}`)
+        : [route],
+    )
     .sort();
   const captured = ROUTES.map((route) => route.split("?")[0] ?? route);
 

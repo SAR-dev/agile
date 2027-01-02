@@ -170,7 +170,7 @@ Set at least these values (see `docs/env.md` in the repository for the full list
 | `DIAGRAMS_URL` | `https://diagrams.<domain>` (required for diagram editing) |
 | `TRUST_PROXY` | `1` only when your proxy overwrites `X-Forwarded-For`; otherwise `0` |
 
-Optional branding variables (`APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL`, `APP_PRIMARY_COLOR`) can be set now or later.
+Optional branding variables (`APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL`, `APP_PRIMARY_COLOR`) and `CONTACT_EMAIL` (the public contact address on the landing page) can be set now or later.
 
 > Keep `NODE_ENV=production`. If you expose the app directly without an overwriting proxy, leave `TRUST_PROXY=0`. Per-address rate limits are then skipped, so put a reverse proxy in front for production and set `TRUST_PROXY=1`.
 
@@ -256,6 +256,7 @@ You can customize the product name, tagline, logo, and primary color without reb
 | `APP_TAGLINE` | Tagline in title/metadata | Up to 120 chars | built-in default |
 | `APP_LOGO_URL` | Logo shown in navbar/sign-in | Same-site path or URL on app/files origin | `/logo.svg` |
 | `APP_PRIMARY_COLOR` | Buttons/links/focus/theme color | `#rrggbb` | `#0f766e` |
+| `CONTACT_EMAIL` | Contact address on the public landing page | valid email | `contact@example.com` |
 
 Put your logo in `./branding/` (for example `branding/logo.svg`), set `APP_LOGO_URL=/branding/logo.svg`, then recreate the app container:
 

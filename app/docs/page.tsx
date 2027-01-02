@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { listDocs } from "@/lib/docs/site";
+import { GUIDE_SLUG, listDocs } from "@/lib/docs/site";
 
 export const instant = false;
 
@@ -13,7 +13,10 @@ export async function generateMetadata() {
 /** Public documentation index: every user-facing docs/*.md file. */
 export default async function DocsPage() {
   const [t, locale] = await Promise.all([getTranslations("docsSite"), getLocale()]);
-  const docs = listDocs(locale);
+  const all = listDocs(locale);
+  const docs = all.filter((doc) => !doc.slug.includes("/"));
+  const guide = all.find((doc) => doc.slug === GUIDE_SLUG);
+  const parts = all.filter((doc) => doc.slug.includes("/") && doc.slug !== GUIDE_SLUG);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -35,6 +38,24 @@ export default async function DocsPage() {
             </li>
           ))}
         </ul>
+        {guide ? (
+          <section className="mt-4 flex flex-col gap-3">
+            <h2 className="text-xl font-semibold">
+              <Link href={`/docs/${guide.slug}`} className="hover:underline">
+                {guide.title}
+              </Link>
+            </h2>
+            <ul className="grid gap-x-6 sm:grid-cols-2">
+              {parts.map((doc) => (
+                <li key={doc.slug} className="border-t border-border">
+                  <Link href={`/docs/${doc.slug}`} className="block py-2.5 hover:underline">
+                    {doc.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </main>
     </div>
   );

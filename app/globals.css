@@ -38,6 +38,8 @@
   --light-rail: #f1ede5;
   --light-primary-subtle: #e6f2f0;
   --light-primary-strong: #0b5f58;
+  --light-band: #0c5f58;
+  --light-band-foreground: #ffffff;
   --light-border-strong: #d3cbbb;
   --light-rail-foreground: #6b6157;
   --light-neutral-strong: #5c5249;
@@ -122,6 +124,8 @@
   --dark-rail: #302c26;
   --dark-primary-subtle: #17332f;
   --dark-primary-strong: #7fd6ca;
+  --dark-band: #12312d;
+  --dark-band-foreground: #e6f2f0;
   --dark-border-strong: #4a443b;
   --dark-rail-foreground: #b6ab9c;
   --dark-neutral-strong: #c4b8a8;
@@ -206,6 +210,8 @@
   --rail: var(--light-rail);
   --primary-subtle: var(--light-primary-subtle);
   --primary-strong: var(--light-primary-strong);
+  --band: var(--light-band);
+  --band-foreground: var(--light-band-foreground);
   --border-strong: var(--light-border-strong);
   --rail-foreground: var(--light-rail-foreground);
   --neutral-strong: var(--light-neutral-strong);
@@ -294,6 +300,8 @@
   --rail: var(--dark-rail);
   --primary-subtle: var(--dark-primary-subtle);
   --primary-strong: var(--dark-primary-strong);
+  --band: var(--dark-band);
+  --band-foreground: var(--dark-band-foreground);
   --border-strong: var(--dark-border-strong);
   --rail-foreground: var(--dark-rail-foreground);
   --neutral-strong: var(--dark-neutral-strong);
@@ -383,6 +391,8 @@
     --rail: var(--dark-rail);
     --primary-subtle: var(--dark-primary-subtle);
     --primary-strong: var(--dark-primary-strong);
+    --band: var(--dark-band);
+    --band-foreground: var(--dark-band-foreground);
     --border-strong: var(--dark-border-strong);
     --rail-foreground: var(--dark-rail-foreground);
     --neutral-strong: var(--dark-neutral-strong);
@@ -490,6 +500,8 @@
   --color-rail: var(--rail);
   --color-primary-subtle: var(--primary-subtle);
   --color-primary-strong: var(--primary-strong);
+  --color-band: var(--band);
+  --color-band-foreground: var(--band-foreground);
   --color-border-strong: var(--border-strong);
   --color-rail-foreground: var(--rail-foreground);
   --color-neutral-strong: var(--neutral-strong);
@@ -1508,6 +1520,8 @@ html {
     --rail: var(--light-rail);
     --primary-subtle: var(--light-primary-subtle);
     --primary-strong: var(--light-primary-strong);
+    --band: var(--light-band);
+    --band-foreground: var(--light-band-foreground);
     --border-strong: var(--light-border-strong);
     --rail-foreground: var(--light-rail-foreground);
     --neutral-strong: var(--light-neutral-strong);
