@@ -88,6 +88,7 @@ export function ProjectsClient({
   const [iconPreset, setIconPreset] = useState<ProjectIconPreset | null>(null);
   const [templateName, setTemplateName] = useState("");
   const [templateSource, setTemplateSource] = useState(rows.find((row) => !row.archived)?.key ?? "");
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
   const [starBusyId, setStarBusyId] = useState<string | null>(null);
@@ -159,7 +160,8 @@ export function ProjectsClient({
     }
   }
 
-  async function saveTemplate() {
+  async function saveTemplate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (!templateName.trim() || !templateSource || templatePending) return;
     setTemplatePending(true);
     try {
@@ -169,6 +171,7 @@ export function ProjectsClient({
         return;
       }
       setTemplateName("");
+      setTemplateDialogOpen(false);
       toast.success(t("templateCreated"));
       router.refresh();
     } catch {
@@ -414,8 +417,67 @@ export function ProjectsClient({
         )}
 
         <section className="rounded-lg border border-border bg-card p-4">
-          <h2 className="text-base font-semibold">{t("projectTemplatesTitle")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("projectTemplatesHint")}</p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-base font-semibold">{t("projectTemplatesTitle")}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t("projectTemplatesHint")}</p>
+            </div>
+            {role === "owner" && rows.some((row) => !row.archived) ? (
+              <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button type="button" variant="secondary">
+                    <Plus className="size-4" aria-hidden="true" />
+                    {t("saveAsTemplate")}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{t("saveAsTemplate")}</DialogTitle>
+                    <DialogDescription>{t("projectTemplatesHint")}</DialogDescription>
+                  </DialogHeader>
+                  <form onSubmit={saveTemplate}>
+                    <fieldset disabled={templatePending} className="m-0 grid min-w-0 gap-3 border-0 p-0">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="new-template-name">{t("templateName")}</Label>
+                        <Input
+                          id="new-template-name"
+                          value={templateName}
+                          maxLength={80}
+                          required
+                          onChange={(event) => setTemplateName(event.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="template-source">{t("templateSource")}</Label>
+                        <Select value={templateSource} onValueChange={setTemplateSource}>
+                          <SelectTrigger id="template-source">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {rows
+                              .filter((row) => !row.archived)
+                              .map((row) => (
+                                <SelectItem key={row.key} value={row.key}>
+                                  {row.key}-{row.name}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <DialogFooter>
+                        <Button type="button" variant="secondary" onClick={() => setTemplateDialogOpen(false)}>
+                          {t("cancel")}
+                        </Button>
+                        <Button type="submit" disabled={!templateName.trim() || !templateSource}>
+                          {t("saveAsTemplate")}
+                        </Button>
+                      </DialogFooter>
+                    </fieldset>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            ) : null}
+          </div>
           {templates.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">{t("noProjectTemplates")}</p>
           ) : (
@@ -447,47 +509,6 @@ export function ProjectsClient({
               ))}
             </div>
           )}
-          {role === "owner" && rows.some((row) => !row.archived) ? (
-            <div className="mt-4 flex flex-wrap items-end gap-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-template-name">{t("templateName")}</Label>
-                <Input
-                  id="new-template-name"
-                  value={templateName}
-                  disabled={templatePending}
-                  maxLength={80}
-                  onChange={(event) => setTemplateName(event.target.value)}
-                  className="w-44"
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="template-source">{t("templateSource")}</Label>
-                <Select value={templateSource} disabled={templatePending} onValueChange={setTemplateSource}>
-                  <SelectTrigger id="template-source" className="w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {rows
-                      .filter((row) => !row.archived)
-                      .map((row) => (
-                        <SelectItem key={row.key} value={row.key}>
-                          {row.key}-{row.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={templatePending || !templateName.trim() || !templateSource}
-                onClick={() => void saveTemplate()}
-              >
-                <Plus className="size-4" /> {t("saveAsTemplate")}
-              </Button>
-            </div>
-          ) : null}
         </section>
 
         <AlertDialog

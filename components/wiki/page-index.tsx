@@ -59,7 +59,7 @@ export async function PageIndex({ title, hint, workspaceSlug, base, result, loca
               />
             </div>
             {result.sort !== "updated" ? <input type="hidden" name="sort" value={result.sort} /> : null}
-            <Button type="submit" variant="secondary" size="sm">
+            <Button type="submit" variant="secondary">
               {t("search")}
             </Button>
           </form>

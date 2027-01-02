@@ -189,11 +189,11 @@ export function MeetingsClient({
         {canCreate && spaces.length === 0 ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
         {canCreate ? (
           spaces.length === 0 ? (
-            <Button type="button" size="sm" disabled>
+            <Button type="button" disabled>
               {t("new")}
             </Button>
           ) : (
-            <Button asChild size="sm">
+            <Button asChild>
               <Link href={newHref}>{t("new")}</Link>
             </Button>
           )

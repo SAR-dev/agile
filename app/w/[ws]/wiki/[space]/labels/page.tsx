@@ -65,7 +65,7 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
           <>
             <form action={`${base}/labels`} className="flex items-center gap-2">
               <Input name="q" defaultValue={query} placeholder={t("filterLabels")} aria-label={t("filterLabels")} className="h-8 w-64" />
-              <Button type="submit" size="sm" variant="secondary">
+              <Button type="submit" variant="secondary">
                 {t("search")}
               </Button>
             </form>

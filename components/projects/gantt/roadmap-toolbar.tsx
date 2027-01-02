@@ -34,7 +34,7 @@ export function RoadmapToolbar({ filters, options, onChange }: Props) {
         />
       ))}
       {hasRoadmapFilters(filters) ? (
-        <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ q: "", epic: [], type: [], status: [], assignee: [] })}>
+        <Button type="button" variant="ghost" onClick={() => onChange({ q: "", epic: [], type: [], status: [], assignee: [] })}>
           {t("clearFilters")}
         </Button>
       ) : null}

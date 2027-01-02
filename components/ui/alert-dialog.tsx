@@ -37,7 +37,7 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
     <div
       data-slot="alert-dialog-header"
       className={cn(
-        "sticky top-0 z-10 -mb-4 flex shrink-0 flex-col gap-1 bg-popover pb-4 shadow-[0_-1.25rem_0_1.25rem_var(--popover)]",
+        "sticky top-0 z-10 flex shrink-0 flex-col gap-1 bg-popover pb-1 shadow-[0_-1.25rem_0_1.25rem_var(--popover)]",
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">)
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "sticky bottom-0 z-10 -mt-4 flex shrink-0 justify-end gap-2 bg-popover pt-4 shadow-[0_1.25rem_0_1.25rem_var(--popover)]",
+        "sticky bottom-0 z-10 flex shrink-0 justify-end gap-2 bg-popover pt-2 shadow-[0_1.25rem_0_1.25rem_var(--popover)]",
         className,
       )}
       {...props}

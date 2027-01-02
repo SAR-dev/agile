@@ -170,7 +170,7 @@ export function DayPlanClient({
             <ChevronRight className="size-4" />
           </Button>
           {!isToday ? (
-            <Button type="button" size="sm" variant="ghost" onClick={() => changeDay(today)}>
+            <Button type="button" variant="ghost" onClick={() => changeDay(today)}>
               {t("today")}
             </Button>
           ) : null}

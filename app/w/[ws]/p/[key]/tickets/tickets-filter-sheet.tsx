@@ -98,6 +98,7 @@ export function TicketsFilterSheet({
 
   return (
     <FilterSheet
+      className={CHIP}
       active={active}
       initial={ticketSheetDraft(params)}
       onApply={onApply}

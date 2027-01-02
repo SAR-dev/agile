@@ -162,7 +162,7 @@ export function ProjectLabelsClient({ workspaceId, projectKey, labels: initialLa
                 />
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button type="button" variant="ghost" size="sm" aria-label={t("renameLabelAria", { name: label.name })}>
+                    <Button type="button" variant="ghost" aria-label={t("renameLabelAria", { name: label.name })}>
                       <LabelChip label={label.name} color={resolveLabelColor(label.color)} />
                       <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
                     </Button>
@@ -175,14 +175,14 @@ export function ProjectLabelsClient({ workspaceId, projectKey, labels: initialLa
                     />
                   </PopoverContent>
                 </Popover>
-                <Button type="button" variant="secondary" size="sm" onClick={() => renameLabel(label.id, label.name)}>
+                <Button type="button" variant="secondary" onClick={() => renameLabel(label.id, label.name)}>
                   {t("rename")}
                 </Button>
                 <div className="flex-1" />
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon"
                   aria-label={t("deleteLabelAria", { name: label.name })}
                   onClick={() => setDeletingLabel(label)}
                 >

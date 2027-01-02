@@ -51,11 +51,11 @@ export function MeetingsCalendarFilters({ projects, filters, onChange, newHref, 
       {canCreate && !hasEditableSpace ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
       {canCreate ? (
         hasEditableSpace ? (
-          <Button asChild size="sm">
+          <Button asChild>
             <Link href={newHref}>{t("new")}</Link>
           </Button>
         ) : (
-          <Button type="button" size="sm" disabled>
+          <Button type="button" disabled>
             {t("new")}
           </Button>
         )

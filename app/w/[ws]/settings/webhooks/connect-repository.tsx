@@ -307,7 +307,7 @@ export function ConnectRepository({
                   />
                 </div>
               )}
-              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+              <Button type="submit" disabled={busy || !name.trim()}>
                 <Plus className="size-4" /> {t("addGitConnection")}
               </Button>
             </fieldset>

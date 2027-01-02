@@ -71,7 +71,7 @@ export function FilterSheet<V extends string | string[] = string>({
   return (
     <Sheet open={open} onOpenChange={changeOpen}>
       <SheetTrigger asChild>
-        <Button type="button" variant="secondary" size="sm" className={className} data-filter-trigger>
+        <Button type="button" variant="secondary" className={className} data-filter-trigger>
           <SlidersHorizontal className="size-4" aria-hidden="true" /> {t("button")}
           {active.length > 0 ? (
             <>

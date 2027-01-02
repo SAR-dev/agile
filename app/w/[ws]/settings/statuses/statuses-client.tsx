@@ -227,12 +227,12 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
                 <fieldset disabled={busy} className="m-0 grid min-w-0 gap-3 border-0 p-0">
                   <div className="grid gap-1.5">
                     <Label htmlFor="new-status-name">{t("statusName")}</Label>
-                    <Input id="new-status-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
+                    <Input id="new-status-name" value={name} onChange={(event) => setName(event.target.value)} />
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor="new-status-category">{t("statusCategory")}</Label>
                     <Select value={category} onValueChange={(value) => setCategory(value as StatusCategory)}>
-                      <SelectTrigger id="new-status-category" className="w-36">
+                      <SelectTrigger id="new-status-category">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -247,7 +247,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
                   <div className="grid gap-1.5">
                     <Label htmlFor="new-status-color">{t("statusColor")}</Label>
                     <Select value={color} onValueChange={(value) => setColor(value as StatusColor)}>
-                      <SelectTrigger id="new-status-color" className="w-32">
+                      <SelectTrigger id="new-status-color">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

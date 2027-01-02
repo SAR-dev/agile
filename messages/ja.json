@@ -1165,7 +1165,7 @@
     "gitLastBackfill": "最終取り込み {date}",
     "gitNeverBackfilled": "未取り込み",
     "gitNoConnections": "Git接続はまだありません。",
-    "gitPageHint": "リポジトリを接続すると、Webhookは自動で設定されます。ブランチ名やプルリクエストのタイトルに ENG-12 のようなチケットキーを含めると作業が紐づきます。",
+    "gitPageHint": "ENG-12 のようなキーで、ブランチやプルリクエストをチケットに紐づけます。",
     "gitWebhookSetup": "Webhookを設定",
     "gitWebhookCreated": "Webhookを作成しました。このリポジトリのイベントが届くようになります。",
     "gitWebhookExists": "Webhookは設定済みです。",

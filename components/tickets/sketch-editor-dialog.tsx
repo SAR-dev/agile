@@ -101,7 +101,7 @@ function SketchEditorBody({
 
   return (
     <>
-      <DialogHeader className="border-b border-border px-4 pt-4 pr-12">
+      <DialogHeader className="border-b border-border px-4 pt-4 pr-12 pb-3">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{t("sketchEditorDescription")}</DialogDescription>
         <button

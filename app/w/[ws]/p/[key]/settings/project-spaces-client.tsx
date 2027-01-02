@@ -92,7 +92,7 @@ export function ProjectSpacesClient({
               ))}
             </SelectContent>
           </Select>
-          <Button size="sm" disabled={pending || !chosen} onClick={() => chosen && void setLink(chosen, true)}>
+          <Button disabled={pending || !chosen} onClick={() => chosen && void setLink(chosen, true)}>
             {t("linkSpace")}
           </Button>
         </div>

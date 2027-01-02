@@ -214,11 +214,11 @@ export function RuleForm({
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" size="sm" disabled={!canSubmit}>
+          <Button type="submit" disabled={!canSubmit}>
             {editing ? null : <Plus className="size-4" />} {editing ? t("saveRule") : t("addRule")}
           </Button>
           {cancellable ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            <Button type="button" variant="ghost" onClick={onCancel}>
               {t("cancel")}
             </Button>
           ) : null}

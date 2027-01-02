@@ -365,11 +365,11 @@ export function TeamView({
           <ChevronRight className="size-4" />
         </Button>
         {day !== today ? (
-          <Button type="button" size="sm" variant="ghost" onClick={() => onDayChange(today)}>
+          <Button type="button" variant="ghost" onClick={() => onDayChange(today)}>
             {t("today")}
           </Button>
         ) : null}
-        <Button type="button" size="sm" variant="ghost" aria-label={t("teamRefresh")} disabled={busy} onClick={() => void reload(day)}>
+        <Button type="button" variant="ghost" aria-label={t("teamRefresh")} disabled={busy} onClick={() => void reload(day)}>
           <RefreshCw className={busy ? "size-4 animate-spin" : "size-4"} />
         </Button>
         {team ? <p className="text-xs text-muted-foreground">{t("teamTimeZone", { zone: team.timeZone })}</p> : null}

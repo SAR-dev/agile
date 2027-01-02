@@ -174,7 +174,7 @@ export function ProjectFieldsClient({
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={t("moveUp")}
             disabled={!canManage || busy || activeIndex === 0}
             onClick={() => move(activeIndex, -1)}
@@ -184,7 +184,7 @@ export function ProjectFieldsClient({
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={t("moveDown")}
             disabled={!canManage || busy || activeIndex === activeRows.length - 1}
             onClick={() => move(activeIndex, 1)}
@@ -194,7 +194,7 @@ export function ProjectFieldsClient({
         </>
       ) : null}
       {canManage ? (
-        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => toggleArchive(row)} className="ml-auto">
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => toggleArchive(row)} className="ml-auto">
           {row.archived ? t("restoreField") : t("archiveField")}
         </Button>
       ) : null}
@@ -260,7 +260,7 @@ export function ProjectFieldsClient({
               <Checkbox id="new-field-required" checked={required} onCheckedChange={(checked) => setRequired(checked === true)} />
               {t("fieldRequired")}
             </Label>
-            <Button type="submit" size="sm" disabled={busy || !label.trim()}>
+            <Button type="submit" disabled={busy || !label.trim()}>
               <Plus className="size-4" /> {t("addField")}
             </Button>
           </fieldset>

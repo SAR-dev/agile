@@ -282,7 +282,7 @@ export function IntegrationEndpointsClient({
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+          <Button type="submit" disabled={busy || !name.trim()}>
             <Plus className="size-4" /> {t("addEndpoint")}
           </Button>
         </fieldset>

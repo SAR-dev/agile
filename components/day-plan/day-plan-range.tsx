@@ -55,7 +55,7 @@ export function DayPlanRange({ workspaceId, initial }: { workspaceId: string; in
           </label>
           <Input id="range-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} className="h-8 w-40" />
         </div>
-        <Button type="button" size="sm" disabled={busy || !ready} onClick={() => void run()}>
+        <Button type="button" disabled={busy || !ready} onClick={() => void run()}>
           {busy ? <Spinner className="size-3.5" /> : null}
           {t("range.run")}
         </Button>

@@ -219,7 +219,7 @@ export function WebhooksClient({
                     className="font-mono"
                   />
                 </div>
-                <Button type="submit" size="sm" disabled={busy || !url.trim() || selected.length === 0}>
+                <Button type="submit" disabled={busy || !url.trim() || selected.length === 0}>
                   <Plus className="size-4" /> {t("addWebhook")}
                 </Button>
               </div>

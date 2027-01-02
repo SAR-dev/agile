@@ -123,7 +123,7 @@ function Checklist({
                   aria-label={t("edit")}
                   value={editValue}
                   disabled={disabled || pending}
-                  className="flex-1"
+                  className="h-7 flex-1"
                   onChange={(event) => setEditValue(event.target.value)}
                   onBlur={() => void submitEdit(item.id)}
                   onKeyDown={(event) => {

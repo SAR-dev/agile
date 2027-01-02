@@ -118,7 +118,7 @@ export function AnnotateDialog({
           </Button>
           {tool === "text" ? (
             <input
-              className="rounded-md border border-border bg-card px-2 text-sm"
+              className="h-7 rounded-lg border border-border bg-card px-2 text-sm"
               aria-label={t("annotateText")}
               placeholder={t("annotateText")}
               value={text}

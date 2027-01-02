@@ -165,6 +165,7 @@ export function BoardToolbar({ filters, people, labels, ticketTypes, epics, onCh
         </div>
 
         <FilterSheet
+          className={CHIP}
           active={active}
           initial={initial}
           onApply={(draft) =>

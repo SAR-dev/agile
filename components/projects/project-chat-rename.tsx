@@ -50,6 +50,7 @@ export function ProjectChatRename({ chatId, title, onDone }: Props) {
       <div className="flex items-center gap-1">
         <Input
           ref={inputRef}
+          className="h-7"
           aria-label={t("chatTitle")}
           value={value}
           maxLength={MAX_CHAT_TITLE_LENGTH}

@@ -263,7 +263,7 @@ export function DiagramEditorFrame({ open, onOpenChange, initialXml, caption, di
         className="flex h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col gap-3 p-0 sm:max-w-5xl"
         data-slot="diagram-editor-frame"
       >
-        <DialogHeader className="border-b border-border px-4 pt-4 pr-12">
+        <DialogHeader className="border-b border-border px-4 pt-4 pr-12 pb-3">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t("diagramEditorDescription")}</DialogDescription>
         </DialogHeader>

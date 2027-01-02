@@ -159,10 +159,10 @@ export function MeetingActionItems({
                         onChange={(e) => setEditItemDue(e.target.value)}
                         className="w-36"
                       />
-                      <Button type="submit" variant="secondary" size="sm" disabled={itemBusyId !== null || !editLabel.trim()}>
+                      <Button type="submit" variant="secondary" disabled={itemBusyId !== null || !editLabel.trim()}>
                         {t("saveItem")}
                       </Button>
-                      <Button type="button" variant="ghost" size="sm" disabled={itemBusyId !== null} onClick={() => setEditingId(null)}>
+                      <Button type="button" variant="ghost" disabled={itemBusyId !== null} onClick={() => setEditingId(null)}>
                         {t("cancelEdit")}
                       </Button>
                     </form>
@@ -284,7 +284,7 @@ export function MeetingActionItems({
             ))}
           </select>
           <Input aria-label={t("date")} type="date" value={newItemDue} onChange={(e) => setNewItemDue(e.target.value)} className="w-36" />
-          <Button type="submit" variant="secondary" size="sm" disabled={adding || !newItem.trim()} aria-busy={adding || undefined}>
+          <Button type="submit" variant="secondary" disabled={adding || !newItem.trim()} aria-busy={adding || undefined}>
             {t("addItem")}
           </Button>
         </form>

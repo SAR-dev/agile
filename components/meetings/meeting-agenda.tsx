@@ -97,7 +97,6 @@ export function MeetingAgenda({
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
                   disabled={recreating}
                   aria-busy={recreating || undefined}
                   onClick={() => void recreateAgenda()}

@@ -117,12 +117,12 @@ export function DayPlanAdd({
           placeholder={t(isText ? "addTextPlaceholder" : "addPlaceholder")}
           className="min-w-0 flex-1"
         />
-        <Button type="button" variant="secondary" size="sm" title={t("visibilityHint")} onClick={() => setHidden((value) => !value)}>
+        <Button type="button" variant="secondary" title={t("visibilityHint")} onClick={() => setHidden((value) => !value)}>
           {hidden ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
           {t(hidden ? "hidden" : "visibleState")}
         </Button>
         {isText ? (
-          <Button type="submit" size="sm" disabled={busy || !text.trim()}>
+          <Button type="submit" disabled={busy || !text.trim()}>
             {t("add")}
           </Button>
         ) : null}

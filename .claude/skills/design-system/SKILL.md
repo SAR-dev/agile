@@ -52,6 +52,7 @@ Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`
 ## Size and spacing
 
 - Controls: `h-8` (32px) default, `h-7` (28px) small; sidebar items 30px; table rows `h-8`; command items `h-8`.
+- A button on the same row as an input or select takes that control's height: the default size beside `h-8` fields, `size="sm"` only in all-`h-7` toolbars (pass `className="h-7 …"` to `FilterSheet` there).
 - Radius: controls and cards `rounded-lg` (8px), menu items and small chips `rounded-md` (6px), lozenges and filter chips `rounded-full`, dialogs `rounded-xl` (12px).
 - Spacing steps: 2, 4, 8, 12, 16, 20, 24 (`gap-0.5` to `p-6`). Page padding `p-5`. Board column gap 16, card gap 10.
 - Icons: `lucide-react`, `size-4` (16px), stroke 1.5 (rail) or 2 (priority).

@@ -135,7 +135,6 @@ export function ComponentsClient({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 disabled={busy}
                 onClick={() => setDeletingRow(row)}
                 className="ml-auto text-destructive"
@@ -162,7 +161,7 @@ export function ComponentsClient({
               <Label htmlFor="new-component-lead">{t("componentLead")}</Label>
               {leadSelect(leadId, setLeadId, false, "new-component-lead")}
             </div>
-            <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+            <Button type="submit" disabled={busy || !name.trim()}>
               <Plus className="size-4" /> {t("addComponent")}
             </Button>
           </fieldset>

@@ -54,8 +54,9 @@ function DialogContent({
 }
 
 /**
- * Sticky header: while the dialog scrolls it stays at the top. The padding and the
- * negative margin cancel out (the gap is covered by the background), and the solid
+ * Sticky header: while the dialog scrolls it stays at the top. No negative margin
+ * here or on the footer: a parent with a gap under 16px would then have its content
+ * covered. The solid
  * shadow paints over the dialog padding around it, so content never shows beside it.
  * Dialogs with their own padding (p-0) are unaffected: the shadow is clipped there.
  */
@@ -64,7 +65,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="dialog-header"
       className={cn(
-        "sticky top-0 z-10 -mb-4 flex shrink-0 flex-col gap-1 bg-popover pb-4 shadow-[0_-1.25rem_0_1.25rem_var(--popover)]",
+        "sticky top-0 z-10 flex shrink-0 flex-col gap-1 bg-popover pb-1 shadow-[0_-1.25rem_0_1.25rem_var(--popover)]",
         className,
       )}
       {...props}
@@ -77,7 +78,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        "sticky bottom-0 z-10 -mt-4 flex shrink-0 justify-end gap-2 bg-popover pt-4 shadow-[0_1.25rem_0_1.25rem_var(--popover)]",
+        "sticky bottom-0 z-10 flex shrink-0 justify-end gap-2 bg-popover pt-2 shadow-[0_1.25rem_0_1.25rem_var(--popover)]",
         className,
       )}
       {...props}

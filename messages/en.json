@@ -1165,7 +1165,7 @@
     "gitLastBackfill": "Last backfill {date}",
     "gitNeverBackfilled": "Never backfilled",
     "gitNoConnections": "No Git connections yet.",
-    "gitPageHint": "Connect a repository and Agile sets up its webhook. Put a ticket key such as ENG-12 in a branch name or pull request title to link the work.",
+    "gitPageHint": "Link branches and pull requests to tickets by key, such as ENG-12.",
     "gitWebhookSetup": "Set up webhook",
     "gitWebhookCreated": "Webhook created. Events from this repository will now arrive.",
     "gitWebhookExists": "The webhook is already set up.",

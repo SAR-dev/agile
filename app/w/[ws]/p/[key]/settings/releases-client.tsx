@@ -151,7 +151,7 @@ export function ReleasesClient({
               }}
             />
             {canManage ? (
-              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => toggleArchive(row)} className="ml-auto">
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => toggleArchive(row)} className="ml-auto">
                 {row.state === "archived" ? t("restoreRelease") : t("archiveRelease")}
               </Button>
             ) : null}
@@ -190,7 +190,7 @@ export function ReleasesClient({
                 className="w-40"
               />
             </div>
-            <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+            <Button type="submit" disabled={busy || !name.trim()}>
               <Plus className="size-4" /> {t("addRelease")}
             </Button>
           </fieldset>

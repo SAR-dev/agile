@@ -316,7 +316,6 @@ export function ProjectMembersClient({
           </Select>
           <Button
             type="button"
-            size="sm"
             variant="secondary"
             disabled={presetBusy || presetDraft === currentPreset}
             onClick={() => void applyPreset()}
@@ -387,7 +386,6 @@ export function ProjectMembersClient({
             </Select>
             <Button
               type="button"
-              size="sm"
               disabled={bulkBusy || parseEmails(bulkText).length === 0}
               onClick={() => void runBulk(parseEmails(bulkText), bulkRole)}
             >
@@ -411,7 +409,7 @@ export function ProjectMembersClient({
                     ))}
                 </SelectContent>
               </Select>
-              <Button type="button" variant="secondary" size="sm" disabled={bulkBusy || !copyFrom} onClick={() => void runCopy(copyFrom)}>
+              <Button type="button" variant="secondary" disabled={bulkBusy || !copyFrom} onClick={() => void runCopy(copyFrom)}>
                 {t("copyTeamAction")}
               </Button>
             </div>

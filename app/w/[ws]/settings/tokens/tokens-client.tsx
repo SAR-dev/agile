@@ -90,8 +90,8 @@ export function TokensClient({ slug, initial, canManage }: { slug: string; initi
                 className="font-mono"
                 onFocus={(event) => event.target.select()}
               />
-              <CopyButton value={plainToken} />
-              <Button type="button" variant="ghost" size="sm" onClick={() => setPlainToken(null)}>
+              <CopyButton value={plainToken} className="h-8" />
+              <Button type="button" variant="ghost" onClick={() => setPlainToken(null)}>
                 {t("tokenDone")}
               </Button>
             </div>
@@ -158,7 +158,7 @@ export function TokensClient({ slug, initial, canManage }: { slug: string; initi
                 />
                 {t("scopeWrite")}
               </Label>
-              <Button type="submit" size="sm" disabled={busy || !name.trim() || (!read && !write)}>
+              <Button type="submit" disabled={busy || !name.trim() || (!read && !write)}>
                 <Plus className="size-4" /> {t("addToken")}
               </Button>
             </fieldset>

@@ -53,7 +53,7 @@ export function ChatNameSection({ workspaceId, projectKey, initial }: Props) {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <Button type="submit" variant="secondary" size="sm" disabled={busy}>
+        <Button type="submit" variant="secondary" disabled={busy}>
           {t("chatNameSave")}
         </Button>
       </form>
