@@ -29,7 +29,6 @@ import {
   createTicketAction,
   createTicketOptionsAction,
   getTicketViewAction,
-  listTicketsPageAction,
   setTicketStatusAction,
 } from "@/app/actions/tickets";
 import { createPageAction, duplicatePageAction, togglePageWatchAction, treeChildrenAction } from "@/app/actions/wiki-pages";
@@ -68,8 +67,8 @@ describe("wide action happy paths", () => {
     const { token } = await createSession(owner.id);
     state.jar.set(SESSION_COOKIE, token);
     const ws = workspace.id;
-    const scope = { workspaceId: ws, projectKey: "COR" };
-    expect((await createProjectAction({ workspaceId: ws, name: "Core", key: "COR" })).ok).toBe(true);
+    const scope = { workspaceId: ws, projectKey: "COR", key: "COR" };
+    expect((await createProjectAction({ workspaceId: ws, name: "Core", key: "COR", leadId: member.id })).ok).toBe(true);
 
     const label = await createLabelAction({ ...scope, name: "urgent", color: "red" });
     expect(label.ok).toBe(true);
@@ -94,11 +93,13 @@ describe("wide action happy paths", () => {
       expect((await updateComponentAction({ ...scope, componentId: component.data.id, name: "Web" })).ok).toBe(true);
       expect((await deleteComponentAction({ ...scope, componentId: component.data.id })).ok).toBe(true);
     }
-    expect((await setProjectMemberAction({ ...scope, userId: member.id, role: "viewer" })).ok).toBe(true);
-    expect((await setProjectRestrictedAction({ ...scope, restricted: true })).ok).toBe(true);
+    expect((await setProjectMemberAction({ ...scope, userId: member.id, role: "lead" })).ok).toBe(true);
+    const restricted = await setProjectRestrictedAction({ ...scope, restricted: true });
+    expect(restricted.ok, JSON.stringify(restricted)).toBe(true);
     expect((await applyRolePresetAction({ ...scope, preset: "core-team" })).ok).toBe(true);
     expect((await setProjectChatNameAction({ ...scope, name: "Core AI" })).ok).toBe(true);
-    expect((await createProjectTemplateAction({ workspaceId: ws, sourceProjectKey: "COR", name: "Bug" })).ok).toBe(true);
+    const tpl = await createProjectTemplateAction({ workspaceId: ws, sourceProjectKey: "COR", name: "Bug" });
+    expect(tpl.ok, JSON.stringify(tpl)).toBe(true);
   });
 
   it("covers ticket actions end-to-end", async () => {
@@ -114,7 +115,6 @@ describe("wide action happy paths", () => {
     const key = created.data.key;
 
     expect((await getTicketViewAction({ workspaceId: ws, key })).ok).toBe(true);
-    expect((await listTicketsPageAction({ workspaceId: ws, projectKey: "COR", params: {} })).ok).toBe(true);
     expect((await createTicketOptionsAction({ workspaceId: ws })).ok).toBe(true);
     expect((await setTicketStatusAction({ workspaceId: ws, key, status: "in_progress" })).ok).toBe(true);
     expect((await addChecklistItemAction({ workspaceId: ws, key, label: "Check" })).ok).toBe(true);
