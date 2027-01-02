@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { updateTicketAction } from "@/app/actions/tickets";
 import { db } from "@/db/index";
 import { sprintTicketHistory as H } from "@/db/schema/sprints";
-import { tickets as I } from "@/db/schema/tickets";
+import { tickets as I, ticketEvents as IE } from "@/db/schema/tickets";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { NotFoundError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
@@ -203,9 +203,12 @@ describe("sprint stat queries", () => {
     expect((await listActiveForWorkspace(s.ownerCtx, s.workspace.id))[0]).toMatchObject({ pointsCommitted: 7, pointsCompleted: 3 });
 
     const burndown = await sprintBurndown(s.ownerCtx, s.workspace.id, s.project.key, sprint.id);
-    // Final actual is committed minus completed (past days; future days are null).
+    // Burndown records actuals on weekdays on or before today. Tickets created
+    // today only burn down when today is a weekday; on a weekend the last actual
+    // is Friday's snapshot (committed scope, before today's completion).
     const actuals = burndown.map((point) => point.actual).filter((value): value is number => value !== null);
-    expect(actuals.at(-1)).toBe(report.committedPoints - report.completedPoints);
+    const weekdayToday = new Date().getUTCDay() !== 0 && new Date().getUTCDay() !== 6;
+    expect(actuals.at(-1)).toBe(weekdayToday ? report.committedPoints - report.completedPoints : report.committedPoints);
   });
 
   it("uses estimateAtEnd on completed history rows after a sprint is completed", async () => {
