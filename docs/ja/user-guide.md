@@ -1,6 +1,6 @@
 ---
 source: user-guide.md
-source_hash: df1b51268081b1941b522a6111e1087ce8ad5c901eadf8fd7f15357c0477f2f4
+source_hash: b8d1f183afde801bccdaba0203886dd3fee691b2178db15e03fc0e89264e0f3c
 ---
 
 # ユーザーガイド
@@ -166,6 +166,7 @@ source_hash: df1b51268081b1941b522a6111e1087ce8ad5c901eadf8fd7f15357c0477f2f4
 - **カレンダー**でメンバー（または**自分のカレンダー**）を選ぶと、その人の会議と休暇を表示します。**メンバー** (/w/demo/meetings/people) では最大8人の1日を並べて比較でき、自分の休暇もここで登録します。会議の日時を選ぶと、予定がある参加者や休暇中の参加者に印が付きます（そのまま保存できます）。
 2. /w/demo/meetings/new で日付・種類・議事録ページ・参加者を指定して作成します。
 3. 詳細 (/w/demo/meetings/<id>) で結果の記録やアクションアイテムのチケット化ができ、/w/demo/meetings/<id>/edit で編集できます。
+4. **場所** (/w/demo/meetings/places) では予約状況と空き場所を確認し、**メンバー** (/w/demo/meetings/people) では休暇と空き状況を確認できます。
 
 ![日付・種類・関連プロジェクトが並んだ会議一覧](../screenshots/09-meetings.png)
 
@@ -203,7 +204,8 @@ source_hash: df1b51268081b1941b522a6111e1087ce8ad5c901eadf8fd7f15357c0477f2f4
 
 1. **設定 → メンバー** (/w/demo/settings/members) と **招待** (/w/demo/settings/invites): 招待、役割変更、削除（権限とトークンも失効します）を行います。
 2. **ステータス** (/w/demo/settings/statuses) と **タイプ** (/w/demo/settings/types): ワークフローとチケット階層ルールを定義します。
-3. **設定** (/w/demo/settings): ワークスペース名・アイコン・全般オプションを変更します。
+3. **場所** (/w/demo/settings/places): オーナーは予約可能な部屋を追加・編集・アーカイブします。メンバーは閲覧のみです。
+4. **設定** (/w/demo/settings): ワークスペース名・アイコン・全般オプションを変更します。
 
 ![役割と招待操作が並んだワークスペースメンバー画面](../screenshots/12-workspace-members.png)
 

@@ -341,16 +341,20 @@ export const CHAPTERS = [
         "**Meetings** (/w/demo/meetings) lists upcoming and past meetings; the calendar view is at /w/demo/meetings/calendar.",
         "Create a meeting (/w/demo/meetings/new) with a date, kind, agenda page, and attendees.",
         "Open a meeting (/w/demo/meetings/<id>) to edit outcomes or convert action items into tickets, and use /w/demo/meetings/<id>/edit to change details.",
+        "**Places** (/w/demo/meetings/places) shows room bookings and finds free places; **People** (/w/demo/meetings/people) shows leave and availability.",
       ],
       ja: [
         "**会議** (/w/demo/meetings) に予定と過去の会議が並び、カレンダー表示は /w/demo/meetings/calendar です。",
         "/w/demo/meetings/new で日付・種類・議事録ページ・参加者を指定して作成します。",
         "詳細 (/w/demo/meetings/<id>) で結果の記録やアクションアイテムのチケット化ができ、/w/demo/meetings/<id>/edit で編集できます。",
+        "**場所** (/w/demo/meetings/places) では予約状況と空き場所を確認し、**メンバー** (/w/demo/meetings/people) では休暇と空き状況を確認できます。",
       ],
     },
     pages: [
       "/w/demo/meetings",
       "/w/demo/meetings/calendar",
+      "/w/demo/meetings/places",
+      "/w/demo/meetings/people",
       "/w/demo/meetings/new",
       "/w/demo/meetings/00000000-0000-4000-8000-000000000074",
       "/w/demo/meetings/00000000-0000-4000-8000-000000000074/edit",
@@ -451,11 +455,13 @@ export const CHAPTERS = [
       en: [
         "**Settings → Members** (/w/demo/settings/members) and **Invites** (/w/demo/settings/invites): invite people, change roles, or remove members (removal revokes their grants and tokens).",
         "**Statuses** (/w/demo/settings/statuses) and **Types** (/w/demo/settings/types): define the workflow categories and ticket hierarchy rules.",
+        "**Places** (/w/demo/settings/places): owners add, edit and archive bookable rooms; members see them read-only.",
         "**Settings** (/w/demo/settings): workspace name, icon, and general options.",
       ],
       ja: [
         "**設定 → メンバー** (/w/demo/settings/members) と **招待** (/w/demo/settings/invites): 招待、役割変更、削除（権限とトークンも失効します）を行います。",
         "**ステータス** (/w/demo/settings/statuses) と **タイプ** (/w/demo/settings/types): ワークフローとチケット階層ルールを定義します。",
+        "**場所** (/w/demo/settings/places): オーナーは予約可能な部屋を追加・編集・アーカイブします。メンバーは閲覧のみです。",
         "**設定** (/w/demo/settings): ワークスペース名・アイコン・全般オプションを変更します。",
       ],
     },
@@ -465,6 +471,7 @@ export const CHAPTERS = [
       "/w/demo/settings/invites",
       "/w/demo/settings/statuses",
       "/w/demo/settings/types",
+      "/w/demo/settings/places",
     ],
   },
   {

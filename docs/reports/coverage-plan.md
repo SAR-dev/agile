@@ -1,26 +1,37 @@
 # Agile: phased test coverage plan
 
-SAR-dev/agile, branch `automation` · 1 January 2027 (updated; originally 31 December 2026 on `develop`)
+SAR-dev/agile, branch `feat/meeting` · 2 January 2027 (updated; originally 31 December 2026 on `develop`)
 
 ## Summary
 
-The biggest gain is in `components/`. `lib/` is already well covered. A fresh full run on 1 January 2027 measured `components/` at **78.99% lines** (11,050/13,989 lines), `lib/` at **92.94% lines / 79.58% branches** (14,436/15,532 lines), and — first measurement — `app/actions/` at **47.13% lines** and `app/api/` route handlers at **72.94% lines**. The CI ratchets sit about two points below those values. All phase targets are met; Phase 5 (measuring `app/`) is done.
+Phases 0–5 met all of their original targets on 1 January 2027. Since then the codebase has grown substantially — bookable meeting places, recurring series, member leave and availability, project settings tabs, unified loading skeletons, status colours and nested docs routes — so the 1 January percentages are a **historical baseline**, not the current score. The next gain is in the new `lib/places/`, `lib/people/`, `lib/meetings/` modules and their thin `defineAction` wrappers in `app/actions/{places,people}.ts`, plus the new settings/skeleton components. Keep the existing CI ratchets; raise them only after a green `--coverage` run on the current tree.
 
-## Current position
+## Current position (reassessed 2 January 2027)
 
-| Area | Measured lines | Recorded line coverage | CI line floor |
+| Area | Historical line coverage (2027-01-01) | CI line floor | Current assessment |
 | --- | --- | --- | --- |
-| `lib/` | 15,532 (excluding mocks) | 92.94% | 90% |
-| `components/` | 13,989 | 78.99% | 76% |
-| `app/actions/` | 1,967 | 47.13% | 44% |
-| `app/api/` (route handlers) | 1,057 | 72.94% | 70% |
-| rest of `app/`, `worker.js`, `cli.js` | not measured | — | none |
+| `lib/` | 92.94% (15,532 lines) | 90% | New places/people/recurrence modules added; spot tests exist (`tests/meetings/places.test.ts`, `people.test.ts`, `recurrence.test.ts`, `series-recurrence.test.ts`), but pure helpers and action wrappers were still uncovered. |
+| `components/` | 78.99% (13,989 lines) | 76% | New settings tab/skeleton/status-colour components are exercised by component tests; responsive/marketing variants remain the lower-coverage tail. |
+| `app/actions/` | 47.13% (1,967 lines) | 44% | Two new wrapper modules (`places.ts`, `people.ts`) had no authorization tests. Added `tests/actions/places-actions.test.ts` and `tests/actions/people-actions.test.ts`. |
+| `app/api/` (route handlers) | 72.94% (1,057 lines) | 70% | No major new route handlers; keep the floor. |
+| rest of `app/`, `worker.js`, `cli.js` | not measured | — | Unchanged policy: measured indirectly through `lib/` tests and Playwright. |
 
-For `lib/`, the 1 January run records 89.16% statements, 91.74% functions and 79.58% branches. For `app/api/`: 66.69% statements, 62.87% functions, 61.74% branches. For `app/actions/`: 47.36% statements, 49.93% functions, 43.31% branches (branch totals are small — wrappers mostly delegate).
+Latest full measured run (2027-01-01): all tests passing with the `json-summary` reporter, CI-equivalent storage (pinned RustFS, virus scanning off) and env secrets aligned between the app and `worker.js`. On this host the coverage report is only generated when the run is fully green. Playwright tests do not count towards this score and do not run in CI.
 
-Latest full measured run (2027-01-01): all tests passing, `json-summary` reporter, run with CI-equivalent storage (pinned RustFS, virus scanning off) and env secrets aligned between the app and `worker.js`; on this host the coverage report is only generated when the run is fully green. The 31 December 2026 run measured 489 test files / 3,724 tests.
+## Phase 6: close the gaps from the meeting and navigation work (2 January 2027)
 
-Playwright tests do not count towards this score, and they do not run in CI.
+Purpose: bring the new places / people / recurrence code under the same authorization and pure-logic coverage as the rest of `lib/` and `app/actions/`.
+
+- Added `tests/actions/places-actions.test.ts` (signed out, outsider, member refused, owner create/update/archive, duplicate name and Zod validation).
+- Added `tests/actions/people-actions.test.ts` (signed out, outsider, invalid date range, add/check/remove own leave).
+- Added `tests/places/search-params.test.ts` (valid URL state, arrays, invalid dates/times/durations).
+- Added `tests/people/leave-entries.test.ts` (chip id/label and purity of `withLeave`).
+- Existing integration suites already cover DB-enforced booking clashes and recurrence expansion (`tests/meetings/places.test.ts`, `tests/meetings/recurrence.test.ts`, `tests/meetings/series-recurrence.test.ts`); no new tests duplicate that work.
+- Remaining gaps to watch (do not add tests just to chase a percent): UI-only components for leave editing and meeting repeat fields, `lib/meetings/series-write.ts` error branches, and the long tail of thin `app/actions/` delegating wrappers whose logic lives in already-covered `lib/` services.
+
+**Done when:** the new tests pass and a green `--coverage` run records the current percentages; adjust the CI floors in `vitest.config.mts` to ~2 points below those values only if they have risen.
+
+
 
 ## Phase 0: baseline and tooling — DONE (25 December 2026)
 
