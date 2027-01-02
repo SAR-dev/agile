@@ -97,7 +97,7 @@ test("E10: an unlisted member requests access, a lead approves in settings, and 
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
   const key = newProjectKey("A");
-  const name = `Access project ${stamp}`;
+  const name = `A${stamp.toString(36).slice(-8)}`;
   await createProject(page, name, key);
   await restrictToMember(page, key);
 
@@ -136,7 +136,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
   const key = newProjectKey("D");
-  await createProject(page, `Deny project ${stamp}`, key);
+  await createProject(page, `D${stamp.toString(36).slice(-8)}`, key);
   await restrictToMember(page, key);
 
   const requester = await persona(browser, url, VIEWER);
@@ -178,7 +178,7 @@ test("E4: presets in settings rewrite member rows (Stakeholders â†’ Core team â†
   test.setTimeout(150_000);
   const stamp = Date.now();
   const key = newProjectKey("S");
-  await createProject(page, `Preset project ${stamp}`, key);
+  await createProject(page, `P${stamp.toString(36).slice(-8)}`, key);
 
   await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   const roleSelect = (person: string) => page.getByLabel(`Project members: ${person}`);
@@ -212,7 +212,7 @@ test("E4: presets in settings rewrite member rows (Stakeholders â†’ Core team â†
 test("E9: bulk add reports applied, unknown, duplicate and invalid rows without inviting anyone", async ({ page }) => {
   const stamp = Date.now();
   const key = newProjectKey("B");
-  await createProject(page, `Bulk project ${stamp}`, key);
+  await createProject(page, `B${stamp.toString(36).slice(-8)}`, key);
 
   await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await page.locator("#bulk-member-emails").fill("viewer@example.test, ghost@nowhere.example.test, viewer@example.test, not-an-email");
@@ -236,7 +236,7 @@ test("E4: creating a project with the Core team preset restricts it immediately"
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
   const key = newProjectKey("C");
-  await createProject(page, `Core project ${stamp}`, key, "Core team");
+  await createProject(page, `C${stamp.toString(36).slice(-8)}`, key, "Core team");
 
   await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   await expect(page.getByLabel("Project members: Demo Member")).toContainText("Lead");

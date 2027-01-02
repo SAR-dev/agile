@@ -129,7 +129,7 @@ test("A12b: moving an ticket to another project renumbers it and clears its spri
   test.setTimeout(120_000);
   const stamp = Date.now();
   const targetKey = newProjectKey("M");
-  const targetName = `Move target ${stamp}`;
+  const targetName = `M${stamp.toString(36).slice(-8)}`;
 
   await gotoReady(page, "/w/demo/projects");
   await page.getByRole("button", { name: "Create project" }).click();

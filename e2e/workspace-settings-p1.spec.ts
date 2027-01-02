@@ -36,7 +36,7 @@ test("D4: an owner renames a workspace and the shell reflects it", async ({ page
 
 test("D5: project key rules are enforced, and a project can be edited and archived", async ({ page }) => {
   const key = newProjectKey("P");
-  const name = `P${Date.now() % 100000}`;
+  const name = `P${Date.now().toString(36).slice(-8)}`;
   await createProject(page, name, key);
 
   // The client uppercases the key; a leading digit is still rejected by the schema.

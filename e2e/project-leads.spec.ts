@@ -31,7 +31,7 @@ test("E1/E2/E3: primary lead grants the lead role only on restricted projects, t
   test.setTimeout(150_000);
   const stamp = Date.now();
   const key = newProjectKey("L");
-  await createOpenProject(page, `Lead project ${stamp}`, key);
+  await createOpenProject(page, `L${stamp.toString(36).slice(-8)}`, key);
 
   await gotoReady(page, `/w/demo/p/${key}/settings?tab=members`);
   // Creation lists the primary lead, so the select already shows Lead.
