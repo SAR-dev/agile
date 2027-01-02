@@ -63,14 +63,14 @@ test("H6: profile name and timezone persist, avatar input validates type and siz
     await page.goto("/account/profile");
     const renamed = `${user.name} Renamed`;
     await page.getByRole("textbox", { name: "Name" }).fill(renamed);
-    await page.getByRole("combobox", { name: "Timezone" }).click();
+    await page.getByRole("button", { name: "Timezone" }).click();
     await page.getByRole("option", { name: "Europe/Berlin" }).click();
     await page.getByRole("button", { name: "Save details" }).click();
     await expect(page.getByText("Details saved")).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(renamed);
-    await expect(page.getByRole("combobox", { name: "Timezone" })).toContainText("Europe/Berlin");
+    await expect(page.getByRole("button", { name: "Timezone" })).toContainText("Europe/Berlin");
 
     await page.getByLabel("Choose a profile photo").setInputFiles({
       name: "bad.svg",

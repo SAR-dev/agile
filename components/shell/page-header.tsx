@@ -63,7 +63,7 @@ export function PageBody({ children, wide = false, className }: { children: Reac
       className={cn(
         "flex flex-col gap-5 p-5",
         // Project pages: 640px with padding. Scrolls only when narrower, so sticky children work otherwise.
-        "in-data-project-pages:*:min-w-[600px] in-data-project-pages:@max-[640px]:overflow-x-auto",
+        "in-data-project-pages:[&>*]:min-w-[600px] in-data-project-pages:@max-[640px]:overflow-x-auto",
         wide ? "w-full" : "w-full max-w-page",
         className,
       )}
