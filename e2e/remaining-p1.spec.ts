@@ -128,7 +128,9 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     await expect(page.getByRole("row").filter({ hasText: nextName })).toContainText("To do");
     await expect.poll(() => sprintNameForTicket(key)).toBe(nextName);
 
-    await page.getByRole("row").filter({ hasText: name }).getByRole("link", { name: "Report" }).click();
+    const completedRow = page.getByRole("row").filter({ hasText: name });
+    await completedRow.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Report" }).click();
     await page.waitForLoadState("networkidle");
     for (const text of ["Committed points", "Completed tickets", "Not completed", "Burndown", "Scope changes"]) {
       await expect(page.getByText(text).first()).toBeVisible();

@@ -82,7 +82,7 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
 test("starring a project persists across reload (projects list)", async ({ page }) => {
   const stamp = Date.now();
   const key = newProjectKey("S");
-  const name = `Star me ${stamp}`;
+  const name = `S${stamp % 100000}`;
   await page.goto("/w/demo/projects");
   await page.getByRole("button", { name: "Create project" }).click();
   const dialog = page.getByRole("dialog", { name: "Create project" });

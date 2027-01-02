@@ -36,7 +36,7 @@ test("D4: an owner renames a workspace and the shell reflects it", async ({ page
 
 test("D5: project key rules are enforced, and a project can be edited and archived", async ({ page }) => {
   const key = newProjectKey("P");
-  const name = `Project ${Date.now()}`;
+  const name = `P${Date.now() % 100000}`;
   await createProject(page, name, key);
 
   // The client uppercases the key; a leading digit is still rejected by the schema.
@@ -50,7 +50,7 @@ test("D5: project key rules are enforced, and a project can be edited and archiv
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   await page.goto(`/w/demo/p/${key}/settings`);
-  const renamed = `${name} edited`;
+  const renamed = `${name}X`;
   await page.locator("#project-name").fill(renamed);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Project settings saved")).toBeVisible();
@@ -69,8 +69,9 @@ test("D6: labels can be created, renamed and deleted, and deletion removes them 
   const key = await createTicketWithKeyboard(page, `Labelled ${Date.now()}`);
 
   await page.goto("/w/demo/p/DEMO/settings?tab=labels");
-  await page.getByLabel("New label name").fill(label);
   await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("New label name").fill(label);
+  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`Label "${label}" added`)).toBeVisible();
 
   await page.getByRole("textbox", { name: `Rename ${label}` }).fill(renamed);
@@ -188,10 +189,12 @@ test("D9: owners manage workspace statuses and a new status adds a board column"
 
   await page.goto("/w/demo/settings/statuses");
   await page.waitForLoadState("networkidle");
-  await page.locator("#new-status-name").fill(name);
-  await page.locator("#new-status-category").click();
+  await page.getByRole("button", { name: "Add status" }).first().click();
+  const statusDialog = page.getByRole("dialog", { name: "Add status" });
+  await statusDialog.locator("#new-status-name").fill(name);
+  await statusDialog.locator("#new-status-category").click();
   await page.getByRole("option", { name: "In progress" }).click();
-  await page.getByRole("button", { name: "Add status" }).click();
+  await statusDialog.getByRole("button", { name: "Add status" }).click();
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
 
   // The board gains a fourth column for the new status.
@@ -216,8 +219,10 @@ test("D10: owners manage workspace ticket types", async ({ page }) => {
 
   await page.goto("/w/demo/settings/types");
   await page.waitForLoadState("networkidle");
-  await page.locator("#new-type-name").fill(name);
-  await page.getByRole("button", { name: "Add type" }).click();
+  await page.getByRole("button", { name: "Add type" }).first().click();
+  const typeDialog = page.getByRole("dialog", { name: "Add type" });
+  await typeDialog.locator("#new-type-name").fill(name);
+  await typeDialog.getByRole("button", { name: "Add type" }).click();
   await expect(page.getByText("Ticket type created")).toBeVisible();
   await page.waitForLoadState("networkidle");
 
