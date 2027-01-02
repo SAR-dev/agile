@@ -1,11 +1,11 @@
 import { expect, test } from "playwright/test";
 import { gotoReady, signIn } from "./helpers";
 
-test("meetings: a weekly repeating series and the viewer's leave survive reload", async ({ context, page }) => {
+test("meetings: a weekly repeating series and the viewer's leave survive reload", async ({ context, page, baseURL }) => {
   test.setTimeout(180_000);
   const stamp = Date.now();
   const title = `Weekly series ${stamp}`;
-  await signIn(context, "http://localhost:4000");
+  await signIn(context, baseURL ?? "http://localhost:4000");
 
   await gotoReady(page, "/w/demo/meetings/new");
   const form = page.locator('[data-slot="meeting-form"]');
