@@ -6,7 +6,7 @@ import {
   listRemoteRepositories,
   postRemotePullRequestComment,
 } from "@/lib/integrations/git-api";
-import type { GitHttpClient, GitHttpResponse } from "@/lib/integrations/http";
+import type { GitHttpClient, GitHttpRequest, GitHttpResponse } from "@/lib/integrations/http";
 
 function response(status: number, json: unknown): GitHttpResponse {
   return { status, headers: {}, text: JSON.stringify(json), json };
@@ -24,7 +24,7 @@ function remote(http: GitHttpClient, provider: "github" | "gitlab" = "github"): 
 
 describe("git provider API", () => {
   it("creates a GitHub branch from the default branch head", async () => {
-    const http = vi.fn<GitHttpClient>(async (request) => {
+    const http = vi.fn(async (request: GitHttpRequest): Promise<GitHttpResponse> => {
       if (request.url.endsWith("/repos/acme/app")) return response(200, { full_name: "acme/app", default_branch: "main" });
       if (request.url.includes("/git/ref/heads/main")) return response(200, { object: { sha: "abc123" } });
       return response(201, { ref: "refs/heads/feature/ENG-1" });
@@ -35,7 +35,7 @@ describe("git provider API", () => {
   });
 
   it("recognises an existing GitHub branch on 422", async () => {
-    const http = vi.fn<GitHttpClient>(async (request) => {
+    const http = vi.fn(async (request: GitHttpRequest): Promise<GitHttpResponse> => {
       if (request.url.endsWith("/repos/acme/app")) return response(200, { default_branch: "main" });
       if (request.url.includes("/git/ref/heads/main")) return response(200, { object: { sha: "abc123" } });
       return response(422, { message: "Reference already exists" });
@@ -48,7 +48,7 @@ describe("git provider API", () => {
   });
 
   it("creates a GitLab branch and returns its commit sha", async () => {
-    const http = vi.fn<GitHttpClient>(async (request) => {
+    const http = vi.fn(async (request: GitHttpRequest): Promise<GitHttpResponse> => {
       if (request.url.includes("/repository/branches") && request.method === "POST") {
         return response(201, { commit: { id: "def456" } });
       }
@@ -62,7 +62,7 @@ describe("git provider API", () => {
   });
 
   it("lists pull requests and repositories, and posts a comment", async () => {
-    const http = vi.fn<GitHttpClient>(async (request) => {
+    const http = vi.fn(async (request: GitHttpRequest): Promise<GitHttpResponse> => {
       if (request.method === "POST") return response(201, { id: 9 });
       if (request.url.includes("/pulls?")) {
         return response(200, [

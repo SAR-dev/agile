@@ -7,7 +7,7 @@ import type { TicketDetail } from "@/lib/tickets/types";
 import en from "@/messages/en.json";
 
 const mocks = vi.hoisted(() => ({
-  runCustom: vi.fn(async () => ({ ok: true, data: {} })),
+  runCustom: vi.fn(async (_input?: unknown) => ({ ok: true, data: {} })),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));

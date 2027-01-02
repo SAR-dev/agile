@@ -8,14 +8,20 @@ import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
-const mocks = vi.hoisted(() => ({ sendJob: vi.fn(async () => "job-1"), sendRawEmail: vi.fn(async () => true) }));
+const mocks = vi.hoisted(() => ({
+  sendJob: vi.fn(async (_data?: unknown, _opts?: unknown) => "job-1"),
+  sendRawEmail: vi.fn(async (_to?: unknown, _opts?: unknown) => true),
+}));
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
   return { db: testDb };
 });
-vi.mock("@/lib/jobs/boss", () => ({ sendJob: (...args: unknown[]) => mocks.sendJob(...args) }));
-vi.mock("@/lib/email", () => ({ sendRawEmail: (...args: unknown[]) => mocks.sendRawEmail(...args), sendNotificationEmail: vi.fn() }));
+vi.mock("@/lib/jobs/boss", () => ({ sendJob: (data: unknown, opts: unknown) => mocks.sendJob(data, opts) }));
+vi.mock("@/lib/email", () => ({
+  sendRawEmail: (to: unknown, opts: unknown) => mocks.sendRawEmail(to, opts),
+  sendNotificationEmail: vi.fn(),
+}));
 
 beforeEach(async () => {
   await resetTestDb();

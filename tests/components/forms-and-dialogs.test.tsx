@@ -7,9 +7,9 @@ import { NewPost } from "@/components/feedback/new-post";
 import en from "@/messages/en.json";
 
 const mocks = vi.hoisted(() => ({
-  listSpaces: vi.fn(async () => ({ ok: true, data: [{ key: "DOCS", name: "Docs", access: "edit" }] })),
-  createPage: vi.fn(async () => ({ ok: true, data: { id: "p1", title: "New" } })),
-  createFeedback: vi.fn(async () => ({ ok: true, data: { id: "f1" } })),
+  listSpaces: vi.fn(async (_input?: unknown) => ({ ok: true, data: [{ key: "DOCS", name: "Docs", access: "edit" }] })),
+  createPage: vi.fn(async (_input?: unknown) => ({ ok: true, data: { id: "p1", title: "New" } })),
+  createFeedback: vi.fn(async (_input?: unknown) => ({ ok: true, data: { id: "f1" } })),
 }));
 
 vi.mock("next/navigation", () => ({

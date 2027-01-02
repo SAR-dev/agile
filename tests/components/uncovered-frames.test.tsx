@@ -4,8 +4,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DayPlanRange } from "@/components/day-plan/day-plan-range";
 import { DocArticle } from "@/components/docs/doc-article";
-import { LeaveCard } from "@/components/meetings/leave-card";
 import { LandingPage } from "@/components/marketing/landing-page";
+import { LeaveCard } from "@/components/meetings/leave-card";
 import { PrintView } from "@/components/wiki/print-view";
 import en from "@/messages/en.json";
 
@@ -58,7 +58,7 @@ describe("previously uncovered page frames", () => {
   });
 
   it("shows the range report and disables the run button when the range is reversed", () => {
-    const initial = { from: "2027-02-02", to: "2027-02-01", days: [] };
+    const initial = { userId: "u1", timeZone: "UTC", from: "2027-02-02", to: "2027-02-01", days: [] };
     render(wrap(<DayPlanRange workspaceId="00000000-0000-4000-8000-000000000010" initial={initial} />));
     expect(screen.getByText(en.dayPlan.range.empty)).toBeTruthy();
     expect((screen.getByRole("button", { name: en.dayPlan.range.run }) as HTMLButtonElement).disabled).toBe(true);
