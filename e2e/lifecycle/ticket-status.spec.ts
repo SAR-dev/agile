@@ -39,8 +39,9 @@ async function pickOption(page: Page, selector: string, option: string): Promise
 /** A new workflow starts open; this leaves To do → In progress as its only move. */
 async function createGatedWorkflow(page: Page, name: string): Promise<void> {
   await gotoReady(page, WORKFLOWS_URL);
-  await page.locator("#workflow-new").fill(name);
   await page.getByRole("button", { name: "Create workflow" }).click();
+  await page.getByRole("dialog", { name: "Create workflow" }).locator("#workflow-new").fill(name);
+  await page.getByRole("dialog", { name: "Create workflow" }).getByRole("button", { name: "Create workflow" }).click();
   await expect(page.locator("#workflow-name")).toHaveValue(name);
   const open = page.getByRole("switch", { name: "Allow from any status", checked: true });
   const count = await open.count();

@@ -64,7 +64,7 @@ test("D16: webhook subscriptions and automation rules can be managed and fire", 
 
   // The firing is recorded in the run history (A11b).
   await gotoReady(page, "/w/demo/settings/automations");
-  await page.getByRole("tab", { name: "Run history" }).click();
+  await page.getByRole("tab", { name: "History" }).click();
   await expect(page.getByRole("heading", { name: "Run history" })).toBeVisible();
   const runRow = page
     .locator("div")

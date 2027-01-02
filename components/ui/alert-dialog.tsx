@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertDialog as AlertDialogPrimitive, Slot } from "radix-ui";
+import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type * as React from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -73,8 +73,16 @@ function AlertDialogDescription({ className, ...props }: React.ComponentProps<ty
 }
 
 function AlertDialogAction({ className, asChild = false, ...props }: React.ComponentProps<"button"> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "button";
-  return <Comp data-slot="alert-dialog-action" className={cn(buttonVariants(), className)} {...props} />;
+  // Radix's Action closes the dialog on click unless the caller calls preventDefault()
+  // (used to keep it open on a failed request); callers rely on that contract.
+  return (
+    <AlertDialogPrimitive.Action
+      data-slot="alert-dialog-action"
+      asChild={asChild}
+      className={cn(buttonVariants(), className)}
+      {...props}
+    />
+  );
 }
 
 function AlertDialogCancel({ className, asChild = false, ...props }: React.ComponentProps<"button"> & { asChild?: boolean }) {

@@ -66,17 +66,20 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await page.getByRole("menuitem", { name: "Delete action item" }).click();
   await page.getByRole("alertdialog", { name: "Delete action item?" }).getByRole("button", { name: "Delete action item" }).click();
   await expect(page.getByText("Action item deleted")).toBeVisible();
+  await expect(page.getByRole("alertdialog", { name: "Delete action item?" })).toBeHidden();
   await expect(fixedRow).toHaveCount(0);
 
   // Action item → one-click ticket conversion stamps the new key chip.
+  await expect(page.getByPlaceholder("New action item")).toBeVisible();
   await page.getByPlaceholder("New action item").fill(itemLabel);
   await expect(page.getByRole("button", { name: "Add item" })).toBeEnabled();
   await page.getByRole("button", { name: "Add item" }).click();
   const row = page.locator('[data-slot="action-item-row"]', { hasText: itemLabel });
   await expect(row).toBeVisible();
-  // An untagged meeting asks which project the ticket goes to before the button enables.
+  // An untagged meeting asks which project the ticket goes to before the action enables.
   await page.locator("#action-item-project").selectOption("DEMO");
-  await row.getByRole("button", { name: "Create ticket" }).click();
+  await row.getByRole("button", { name: `Actions for ${itemLabel}` }).click();
+  await page.getByRole("menuitem", { name: "Create ticket" }).click();
   await expect(page.getByText("Ticket created")).toBeVisible();
   await expect(row.getByText("Created")).toBeVisible();
   await expect(row.locator('[data-slot="ticket-chip"]')).toBeVisible();
