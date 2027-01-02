@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_PROJECT_ICON_UPLOAD_BYTES, PROJECT_ICON_PRESETS, presetOf } from "@/lib/projects/icons";
+import { STATUS_COLORS } from "@/lib/workspaces/status-colors";
 
 export const searchMembersSchema = z.object({ workspaceId: z.uuid(), query: z.string().max(100).default("") });
 
@@ -53,7 +54,7 @@ export const inviteMembersSchema = z.object({
 export const inviteIdSchema = z.object({ id: z.uuid() });
 
 export const statusCategorySchema = z.enum(["todo", "doing", "done"]);
-export const statusColorSchema = z.enum(["todo", "progress", "done"]);
+export const statusColorSchema = z.enum(STATUS_COLORS);
 
 export const createStatusSchema = z.object({
   slug: workspaceSlugSchema,

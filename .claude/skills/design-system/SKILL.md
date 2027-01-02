@@ -30,7 +30,7 @@ Warm Paper is the only visual system: this skill wins on color, font, radius and
 | Primary (teal)               | `bg-primary`, hover `bg-primary-strong`                                   | `#0F766E` / `#0B5F58`                               |
 | Selected nav, subtle button  | `bg-primary-subtle text-primary-strong`                                   | `#E6F2F0`                                           |
 | Danger                       | `bg-destructive`, `text-destructive`                                      | `#C9372C`                                           |
-| Status                       | `status-todo-*`, `status-progress-*`, `status-done-*` (`bg`, `fg`, `bar`) | gray / blue / green                                 |
+| Status                       | `status-todo-*`, `status-progress-*`, `status-done-*`, `-amber-*`, `-red-*`, `-purple-*`, `-pink-*` (`bg`, `fg`, `bar`) | gray / blue / green / amber / red / purple / pink                                 |
 | Priority                     | `text-priority-high`, `-medium`, `-low`                                   | red / amber / muted                                 |
 | Ticket type dot               | `bg-type-story`, `-bug`, `-task`, `-epic`                                 | teal / red / blue / purple                          |
 | Rail icon, neutral lozenge   | `text-rail-foreground`, `text-neutral-strong`                             | `#6B6157` / `#5C5249`                               |

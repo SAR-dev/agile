@@ -1,7 +1,9 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
+import { useStatusColor } from "@/components/ui/status-colors";
 import { cn } from "@/lib/utils";
+import type { StatusColor } from "@/lib/workspaces/status-colors";
 
 /** Status / label lozenge. Color only carries status; "neutral" is for epics, labels, counts. */
 const lozengeVariants = cva(
@@ -13,6 +15,10 @@ const lozengeVariants = cva(
         todo: "bg-status-todo-bg text-status-todo-fg",
         progress: "bg-status-progress-bg text-status-progress-fg",
         done: "bg-status-done-bg text-status-done-fg",
+        amber: "bg-status-amber-bg text-status-amber-fg",
+        red: "bg-status-red-bg text-status-red-fg",
+        purple: "bg-status-purple-bg text-status-purple-fg",
+        pink: "bg-status-pink-bg text-status-pink-fg",
         danger: "bg-danger-subtle text-danger-strong",
       },
     },
@@ -22,24 +28,36 @@ const lozengeVariants = cva(
 
 type StatusKey = "todo" | "in_progress" | "done";
 
-/** Reporting bucket of a status; lozenge colours key off this, never the status key. */
+/** Reporting bucket of a status; it sets the colour when the status has none of its own. */
 export type StatusCategory = "todo" | "doing" | "done";
 
-const STATUS_META: Record<StatusCategory, { tone: "todo" | "progress" | "done"; labelKey: StatusKey }> = {
-  todo: { tone: "todo", labelKey: "todo" },
-  doing: { tone: "progress", labelKey: "in_progress" },
-  done: { tone: "done", labelKey: "done" },
+const STATUS_META: Record<StatusCategory, { labelKey: StatusKey }> = {
+  todo: { labelKey: "todo" },
+  doing: { labelKey: "in_progress" },
+  done: { labelKey: "done" },
 };
 
 function Lozenge({ className, tone, ...props }: React.ComponentProps<"span"> & VariantProps<typeof lozengeVariants>) {
   return <span data-slot="lozenge" className={cn(lozengeVariants({ tone }), className)} {...props} />;
 }
 
-function StatusLozenge({ category, label, className }: { category: StatusCategory; label?: string; className?: string }) {
+function StatusLozenge({
+  category,
+  label,
+  color,
+  className,
+}: {
+  category: StatusCategory;
+  label?: string;
+  /** Overrides the workspace lookup, for a status being edited. */
+  color?: StatusColor;
+  className?: string;
+}) {
+  const colorFor = useStatusColor();
   const t = useTranslations("enums");
   const meta = STATUS_META[category];
   return (
-    <Lozenge tone={meta.tone} className={className}>
+    <Lozenge tone={color ?? colorFor(category, label)} className={className}>
       {label ?? t(`ticketStatus.${meta.labelKey}`)}
     </Lozenge>
   );

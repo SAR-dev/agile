@@ -6,9 +6,10 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
+import { STATUS_COLORS, type StatusColor } from "@/lib/workspaces/status-colors";
 
 export type StatusCategory = "todo" | "doing" | "done";
-export type StatusColor = "todo" | "progress" | "done";
+export type { StatusColor };
 export type StatusView = {
   id: string;
   key: string;
@@ -33,7 +34,7 @@ function toView(row: StatusRow): StatusView {
     key: row.key,
     name: row.name,
     category: row.category,
-    color: (row.color === "progress" || row.color === "done" ? row.color : "todo") as StatusColor,
+    color: STATUS_COLORS.find((color) => color === row.color) ?? "todo",
     rank: row.rank,
     archived: row.archivedAt !== null,
   };
@@ -133,7 +134,7 @@ export async function createStatus(
         key,
         name: input.name,
         category: input.category,
-        color: input.color ?? input.category,
+        color: input.color ?? (input.category === "doing" ? "progress" : input.category),
         rank,
       })
       .onConflictDoNothing({ target: [statuses.workspaceId, statuses.key] })

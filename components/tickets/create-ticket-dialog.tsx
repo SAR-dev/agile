@@ -332,8 +332,6 @@ function CreateTicketDialog({
               onSprintChange={form.setSprintId}
               dueDate={dueDate}
               onDueDateChange={form.setDueDate}
-              estimate={estimate}
-              onEstimateChange={form.setEstimate}
               parentId={parentId}
               onParentChange={form.setParentId}
               disabled={busy}

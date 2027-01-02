@@ -148,6 +148,11 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("validation", () => {
+  it("does not offer estimate points in the quick create form", () => {
+    renderDialog();
+    expect(screen.queryByText(en.tickets.estimatePoints)).toBeNull();
+  });
+
   it("disables Create until the summary has non-whitespace text", () => {
     renderDialog();
     expect((createButton() as HTMLButtonElement).disabled).toBe(true);

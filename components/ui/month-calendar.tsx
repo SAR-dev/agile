@@ -4,20 +4,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import type { StatusCategory } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { STATUS_FILL, useStatusColor } from "@/components/ui/status-colors";
 import { TicketKey } from "@/components/ui/ticket-meta";
 import type { MonthCalendarDay, MonthCalendarEntry } from "@/lib/calendar/model";
 import { monthGrid, toISODate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
 export type { MonthCalendarDay, MonthCalendarEntry };
-
-const CATEGORY_DOT: Record<StatusCategory, string> = {
-  todo: "bg-status-todo-bar",
-  doing: "bg-status-progress-bar",
-  done: "bg-status-done-bar",
-};
 
 type MonthCalendarProps = {
   /** Any date inside the shown month. */
@@ -49,6 +43,7 @@ function CalendarDayOverflowPopover({
   disabled?: boolean;
   onSelect?: (id: string) => void;
 }) {
+  const colorFor = useStatusColor();
   const [open, setOpen] = React.useState(false);
   if (entries.length === 0) return null;
   return (
@@ -80,7 +75,10 @@ function CalendarDayOverflowPopover({
                   <TicketKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
                 ) : null}
                 {entry.category ? (
-                  <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
+                  <span
+                    aria-hidden="true"
+                    className={cn("size-1.5 shrink-0 rounded-full", STATUS_FILL[colorFor(entry.category, entry.statusName)])}
+                  />
                 ) : null}
                 {entry.timeLabel ? <span className="shrink-0 text-muted-foreground tabular-nums">{entry.timeLabel}</span> : null}
                 <span className="min-w-0 truncate">{entry.label}</span>
@@ -106,6 +104,7 @@ function MonthCalendar({
   hideToolbar,
   className,
 }: MonthCalendarProps) {
+  const colorFor = useStatusColor();
   const t = useTranslations("sharedUi.calendar");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -287,7 +286,10 @@ function MonthCalendar({
                       <TicketKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
                     ) : null}
                     {entry.category ? (
-                      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
+                      <span
+                        aria-hidden="true"
+                        className={cn("size-1.5 shrink-0 rounded-full", STATUS_FILL[colorFor(entry.category, entry.statusName)])}
+                      />
                     ) : null}
                     {entry.overdue ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" /> : null}
                     {entry.timeLabel && !isContinuation ? (

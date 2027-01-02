@@ -7,22 +7,12 @@ import { formatIsoDate, headerSegments, isoAtOffset, PX_PER_DAY, quarterOf, type
 import { TicketSheet } from "@/components/tickets/ticket-sheet";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { StatusCategory } from "@/components/ui/lozenge";
+import { STATUS_FILL, STATUS_TEXT, useStatusColor } from "@/components/ui/status-colors";
 import { cn } from "@/lib/utils";
 import type { BuiltTimeline, TimelineRow } from "./timeline-model";
 
-/** Bars use the status bar tones; overdue overrides them so late work stands out whatever its status. */
-const BAR_TONE: Record<StatusCategory, string> = {
-  todo: "bg-status-todo-bar text-status-todo-fg",
-  doing: "bg-status-progress-bar text-status-progress-fg",
-  done: "bg-status-done-bar text-status-done-fg",
-};
+/** Bars use the status bar colours; overdue overrides them so late work stands out whatever its status. */
 const OVERDUE_TONE = "bg-danger-subtle text-danger-strong ring-1 ring-danger-strong/50";
-const DOT_TONE: Record<StatusCategory, string> = {
-  todo: "bg-status-todo-bar",
-  doing: "bg-status-progress-bar",
-  done: "bg-status-done-bar",
-};
 
 /** Keep a little of the past in view when jumping to today. */
 const TODAY_LEAD_PX = 96;
@@ -43,6 +33,7 @@ type Props = {
  * anything (the Roadmap does that); a bar or title opens the ticket sheet, and the key links to the ticket.
  */
 export function TicketTimeline({ ws, workspaceId, timeline, initialZoom = "month", truncated = false, emptyAction }: Props) {
+  const colorFor = useStatusColor();
   const t = useTranslations("calendarView");
   const locale = useLocale();
   const [zoom, setZoom] = React.useState<Zoom>(initialZoom);
@@ -134,7 +125,7 @@ export function TicketTimeline({ ws, workspaceId, timeline, initialZoom = "month
                   role="img"
                   aria-label={row.statusName}
                   title={row.statusName}
-                  className={cn("size-2 shrink-0 rounded-full", DOT_TONE[row.category])}
+                  className={cn("size-2 shrink-0 rounded-full", STATUS_FILL[colorFor(row.category, row.statusName)])}
                 />
                 <Link
                   href={`/w/${ws}/tickets/${row.key}`}
@@ -184,7 +175,9 @@ export function TicketTimeline({ ws, workspaceId, timeline, initialZoom = "month
                   onClick={() => setSelected(row.key)}
                   className={cn(
                     "absolute top-1.5 flex h-6 items-center overflow-hidden rounded-md px-2 text-left text-[11px] outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring/50",
-                    row.overdue ? OVERDUE_TONE : BAR_TONE[row.category],
+                    row.overdue
+                      ? OVERDUE_TONE
+                      : cn(STATUS_FILL[colorFor(row.category, row.statusName)], STATUS_TEXT[colorFor(row.category, row.statusName)]),
                   )}
                   // A span is inclusive of its last day, so a one-day ticket is exactly one day wide.
                   style={{ left: row.start * ppd, width: (row.end - row.start + 1) * ppd }}

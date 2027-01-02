@@ -11,15 +11,17 @@ import {
   updateStatusAction,
 } from "@/app/actions/workspaces";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { STATUS_FILL } from "@/components/ui/status-colors";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ActionResult } from "@/lib/action-result";
 import { useActionFeedback } from "@/lib/client/use-action-feedback";
 import { cn } from "@/lib/utils";
+import { STATUS_COLORS } from "@/lib/workspaces/status-colors";
 import type { StatusCategory, StatusColor, StatusView } from "@/lib/workspaces/statuses";
 
 const CATEGORIES: StatusCategory[] = ["todo", "doing", "done"];
@@ -28,7 +30,15 @@ const CATEGORY_LABELS: Record<StatusCategory, "ticketStatus.todo" | "ticketStatu
   doing: "ticketStatus.in_progress",
   done: "ticketStatus.done",
 };
-const COLORS: StatusColor[] = ["todo", "progress", "done"];
+const COLOR_LABELS = {
+  todo: "statusColorTodo",
+  progress: "statusColorProgress",
+  done: "statusColorDone",
+  amber: "statusColorAmber",
+  red: "statusColorRed",
+  purple: "statusColorPurple",
+  pink: "statusColorPink",
+} as const satisfies Record<StatusColor, string>;
 
 /** Owner-managed workspace statuses: rename, recolor, recategorize, reorder, archive. */
 export function StatusesClient({ slug, initial, canManage }: { slug: string; initial: StatusView[]; canManage: boolean }) {
@@ -44,8 +54,12 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
   React.useEffect(() => setRows(initial), [initial]);
 
   const categoryLabel = (value: StatusCategory) => te(CATEGORY_LABELS[value]);
-  const colorLabel = (value: StatusColor) =>
-    t(value === "todo" ? "statusColorTodo" : value === "progress" ? "statusColorProgress" : "statusColorDone");
+  const colorLabel = (value: StatusColor) => (
+    <span className="flex items-center gap-2">
+      <span className={cn("size-2.5 shrink-0 rounded-full", STATUS_FILL[value])} aria-hidden="true" />
+      {t(COLOR_LABELS[value])}
+    </span>
+  );
 
   const replace = (updated: StatusView) => setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
 
@@ -98,7 +112,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
   const rowLine = (row: StatusView, activeIndex: number | null) => (
     <TableRow key={row.id} className={cn("h-11", row.archived && "opacity-60")}>
       <TableCell>
-        <StatusLozenge category={row.category} label={row.name} />
+        <StatusLozenge category={row.category} label={row.name} color={row.color} />
       </TableCell>
       <TableCell>
         <Input
@@ -144,7 +158,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {COLORS.map((value) => (
+            {STATUS_COLORS.map((value) => (
               <SelectItem key={value} value={value}>
                 {colorLabel(value)}
               </SelectItem>
@@ -251,7 +265,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {COLORS.map((value) => (
+                        {STATUS_COLORS.map((value) => (
                           <SelectItem key={value} value={value}>
                             {colorLabel(value)}
                           </SelectItem>

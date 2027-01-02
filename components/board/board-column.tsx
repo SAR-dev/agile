@@ -6,13 +6,8 @@ import type * as React from "react";
 import { WipIndicator } from "@/components/board/wip-indicator";
 import { Button } from "@/components/ui/button";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import { STATUS_BORDER, useStatusColor } from "@/components/ui/status-colors";
 import { cn } from "@/lib/utils";
-
-const STATUS_BAR: Record<StatusCategory, string> = {
-  todo: "border-status-todo-bar",
-  doing: "border-status-progress-bar",
-  done: "border-status-done-bar",
-};
 
 type BoardColumnProps = {
   id: string;
@@ -32,6 +27,7 @@ type BoardColumnProps = {
 /** Column no taller than the window, with a 3px status stripe, count/points, a scrolling droppable card list and a dashed Create (shown when `onCreate` is given). Wave 0: optional WIP indicator. */
 function BoardColumn({ id, name, category, count, points, wipLimit, children, onCreate, blocked, className }: BoardColumnProps) {
   const t = useTranslations("board");
+  const colorFor = useStatusColor();
   const { setNodeRef, isOver } = useDroppable({ id });
 
   return (
@@ -45,7 +41,7 @@ function BoardColumn({ id, name, category, count, points, wipLimit, children, on
         className,
       )}
     >
-      <div className={cn("flex items-center gap-2 border-t-[3px] pt-2 text-xs", STATUS_BAR[category])}>
+      <div className={cn("flex items-center gap-2 border-t-[3px] pt-2 text-xs", STATUS_BORDER[colorFor(category, name)])}>
         <span className="font-semibold">{name}</span>
         {wipLimit != null ? (
           <WipIndicator count={count ?? 0} limit={wipLimit} />
