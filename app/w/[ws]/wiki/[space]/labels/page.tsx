@@ -6,7 +6,7 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { lozengeVariants } from "@/components/ui/lozenge";
+import { lozengeVariants } from "@/components/ui/lozenge-variants";
 import { LabelActions } from "@/components/wiki/label-actions";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
