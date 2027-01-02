@@ -27,6 +27,8 @@ export type MeetingsFilterState = {
   project?: string;
   /** Place id. */
   place?: string;
+  /** User id: only meetings this member attends (calendar only). */
+  member?: string;
   archived?: boolean;
 };
 
@@ -45,6 +47,8 @@ export type MeetingsCalendarParams = {
   project?: string;
   /** The raw `place` value; the caller checks it against the workspace's places. */
   place?: string;
+  /** The raw `member` value; the caller checks it against the workspace's members. */
+  member?: string;
   includeArchived: boolean;
 };
 
@@ -67,6 +71,7 @@ export function parseMeetingsCalendarParams(raw: RawParams, todayIso: string): M
     kind: MEETING_KINDS.find((kind) => kind === first(raw.kind)),
     project: first(raw.project) || undefined,
     place: first(raw.place) || undefined,
+    member: first(raw.member) || undefined,
     includeArchived: first(raw.archived) === "1",
   };
 }
@@ -223,6 +228,7 @@ function filterParams(filters: MeetingsFilterState): [string, string][] {
   if (filters.kind) out.push(["kind", filters.kind]);
   if (filters.project) out.push(["project", filters.project]);
   if (filters.place) out.push(["place", filters.place]);
+  if (filters.member) out.push(["member", filters.member]);
   if (filters.archived) out.push(["archived", "1"]);
   return out;
 }
@@ -234,7 +240,8 @@ function withQuery(path: string, params: URLSearchParams): string {
 
 /** The list page with the shared filters. */
 export function meetingsListHref(ws: string, filters: MeetingsFilterState = {}): string {
-  return withQuery(`/w/${ws}/meetings`, new URLSearchParams(filterParams(filters)));
+  // The list has no member filter.
+  return withQuery(`/w/${ws}/meetings`, new URLSearchParams(filterParams({ ...filters, member: undefined })));
 }
 
 /**

@@ -6,6 +6,16 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { archiveMeetingAction, restoreMeetingAction } from "@/app/actions/meetings";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { AgendaSuggestionsView, MeetingDetailView } from "@/lib/meetings/types";
 import { AgendaSuggestions } from "./agenda-suggestions";
 import { MeetingActionItems } from "./meeting-action-items";
@@ -53,6 +63,7 @@ export function MeetingDetailClient({
   suggestions,
 }: Props) {
   const t = useTranslations("meetings");
+  const tc = useTranslations("common");
   const router = useRouter();
   // The save marker: taken from this page's own successful saves, never from a background
   // refresh, so a change made by someone else while we were editing is always detected.
@@ -61,12 +72,14 @@ export function MeetingDetailClient({
   const editable = canEdit && !meeting.archivedAt;
   const { previous = null, next = null } = meeting.series ?? {};
 
-  const archiveOrRestore = async (archive: boolean) => {
+  const [cancelSeriesOpen, setCancelSeriesOpen] = React.useState(false);
+
+  const archiveOrRestore = async (archive: boolean, seriesScope?: "following") => {
     if (archiving) return;
     setArchiving(true);
     try {
       const result = archive
-        ? await archiveMeetingAction({ workspaceId, meetingId: meeting.id })
+        ? await archiveMeetingAction({ workspaceId, meetingId: meeting.id, seriesScope })
         : await restoreMeetingAction({ workspaceId, meetingId: meeting.id });
       if (!result.ok) {
         showActionError(result.error, { conflict: t("conflict"), reload: t("reload") });
@@ -89,7 +102,9 @@ export function MeetingDetailClient({
         busy={archiving}
         manage={[
           editable && { label: t("editMeeting"), icon: Pencil, href: `/w/${ws}/meetings/${meeting.id}/edit` },
-          editable && !next && { label: t("createNext"), icon: CalendarPlus, href: `/w/${ws}/meetings/new?from=${meeting.id}` },
+          editable &&
+            !next &&
+            !meeting.recurrence && { label: t("createNext"), icon: CalendarPlus, href: `/w/${ws}/meetings/new?from=${meeting.id}` },
           next && { label: t("openNext"), icon: CalendarArrowUp, href: `/w/${ws}/meetings/${next.id}` },
         ]}
         danger={[
@@ -99,8 +114,29 @@ export function MeetingDetailClient({
             destructive: !meeting.archivedAt,
             onSelect: () => void archiveOrRestore(!meeting.archivedAt),
           },
+          canArchive &&
+            meeting.recurrence &&
+            !meeting.archivedAt && {
+              label: t("repeat.archiveFollowing"),
+              icon: Archive,
+              destructive: true,
+              onSelect: () => setCancelSeriesOpen(true),
+            },
         ]}
       />
+
+      <AlertDialog open={cancelSeriesOpen} onOpenChange={setCancelSeriesOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("repeat.archiveFollowingTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("repeat.archiveFollowingBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void archiveOrRestore(true, "following")}>{t("repeat.archiveFollowing")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <MeetingSeriesNav ws={ws} previous={previous} next={next} />
 

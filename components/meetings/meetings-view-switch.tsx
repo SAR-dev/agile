@@ -5,14 +5,14 @@ import { useTranslations } from "next-intl";
 import { type MeetingsFilterState, meetingsCalendarHref, meetingsListHref } from "@/lib/meetings/calendar-model";
 import { cn } from "@/lib/utils";
 
-/** `List | Calendar | Places` switch for the meetings page header; the search, kind, project and archived filters travel with the switch. */
+/** `List | Calendar | Places | People` switch for the meetings page header; the search, kind, project and archived filters travel with the switch. */
 export function MeetingsViewSwitch({
   ws,
   active,
   filters,
 }: {
   ws: string;
-  active: "list" | "calendar" | "places";
+  active: "list" | "calendar" | "places" | "people";
   filters: MeetingsFilterState;
 }) {
   const t = useTranslations("meetings");
@@ -20,6 +20,7 @@ export function MeetingsViewSwitch({
     { key: "list", label: t("viewList"), href: meetingsListHref(ws, filters) },
     { key: "calendar", label: t("viewCalendar"), href: meetingsCalendarHref(ws, filters) },
     { key: "places", label: t("viewPlaces"), href: `/w/${ws}/meetings/places` },
+    { key: "people", label: t("viewPeople"), href: `/w/${ws}/meetings/people` },
   ] as const;
   return (
     <nav aria-label={t("viewSwitchLabel")} className="flex gap-1" data-slot="meetings-view-switch">

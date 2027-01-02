@@ -1,6 +1,6 @@
 # Meetings: phased plan to replace Outlook calendar
 
-Final plan · 2 January 2027 · Based on the `develop` branch
+Final plan · 2 January 2027, phase 3 simplified the same day · Based on the `develop` branch
 
 ## Goal
 
@@ -25,8 +25,9 @@ The app already has a meeting list, month and week calendars, agenda wiki pages,
 | --- | --- | --- |
 | 1 | Places | Know when a room is free and never double-book it |
 | 2 | Recurrence | Set up a weekly meeting once |
-| 3 | People and privacy | See colleagues' calendars and leave, find a free time and keep sensitive meetings private |
-| 4 | Longer feed | See more of your meetings in other calendar apps |
+| 3 | People | See colleagues' calendars and leave, and who is busy when picking a time |
+| 4 | Private meetings | Keep sensitive meetings private |
+| 5 | Longer feed | See more of your meetings in other calendar apps |
 
 ## Phase 1: Places
 
@@ -53,26 +54,42 @@ The app already has a meeting list, month and week calendars, agenda wiki pages,
 
 **Done when:** a weekly meeting survives a moved occurrence and a daylight saving change at the correct local time.
 
-## Phase 3: People and privacy
+## Phase 3: People
 
-- Open any member's calendar by picking their name.
-- Compare several people side by side in day or week view, with places alongside.
-- Book from a free slot, with the selected people added as attendees.
-- Simple leave entry: each member records their own start and end dates. Colleagues see those days as unavailable.
-- Accept, decline or tentative, visible to the organizer.
-- Clash warnings while picking a time.
-- A "My calendar" view.
-- Private meetings, shipped together with member calendars. Only the creator and attendees see the details and can edit them. Others, including owners, see "Busy" and the booked place. Owners can still move or cancel a room booking.
+Mostly new views of data the app already has. Every workspace member can already see every meeting, so member calendars reveal nothing new, but browsing by person makes meetings easier to find. Tell the team that meetings are visible to the whole workspace until phase 4.
+
+- A person filter on the existing month and week calendar, to open any member's calendar.
+- "My calendar": the same filter, preset to yourself.
+- Compare several people side by side in day view, reusing the column layout of the places day view.
+- A "busy" note next to each selected attendee while picking a time.
+- Simple leave entry: each member records their own start and end dates, all-day. Colleagues see those days as unavailable.
+
+**Done when:** picking a colleague shows their meetings and leave, and choosing a time marks each selected attendee who is busy or on leave.
+
+## Phase 4: Private meetings
+
+- Only the creator and attendees see the details and can edit them. Others, including owners, see "Busy" and the booked place. Owners can still move or cancel a room booking.
 - A private meeting's agenda page and files are limited to the same people.
+- A repeating series has one agenda page, so privacy applies to the whole series.
 
 **Done when:** a private meeting's title and content do not appear to anyone else, including in calendars, search, wiki, AI chat, day plan, ticket links, notifications, webhooks, API and feeds.
 
-## Phase 4: Longer feed
+If some meetings are already sensitive, build this together with phase 3.
+
+## Phase 5: Longer feed
 
 - The calendar feed covers 30 days back and 12 months ahead.
 - Repeating meetings appear correctly, including moved and cancelled occurrences.
 
 **Done when:** a rescheduled meeting updates its existing entry in a subscribed calendar instead of adding a second one. The calendar app decides how often it refreshes.
+
+## Later
+
+Not in any phase yet:
+
+- Accept, decline or tentative, visible to the organizer. For a repeating meeting, first decide whether an answer covers one occurrence or the series.
+- Book from a free slot, with the selected people added as attendees.
+- Comparing people in week view.
 
 ## Not planned
 

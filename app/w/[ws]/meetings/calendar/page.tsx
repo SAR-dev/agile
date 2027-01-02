@@ -15,6 +15,8 @@ import {
   weekAgendaDays,
 } from "@/lib/meetings/calendar-model";
 import { listMeetingsInRange } from "@/lib/meetings/service";
+import { leaveDays, listLeave } from "@/lib/people/leave";
+import { leaveEntry, withLeave } from "@/lib/people/leave-entries";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listPlaces } from "@/lib/places/service";
@@ -39,7 +41,7 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const [t, nav, locale, projects, spaces, timeZone, places] = await Promise.all([
+  const [t, nav, locale, projects, spaces, timeZone, places, allMembers] = await Promise.all([
     getTranslations("meetings"),
     getTranslations("nav"),
     getLocale(),
@@ -47,7 +49,9 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
     listSpaces(ctx, workspace.id),
     getUserTimeZone(ctx.userId),
     listPlaces(ctx, workspace.id, { includeArchived: true }),
+    workspaceService.listMembers(ctx, ws),
   ]);
+  const members = allMembers.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }));
   const today = todayISO(timeZone);
   const state = parseMeetingsCalendarParams(query, today);
   // Only a project the viewer can see is a valid filter; anything else falls back to all meetings.
@@ -55,10 +59,13 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
 
   const placeId = places.find((place) => place.id === state.place)?.id;
 
+  const memberId = members.find((member) => member.id === state.member)?.id;
+
   const window = meetingsCalendarWindow(state.month, state.view, state.date);
   const rows = await listMeetingsInRange(ctx, workspace.id, window.from, window.to, {
     projectKey,
     placeId,
+    memberId,
     query: state.query || undefined,
     kind: state.kind,
     includeArchived: state.includeArchived,
@@ -66,7 +73,14 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
   const archivedLabel = t("archived");
   // The week view places each meeting by its instant in the viewer's zone; its phone agenda lists those same days.
   const weekDays = state.view === "week" ? meetingWeekDays(rows, state.date, { locale, timeZone, archivedLabel }) : undefined;
-  const days = weekDays ? weekAgendaDays(weekDays) : meetingCalendarDays(rows, { locale, timeZone, archivedLabel });
+  let days = weekDays ? weekAgendaDays(weekDays) : meetingCalendarDays(rows, { locale, timeZone, archivedLabel });
+  // A member's calendar also shows the days they are away.
+  if (memberId) {
+    const leave = await listLeave(ctx, workspace.id, { userIds: [memberId], from: window.from, to: window.to });
+    const away = leaveDays(leave, window.from, window.to);
+    for (const day of weekDays ?? []) if (away.includes(day.date)) day.allDay.unshift(leaveEntry(day.date, t("people.onLeave")));
+    days = weekDays ? weekAgendaDays(weekDays) : withLeave(days, away, t("people.onLeave"));
+  }
   const hasEditableSpace = spaces.some((space) => space.access === "edit" || space.access === "admin");
 
   return (
@@ -79,7 +93,14 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
           <MeetingsViewSwitch
             ws={workspace.slug}
             active="calendar"
-            filters={{ q: state.query, kind: state.kind, project: projectKey, place: placeId, archived: state.includeArchived }}
+            filters={{
+              q: state.query,
+              kind: state.kind,
+              project: projectKey,
+              place: placeId,
+              member: memberId,
+              archived: state.includeArchived,
+            }}
           />
         }
       />
@@ -100,6 +121,9 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
               projectKey={projectKey}
               places={places.map((place) => ({ id: place.id, name: place.name }))}
               placeId={placeId}
+              members={members}
+              memberId={memberId}
+              viewerId={ctx.userId}
               search={state.query}
               kind={state.kind}
               showArchived={state.includeArchived}

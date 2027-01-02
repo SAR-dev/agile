@@ -16,7 +16,7 @@ import { MeetingPlaceField, type PlaceOption } from "./meeting-place-field";
 
 const DURATION_PRESETS = [15, 30, 45, 60] as const;
 const DEFAULT_DURATION = "30";
-const SELECT_CLASS =
+export const SELECT_CLASS =
   "h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
 /** The next half hour on this computer's clock, never past 23:30 so the day does not change. */
@@ -124,6 +124,7 @@ export function MeetingFormSections({
   projects,
   places,
   bookingLocked,
+  attendeeNotes = {},
 }: FieldProps & {
   mode: "create" | "edit";
   members: AttendeeOption[];
@@ -131,6 +132,7 @@ export function MeetingFormSections({
   projects: { key: string; name: string }[];
   places: PlaceOption[];
   bookingLocked: boolean;
+  attendeeNotes?: Record<string, string>;
 }) {
   const t = useTranslations("meetings");
   const provider = meetingProvider(values.videoUrl);
@@ -175,7 +177,10 @@ export function MeetingFormSections({
 
       <MeetingFormSection
         title={t("sectionPeople")}
-        summary={t("peopleCount", { count: values.attendeeIds.length })}
+        summary={join([
+          t("peopleCount", { count: values.attendeeIds.length }),
+          Object.keys(attendeeNotes).length > 0 && t("people.unavailableCount", { count: Object.keys(attendeeNotes).length }),
+        ])}
         defaultOpen={editing && values.attendeeIds.length > 0}
       >
         <MeetingAttendeesCard
@@ -183,6 +188,7 @@ export function MeetingFormSections({
           selectedIds={values.attendeeIds}
           onChange={(attendeeIds) => patch({ attendeeIds })}
           className="border-0 p-0 @lg:col-span-2"
+          notes={attendeeNotes}
         />
       </MeetingFormSection>
 

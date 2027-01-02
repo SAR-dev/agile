@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetings } from "@/db/schema/meetings";
 import { pageVersions } from "@/db/schema/wiki";
@@ -30,7 +30,32 @@ export async function nextLink(workspaceId: string, meetingId: string): Promise<
   return row ?? null;
 }
 
+/**
+ * Neighbouring live occurrences of a repeating meeting. They are found by the shared agenda page,
+ * which stays with the series when "this and following" splits its rule.
+ */
+async function occurrenceLinks(workspaceId: string, meeting: MeetingRow): Promise<MeetingSeriesView> {
+  const here = sql`(${meeting.meetingDate}::date, ${meeting.id}::uuid)`;
+  const siblings = and(eq(meetings.workspaceId, workspaceId), eq(meetings.agendaPageId, meeting.agendaPageId), isNull(meetings.archivedAt));
+  const [[previous], [next]] = await Promise.all([
+    db
+      .select({ ...linkColumns, outcomes: meetings.outcomes })
+      .from(meetings)
+      .where(and(siblings, sql`(${meetings.meetingDate}, ${meetings.id}) < ${here}`))
+      .orderBy(desc(meetings.meetingDate), desc(meetings.id))
+      .limit(1),
+    db
+      .select(linkColumns)
+      .from(meetings)
+      .where(and(siblings, sql`(${meetings.meetingDate}, ${meetings.id}) > ${here}`))
+      .orderBy(asc(meetings.meetingDate), asc(meetings.id))
+      .limit(1),
+  ]);
+  return { previous: previous ?? null, next: next ?? null };
+}
+
 export async function loadSeriesLinks(workspaceId: string, meeting: MeetingRow): Promise<MeetingSeriesView> {
+  if (meeting.recurrenceId) return occurrenceLinks(workspaceId, meeting);
   const [previous, next] = await Promise.all([previousLink(workspaceId, meeting.previousMeetingId), nextLink(workspaceId, meeting.id)]);
   return { previous, next };
 }

@@ -781,7 +781,12 @@
       "audienceNotConfirmed": "Confirm that ticket titles may be shown on the agenda page.",
       "agendaHasDraft": "You have an unpublished draft of the agenda page. Publish or discard it first.",
       "placeTaken": "This place is already booked for part of that time.",
-      "bookingForbidden": "Only the creator or a workspace owner can change the time or place of this booking."
+      "bookingForbidden": "Only the creator or a workspace owner can change the time or place of this booking.",
+      "seriesClash": "This place is already booked on: {dates}",
+      "seriesTooLong": "A series can have at most {max} meetings.",
+      "seriesEndsBeforeStart": "The series ends before its first meeting.",
+      "seriesNoFollowUp": "A repeating meeting cannot also use \"Create next\".",
+      "leaveNotFound": "That leave entry no longer exists."
     },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
@@ -3443,7 +3448,43 @@
     "nextDay": "Next day",
     "noPlaces": "No places yet",
     "managePlaces": "Manage places",
-    "archivedPlace": "{name} (archived)"
+    "archivedPlace": "{name} (archived)",
+    "repeat": {
+      "label": "Repeat",
+      "never": "Does not repeat",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "ends": "Ends",
+      "afterCount": "After a number of meetings",
+      "onDate": "On a date",
+      "count": "Number of meetings",
+      "endDate": "End date",
+      "applyTo": "Apply changes to",
+      "thisOnly": "This meeting only",
+      "thisAndFollowing": "This and following meetings",
+      "archiveFollowing": "Archive this and following",
+      "archiveFollowingTitle": "Archive this and all following meetings?",
+      "archiveFollowingBody": "Their rooms are freed. Each meeting can be restored on its own later."
+    },
+    "viewPeople": "People",
+    "people": {
+      "compare": "Compare people (up to {max})",
+      "show": "Show",
+      "onLeave": "On leave",
+      "onLeaveNamed": "{name} (on leave)",
+      "myLeave": "My leave",
+      "from": "From",
+      "to": "To",
+      "addLeave": "Add leave",
+      "noLeave": "No current or coming leave.",
+      "removeLeave": "Remove leave {range}",
+      "calendarOf": "Whose calendar",
+      "everyone": "Everyone",
+      "myCalendar": "My calendar",
+      "busy": "Busy",
+      "unavailableCount": "{count} unavailable"
+    }
   },
   "roadmap": {
     "title": "Roadmap",

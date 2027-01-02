@@ -49,9 +49,9 @@ export default async function NewMeetingPage({ params, searchParams }: Props) {
         throw error;
       })
     : null;
-  // An archived meeting has no follow-up to create, and one that has a follow-up opens it.
+  // An archived or repeating meeting has no follow-up to create, and one that has a follow-up opens it.
   if (source?.series?.next) redirect(`${listHref}/${source.series.next.id}`);
-  if (source?.archivedAt) redirect(`${listHref}/${source.id}`);
+  if (source?.archivedAt || source?.recurrence) redirect(`${listHref}/${source.id}`);
   const requested = Array.isArray(query.project) ? query.project[0] : query.project;
   const defaultProjectKey = projects.find((project) => project.key === requested)?.key ?? "";
 

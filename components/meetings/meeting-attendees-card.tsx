@@ -8,6 +8,7 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Lozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,8 @@ type Props = {
   selectedIds: string[];
   onChange: (ids: string[]) => void;
   className?: string;
+  /** A short warning per person id, shown beside their name. */
+  notes?: Record<string, string>;
 };
 
 /** Case-insensitive name match; the item value is the id so two people with the same name stay distinct. */
@@ -34,7 +37,7 @@ function matchName(_value: string, search: string, keywords?: string[]): number 
  * a checkmark marks who is on the meeting; picking a result adds (or removes)
  * that person and the list stays open for the next name.
  */
-export function MeetingAttendeesCard({ members, selectedIds, onChange, className }: Props) {
+export function MeetingAttendeesCard({ members, selectedIds, onChange, className, notes = {} }: Props) {
   const t = useTranslations("meetings");
   const tc = useTranslations("common");
   const [open, setOpen] = React.useState(false);
@@ -122,6 +125,7 @@ export function MeetingAttendeesCard({ members, selectedIds, onChange, className
                 <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-6" />
                 <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
               </PersonLink>
+              {notes[person.id] ? <Lozenge tone="progress">{notes[person.id]}</Lozenge> : null}
               <Button
                 type="button"
                 variant="ghost"

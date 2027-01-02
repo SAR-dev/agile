@@ -72,6 +72,23 @@ This page records the reasoning behind choices that are not obvious from the cod
 - **Plain text only.** URLs are linked at render time as React nodes with no previews. Feedback photos use a dedicated `feedback_photos` table and image policy because attachments require a workspace.
 - **No mock fixtures.** The mock API is workspace-scoped and read-only; the board is neither.
 
+## Repeating meetings
+
+- **Occurrences are stored rows**, not expanded on read. Outcomes, action items, reminders and the room exclusion constraint work per occurrence without special cases. A series is therefore bounded (104 meetings) and always has an end.
+- **One agenda page per series.** A page per occurrence would flood the wiki. The page has no date line, and renaming one occurrence does not rename it.
+- **Wall-clock time in the creator's zone.** Occurrences are computed in the zone stored on the rule, so 09:00 stays 09:00 across daylight saving changes. A skipped time moves forward; a repeated one takes the earlier instant.
+- **"This and following" carries only what changed.** A new day restarts the pattern from the edited occurrence (a new rule, and later one-off moves are reset); a new time keeps each occurrence on its own day. Outcomes are never copied.
+- **Monthly repeats** keep the day of month, or take the last day of a shorter month.
+- The repeat rule itself (frequency, end) cannot be edited yet: archive from an occurrence and create a new series.
+
+## Member calendars and leave
+
+- **Meetings stay visible to the whole workspace.** Member calendars and the People page show nothing a member could not already open. Private meetings are a later phase.
+- **A member's meetings are the ones they attend**, as in the personal calendar feed.
+- **Leave is all-day dates** that each member records for themselves, per workspace.
+- **"Busy" and "On leave" are warnings**, never a refusal. A repeating meeting is checked for its first date (or the occurrence being edited) only.
+- **No mock fixtures** for leave or availability: the mock API has no read endpoint that would serve them.
+
 ## Meeting places
 
 - **The database refuses double bookings.** A trigger derives `booked_from`/`booked_to` and an exclusion constraint rejects overlaps, so concurrent requests cannot both win. The application's earlier check only avoids creating an agenda page for a refused booking.

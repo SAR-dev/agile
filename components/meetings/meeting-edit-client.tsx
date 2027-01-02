@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { updateMeetingAction } from "@/app/actions/meetings";
+import { checkAvailabilityAction } from "@/app/actions/people";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { MeetingForm, type MeetingFormValues, meetingFieldsPayload, meetingFormValues } from "./meeting-form";
 import { showActionError } from "./meeting-hooks";
@@ -53,6 +54,7 @@ export function MeetingEditClient({ ws, workspaceId, projects, meeting, members,
         ...(bookingLocked ? {} : { meetingDate, startsAt, durationMinutes, location, placeId }),
         // Only a changed tag is sent, so saving never re-tags (or untags) a meeting by accident.
         ...(projectKey !== (meeting.projectKey ?? null) ? { projectKey } : {}),
+        ...(meeting.recurrence ? { seriesScope: values.seriesScope } : {}),
         expectedUpdatedAt: marker,
       });
       if (!result.ok) {
@@ -80,6 +82,11 @@ export function MeetingEditClient({ ws, workspaceId, projects, meeting, members,
       projects={tagOptions}
       places={places}
       bookingLocked={bookingLocked}
+      recurring={Boolean(meeting.recurrence)}
+      checkAvailability={async (slot) => {
+        const result = await checkAvailabilityAction({ workspaceId, excludeMeetingId: meeting.id, ...slot });
+        return result.ok ? result.data : {};
+      }}
       busy={saving}
       submitLabel={t("saveMeeting")}
       onSubmit={save}

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetingActionItems, meetingAttendees, meetingReminders, meetings } from "@/db/schema/meetings";
 import { getUserTimeZone } from "@/lib/auth/user";
@@ -23,6 +23,7 @@ import { syncAgendaPage } from "./meeting-pages";
 import { notifyMeetingUsers } from "./notify";
 import { getMeeting } from "./read";
 import type { UpdateMeetingInput } from "./schemas";
+import { loadRecurrence, updateFollowing } from "./series-write";
 import type { MeetingConversionResult, MeetingDetailView, MeetingUpdateResult } from "./types";
 
 export async function updateMeeting(
@@ -45,6 +46,10 @@ export async function updateMeeting(
   let addedAttendees: string[] = [];
   let nextDate: string | undefined;
   let rescheduled = false;
+  const recurrence = meeting.recurrenceId ? await loadRecurrence(meeting.recurrenceId) : null;
+  // A series keeps its creator's zone, whoever edits it.
+  const zone = recurrence?.timeZone ?? opts.timeZone ?? "UTC";
+  let renameAgenda = true;
   // Only needed when a meeting made before places existed takes its first one.
   const creatorZone = meeting.timeZone ?? (await getUserTimeZone(meeting.createdBy));
   const write = db.transaction(async (tx) => {
@@ -55,8 +60,9 @@ export async function updateMeeting(
     if (expected && locked.updatedAt.getTime() !== expected.getTime()) {
       throw new ConflictError({ key: "meetings.conflict" });
     }
-    const schedule = planSchedule(ctx, locked, input, opts.timeZone ?? "UTC");
-    if (schedule.claims) await assertPlaceBookable(workspaceId, schedule.claims);
+    const schedule = planSchedule(ctx, locked, input, zone);
+    const following = input.seriesScope === "following" && locked.recurrenceId !== null;
+    if (schedule.claims && !following) await assertPlaceBookable(workspaceId, schedule.claims);
     nextDate = schedule.patch.meetingDate;
     rescheduled = schedule.rescheduled;
     const patch: Partial<MeetingRow> = { ...schedule.patch };
@@ -67,13 +73,15 @@ export async function updateMeeting(
     if (tag !== undefined) patch.projectId = tag?.id ?? null;
     if (input.outcomes !== undefined) patch.outcomes = input.outcomes?.trim() ? input.outcomes : null;
     let attendeesChanged = false;
+    let added: string[] = [];
+    let removed: string[] = [];
     if (attendeeIds !== null) {
       // Apply the difference rather than delete-and-reinsert everyone.
       const current = (
         await tx.select({ userId: meetingAttendees.userId }).from(meetingAttendees).where(eq(meetingAttendees.meetingId, meeting.id))
       ).map((r) => r.userId);
-      const added = attendeeIds.filter((id) => !current.includes(id));
-      const removed = current.filter((id) => !attendeeIds.includes(id));
+      added = attendeeIds.filter((id) => !current.includes(id));
+      removed = current.filter((id) => !attendeeIds.includes(id));
       if (removed.length > 0) {
         await tx.delete(meetingAttendees).where(and(eq(meetingAttendees.meetingId, meeting.id), inArray(meetingAttendees.userId, removed)));
       }
@@ -86,20 +94,31 @@ export async function updateMeeting(
       attendeesChanged = added.length > 0 || removed.length > 0;
       addedAttendees = added;
     }
-    // An attendee-only change never touches the meetings row, so bump the marker explicitly.
-    if (Object.keys(patch).length > 0 || attendeesChanged) {
+    if (following) {
+      // Writes the edited occurrence too, together with the later ones.
+      const result = await updateFollowing(tx, ctx, { anchor: locked, schedule, patch, added, removed, timeZone: zone, creatorZone });
+      rescheduled = result.rescheduled;
+      renameAgenda = result.coversAgenda;
+    } else if (Object.keys(patch).length > 0 || attendeesChanged) {
+      // An attendee-only change never touches the meetings row, so the marker is bumped explicitly.
       await tx
         .update(meetings)
         .set({ ...patch, updatedAt: sql`now()` })
         .where(eq(meetings.id, meeting.id));
     }
     // A new time deserves a new day-of reminder: forget the ones already sent for the old slot.
-    if (rescheduled) await tx.delete(meetingReminders).where(eq(meetingReminders.meetingId, meeting.id));
+    if (rescheduled && !following) await tx.delete(meetingReminders).where(eq(meetingReminders.meetingId, meeting.id));
   });
   await write.catch(mapBookingError);
+  // A series shares one agenda page: it has no date line, and one occurrence's title does not rename it.
+  if (recurrence && input.seriesScope !== "following") renameAgenda = false;
+  const agendaChanges = {
+    title: renameAgenda ? input.title?.trim() : undefined,
+    meetingDate: recurrence ? undefined : nextDate,
+  };
   const agendaSynced =
-    input.title !== undefined || nextDate !== undefined
-      ? await syncAgendaPage(ctx, workspaceId, meeting, { title: input.title?.trim(), meetingDate: nextDate })
+    agendaChanges.title !== undefined || agendaChanges.meetingDate !== undefined
+      ? await syncAgendaPage(ctx, workspaceId, meeting, agendaChanges)
       : true;
   const fresh = await getMeeting(ctx, workspaceId, meeting.id);
   if (addedAttendees.length > 0) {
@@ -138,11 +157,30 @@ export async function updateMeeting(
   return { ...fresh, agendaSynced };
 }
 
-export async function archiveMeeting(ctx: Ctx, workspaceId: string, input: { meetingId: string }): Promise<MeetingDetailView> {
+/** Archive one meeting, or (`seriesScope: "following"`) cancel an occurrence and all later ones. */
+export async function archiveMeeting(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { meetingId: string; seriesScope?: "this" | "following" },
+): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
   assertCanArchiveMeeting(ctx, workspaceId, meeting);
-  if (!meeting.archivedAt) {
-    await db.update(meetings).set({ archivedAt: now(), archivedBy: ctx.userId }).where(eq(meetings.id, meeting.id));
+  const stamp = { archivedAt: now(), archivedBy: ctx.userId };
+  if (input.seriesScope === "following" && meeting.recurrenceId && meeting.occurrenceDate) {
+    // Every occurrence of a series has the same creator, so the gate above covers them all.
+    await db
+      .update(meetings)
+      .set(stamp)
+      .where(
+        and(
+          eq(meetings.workspaceId, workspaceId),
+          eq(meetings.recurrenceId, meeting.recurrenceId),
+          gte(meetings.occurrenceDate, meeting.occurrenceDate),
+          isNull(meetings.archivedAt),
+        ),
+      );
+  } else if (!meeting.archivedAt) {
+    await db.update(meetings).set(stamp).where(eq(meetings.id, meeting.id));
   }
   return getMeeting(ctx, workspaceId, meeting.id);
 }

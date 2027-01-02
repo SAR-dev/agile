@@ -1,5 +1,18 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, check, date, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  type AnyPgColumn,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { users } from "./identity";
 import { places } from "./places";
 import { projects } from "./projects";
@@ -7,6 +20,33 @@ import { rankText } from "./rank";
 import { tickets } from "./tickets";
 import { pages } from "./wiki";
 import { workspaces } from "./workspaces";
+
+/**
+ * The rule of a repeating meeting. Its occurrences are ordinary `meetings` rows, so each keeps its
+ * own outcomes, action items and room booking; this row only says how they were generated.
+ */
+export const meetingRecurrences = pgTable(
+  "meeting_recurrences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** daily | weekly | monthly (Zod-validated at the boundary). */
+    frequency: text("frequency").notNull(),
+    /** Exactly one of the two ends is set. */
+    endsOn: date("ends_on"),
+    occurrenceCount: integer("occurrence_count"),
+    /** The creator's zone: occurrences keep their wall-clock time here across daylight saving changes. */
+    timeZone: text("time_zone").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("meeting_recurrences_id_workspace_unique").on(t.id, t.workspaceId),
+    check("meeting_recurrences_frequency_check", sql`${t.frequency} in ('daily', 'weekly', 'monthly')`),
+    check("meeting_recurrences_end_check", sql`(${t.endsOn} is null) <> (${t.occurrenceCount} is null)`),
+  ],
+);
 
 /**
  * Lightweight meeting records (roadmap P3): the agenda lives in a real wiki
@@ -38,6 +78,10 @@ export const meetings = pgTable(
       .unique("meetings_previous_meeting_unique")
       .references((): AnyPgColumn => meetings.id, { onDelete: "set null" }),
     meetingDate: date("meeting_date").notNull(),
+    /** The repeating rule this meeting is an occurrence of; null for a single meeting. */
+    recurrenceId: uuid("recurrence_id"),
+    /** The day the rule gave this occurrence. It stays when the occurrence alone is moved. */
+    occurrenceDate: date("occurrence_date"),
     /** Timed start (idea F, option 1); null = all-day meeting on `meetingDate`. */
     startsAt: timestamp("starts_at", { withTimezone: true }),
     durationMinutes: integer("duration_minutes"),
@@ -71,6 +115,13 @@ export const meetings = pgTable(
       columns: [t.placeId, t.workspaceId],
       foreignColumns: [places.id, places.workspaceId],
     }),
+    foreignKey({
+      name: "meetings_recurrence_workspace_fk",
+      columns: [t.recurrenceId, t.workspaceId],
+      foreignColumns: [meetingRecurrences.id, meetingRecurrences.workspaceId],
+    }),
+    unique("meetings_recurrence_occurrence_unique").on(t.recurrenceId, t.occurrenceDate),
+    check("meetings_occurrence_check", sql`(${t.recurrenceId} is null) = (${t.occurrenceDate} is null)`),
     check("meetings_kind_check", sql`${t.kind} in ('standup', 'planning', 'retro', 'review', 'other')`),
   ],
 );

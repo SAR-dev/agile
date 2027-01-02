@@ -1,5 +1,6 @@
 import type { AttachmentView } from "@/lib/attachments/types";
 import type { MeetingPlaceView } from "@/lib/places/types";
+import type { RecurrenceFrequency } from "./recurrence";
 
 export type MeetingAttendeeView = { id: string; name: string; avatarUrl?: string | null };
 
@@ -64,7 +65,9 @@ export type MeetingSeriesLink = { id: string; title: string; meetingDate: string
 export type MeetingSeriesView = { previous: (MeetingSeriesLink & { outcomes?: string | null }) | null; next: MeetingSeriesLink | null };
 
 export type MeetingDetailView = MeetingListItemView & {
-  /** Neighbours in a "Create next" series. */
+  /** Set on an occurrence of a repeating meeting. */
+  recurrence?: { frequency: RecurrenceFrequency } | null;
+  /** Neighbours in a "Create next" chain, or in a repeating series. */
   series?: MeetingSeriesView;
   outcomes: string | null;
   actionItems: MeetingActionItemView[];

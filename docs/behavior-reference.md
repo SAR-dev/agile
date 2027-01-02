@@ -793,3 +793,19 @@ Yes. A plain-text item (such as "support rotation") is stored with its words on 
 **Also called:** text item, support rotation, suggestions, blocker, blocked reason.
 
 <!-- source: lib/day-plan/service.ts, lib/day-plan/team.ts, db/schema/day-plan.ts -->
+
+### How do repeating meetings work?
+
+A new meeting can repeat daily, weekly or monthly, ending on a date or after a number of meetings, 104 at most. It keeps its local time in the creator's time zone. Editing asks whether to change this meeting only or this and following ones. Only what you changed is carried forward, and outcomes stay with the meeting you edited. Moving the date for following meetings restarts the pattern from the new date. Room clashes list every affected date and nothing is saved.
+
+**Also called:** recurring meeting, weekly meeting, series, cancel a series.
+
+<!-- source: lib/meetings/recurrence.ts, lib/meetings/series-write.ts, db/schema/meetings.ts -->
+
+### How do I see when a colleague is free?
+
+Pick them in the meetings calendar to see their meetings and leave, or open **People** to compare up to 8 members' days side by side. In the meeting form, selected attendees who already have a meeting at that time show **Busy**, and those away show **On leave**. It is a warning only. Leave is whole days, and you can only add or remove your own, on the People page.
+
+**Also called:** availability, free time, holiday, vacation, out of office, my calendar.
+
+<!-- source: lib/people/availability.ts, lib/people/leave.ts -->

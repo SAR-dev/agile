@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, Copy, Link2, MapPin, Video } from "lucide-react";
+import { CalendarDays, Clock, Copy, Link2, MapPin, Repeat, Video } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type * as React from "react";
@@ -62,6 +62,7 @@ export type MeetingDetailsData = Pick<
   | "attendees"
   | "createdBy"
   | "updatedAt"
+  | "recurrence"
 >;
 
 function useCopy() {
@@ -137,6 +138,11 @@ export function MeetingDetailHeader({
             </span>
           ) : null}
           <span>{t(`kind.${meeting.kind}`)}</span>
+          {meeting.recurrence ? (
+            <span className="flex items-center gap-1">
+              <Repeat className="size-3.5" aria-hidden="true" /> {t(`repeat.${meeting.recurrence.frequency}`)}
+            </span>
+          ) : null}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

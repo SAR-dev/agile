@@ -505,6 +505,20 @@
       "when": 1798854044279,
       "tag": "0071_place_booking_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798857300320,
+      "tag": "0072_meeting_recurrences",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798858165284,
+      "tag": "0073_member_leave",
+      "breakpoints": true
     }
   ]
 }

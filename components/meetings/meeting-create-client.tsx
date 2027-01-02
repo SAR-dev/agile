@@ -5,9 +5,10 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createMeetingAction } from "@/app/actions/meetings";
+import { checkAvailabilityAction } from "@/app/actions/people";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { followUpFormValues } from "./follow-up";
-import { emptyMeetingFormValues, MeetingForm, type MeetingFormValues, meetingFieldsPayload } from "./meeting-form";
+import { emptyMeetingFormValues, MeetingForm, type MeetingFormValues, meetingFieldsPayload, repeatPayload } from "./meeting-form";
 import type { PlaceOption } from "./meeting-place-field";
 
 type Props = {
@@ -77,6 +78,7 @@ export function MeetingCreateClient({
         ...meetingFieldsPayload(values),
         placeId: values.placeId || undefined,
         previousMeetingId: source?.id,
+        repeat: repeatPayload(values),
       });
       if (!result.ok) {
         toast.error(result.error.message);
@@ -106,6 +108,11 @@ export function MeetingCreateClient({
       spaces={spaces}
       projects={projects}
       places={places}
+      repeatable={!source}
+      checkAvailability={async (slot) => {
+        const result = await checkAvailabilityAction({ workspaceId, ...slot });
+        return result.ok ? result.data : {};
+      }}
       busy={busy}
       submitLabel={t("create")}
       onSubmit={submit}

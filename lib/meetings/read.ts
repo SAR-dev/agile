@@ -20,6 +20,7 @@ import { loadAgendaRows, resolveAgendas } from "./agenda";
 import { carriedItemIds } from "./carry-over";
 import { likePattern } from "./like";
 import { loadSeriesLinks } from "./series";
+import { loadRecurrence } from "./series-write";
 import type { MeetingAgendaView, MeetingAttendeeView, MeetingDetailView, MeetingKind, MeetingListItemView, MeetingScope } from "./types";
 
 export async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
@@ -166,6 +167,7 @@ export async function getMeeting(
       (await loadPlaces(workspaceId, [meeting.placeId])).get(meeting.placeId ?? "") ?? null,
     ),
     outcomes: meeting.outcomes,
+    recurrence: meeting.recurrenceId ? await loadRecurrence(meeting.recurrenceId) : null,
     series: await loadSeriesLinks(workspaceId, meeting),
     attachments,
     actionItems: itemRows.map((item) => ({
@@ -218,6 +220,8 @@ export async function listMeetingsInRange(
     includeArchived?: boolean;
     /** Only meetings in this place. */
     placeId?: string;
+    /** Only meetings this member attends. */
+    memberId?: string;
   } = {},
 ): Promise<MeetingRow[]> {
   assertCan(ctx, "meeting:view", { workspaceId });
@@ -237,6 +241,12 @@ export async function listMeetingsInRange(
         opts.query ? ilike(meetings.title, likePattern(opts.query)) : undefined,
         opts.kind ? eq(meetings.kind, opts.kind) : undefined,
         opts.placeId ? eq(meetings.placeId, opts.placeId) : undefined,
+        opts.memberId
+          ? inArray(
+              meetings.id,
+              db.select({ id: meetingAttendees.meetingId }).from(meetingAttendees).where(eq(meetingAttendees.userId, opts.memberId)),
+            )
+          : undefined,
       ),
     )
     .orderBy(

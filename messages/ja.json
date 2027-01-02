@@ -781,7 +781,12 @@
       "audienceNotConfirmed": "議題ページにチケットのタイトルを表示することを確認してください。",
       "agendaHasDraft": "議題ページに未公開の下書きがあります。先に公開するか破棄してください。",
       "placeTaken": "この場所は、その時間帯の一部がすでに予約されています。",
-      "bookingForbidden": "この予約の日時や場所を変更できるのは、作成者かワークスペースのオーナーだけです。"
+      "bookingForbidden": "この予約の日時や場所を変更できるのは、作成者かワークスペースのオーナーだけです。",
+      "seriesClash": "次の日はこの場所がすでに予約されています：{dates}",
+      "seriesTooLong": "繰り返し会議は最大{max}回までです。",
+      "seriesEndsBeforeStart": "繰り返しの終了日が最初の会議より前になっています。",
+      "seriesNoFollowUp": "繰り返し会議では「次回のミーティングを作成」を使用できません。",
+      "leaveNotFound": "この休暇の登録は存在しません。"
     },
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
@@ -3443,7 +3448,43 @@
     "nextDay": "次の日",
     "noPlaces": "場所がまだありません",
     "managePlaces": "場所を管理",
-    "archivedPlace": "{name}（アーカイブ済み）"
+    "archivedPlace": "{name}（アーカイブ済み）",
+    "repeat": {
+      "label": "繰り返し",
+      "never": "繰り返さない",
+      "daily": "毎日",
+      "weekly": "毎週",
+      "monthly": "毎月",
+      "ends": "終了",
+      "afterCount": "回数を指定",
+      "onDate": "日付を指定",
+      "count": "会議の回数",
+      "endDate": "終了日",
+      "applyTo": "変更の適用先",
+      "thisOnly": "この会議のみ",
+      "thisAndFollowing": "この会議以降すべて",
+      "archiveFollowing": "この会議以降をアーカイブ",
+      "archiveFollowingTitle": "この会議以降をすべてアーカイブしますか？",
+      "archiveFollowingBody": "予約していた場所は解放されます。各会議は後で個別に復元できます。"
+    },
+    "viewPeople": "メンバー",
+    "people": {
+      "compare": "比較するメンバー（最大{max}人）",
+      "show": "表示",
+      "onLeave": "休暇中",
+      "onLeaveNamed": "{name}（休暇中）",
+      "myLeave": "自分の休暇",
+      "from": "開始日",
+      "to": "終了日",
+      "addLeave": "休暇を追加",
+      "noLeave": "現在または今後の休暇はありません。",
+      "removeLeave": "休暇（{range}）を削除",
+      "calendarOf": "表示するカレンダー",
+      "everyone": "全員",
+      "myCalendar": "自分のカレンダー",
+      "busy": "予定あり",
+      "unavailableCount": "{count}人が参加困難"
+    }
   },
   "roadmap": {
     "title": "ロードマップ",

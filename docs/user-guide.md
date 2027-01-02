@@ -159,6 +159,8 @@ Step through every area of Agile, from your first sign-in to system administrati
 2. Create a meeting (/w/demo/meetings/new) with a date, kind, agenda page, and attendees.
 3. Open a meeting (/w/demo/meetings/<id>) to edit outcomes or convert action items into tickets, and use /w/demo/meetings/<id>/edit to change details.
 4. Pick a **Place** when creating a meeting to book it, or type a one-off location. **Places** (/w/demo/meetings/places) shows one day with a column per place and finds places free at a given time. Owners manage the list in **Settings → Places**.
+5. **Repeat** makes a new meeting daily, weekly or monthly, ending after a number of meetings or on a date (at most 104 meetings). Each one has its own outcomes and action items, and they share one agenda page. When editing, choose **This meeting only** or **This and following meetings**; **Archive this and following** in the ⋯ menu cancels the rest of a series. If a room is taken on any of the dates, the dates are listed and nothing is saved.
+6. In **Calendar**, pick a person, or **My calendar**, to see their meetings and leave. **People** (/w/demo/meetings/people) compares up to 8 members' days side by side, and is where you add your own leave. While choosing a meeting time, attendees who are busy or on leave are marked; you can still save.
 
 ![Meetings list with date, kind, and linked project](screenshots/09-meetings.png)
 

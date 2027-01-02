@@ -17,11 +17,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { todayISO, tomorrowISO } from "@/lib/format/date";
+import type { RecurrenceFrequency } from "@/lib/meetings/recurrence";
 import type { MeetingDetailView, MeetingKind } from "@/lib/meetings/types";
 import type { AttendeeOption } from "./meeting-attendees-card";
-import { MeetingFormSections, MeetingWhenFields } from "./meeting-form-fields";
+import { MeetingFormSections, MeetingWhenFields, SELECT_CLASS } from "./meeting-form-fields";
 import { useBeforeUnload } from "./meeting-hooks";
 import type { PlaceOption } from "./meeting-place-field";
+import { MeetingRepeatFields, MeetingScopeFields } from "./meeting-repeat-fields";
+import { type CheckAvailability, useAttendeeNotes } from "./use-attendee-notes";
 
 /** Everything the form edits, as the strings the inputs hold. */
 export type MeetingFormValues = {
@@ -42,7 +45,16 @@ export type MeetingFormValues = {
   /** Optional project tag key, or "" for none. */
   projectKey: string;
   attendeeIds: string[];
+  /** How a new meeting repeats, or "" for once. */
+  repeat: RecurrenceFrequency | "";
+  repeatEnds: "count" | "until";
+  repeatCount: string;
+  repeatUntil: string;
+  /** On an occurrence of a series: how far an edit reaches. */
+  seriesScope: "this" | "following";
 };
+
+const NO_REPEAT = { repeat: "", repeatEnds: "count", repeatCount: "10", repeatUntil: "", seriesScope: "this" } as const;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -71,6 +83,7 @@ export function emptyMeetingFormValues(spaceKey: string, today: string = todayIS
     spaceKey,
     projectKey,
     attendeeIds: creatorId ? [creatorId] : [],
+    ...NO_REPEAT,
   };
 }
 
@@ -88,6 +101,7 @@ export function meetingFormValues(meeting: MeetingDetailView): MeetingFormValues
     spaceKey: "",
     projectKey: meeting.projectKey ?? "",
     attendeeIds: meeting.attendees.map((person) => person.id),
+    ...NO_REPEAT,
   };
 }
 
@@ -107,6 +121,15 @@ export function meetingFieldsPayload(values: MeetingFormValues) {
   };
 }
 
+/** The `repeat` a create sends; undefined for a single meeting. */
+export function repeatPayload(values: MeetingFormValues) {
+  if (!values.repeat) return undefined;
+  return {
+    frequency: values.repeat,
+    ...(values.repeatEnds === "count" ? { count: Number(values.repeatCount) } : { until: values.repeatUntil }),
+  };
+}
+
 function isDirty(current: MeetingFormValues, initial: MeetingFormValues): boolean {
   const sameAttendees =
     current.attendeeIds.length === initial.attendeeIds.length && current.attendeeIds.every((id) => initial.attendeeIds.includes(id));
@@ -121,6 +144,7 @@ function isDirty(current: MeetingFormValues, initial: MeetingFormValues): boolea
     current.videoUrl !== initial.videoUrl ||
     current.spaceKey !== initial.spaceKey ||
     current.projectKey !== initial.projectKey ||
+    current.repeat !== initial.repeat ||
     !sameAttendees
   );
 }
@@ -140,6 +164,12 @@ type Props = {
   places?: PlaceOption[];
   /** The meeting holds a place the viewer may not move: time and place are read-only. */
   bookingLocked?: boolean;
+  /** A new meeting may be made repeating (not a "Create next" follow-up). */
+  repeatable?: boolean;
+  /** Looks up who is busy or away at the chosen time; no notes without it. */
+  checkAvailability?: CheckAvailability;
+  /** The edited meeting is an occurrence of a series. */
+  recurring?: boolean;
   busy: boolean;
   submitLabel: string;
   onSubmit: (values: MeetingFormValues) => void | Promise<void>;
@@ -163,6 +193,9 @@ export function MeetingForm({
   projects = [],
   places = [],
   bookingLocked = false,
+  repeatable = false,
+  recurring = false,
+  checkAvailability,
   busy,
   submitLabel,
   onSubmit,
@@ -177,6 +210,8 @@ export function MeetingForm({
   const guarded = warnUnsaved && isDirty(values, initial);
   useBeforeUnload(guarded);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+
+  const attendeeNotes = useAttendeeNotes(values, checkAvailability);
 
   const patch = (next: Partial<MeetingFormValues>) => setValues((current) => ({ ...current, ...next }));
 
@@ -235,6 +270,8 @@ export function MeetingForm({
               tomorrow={tomorrow}
             />
           </fieldset>
+          {repeatable ? <MeetingRepeatFields values={values} patch={patch} id={id} selectClassName={SELECT_CLASS} /> : null}
+          {recurring ? <MeetingScopeFields values={values} patch={patch} id={id} /> : null}
         </div>
 
         <MeetingFormSections
@@ -247,6 +284,7 @@ export function MeetingForm({
           projects={projects}
           places={places}
           bookingLocked={bookingLocked}
+          attendeeNotes={attendeeNotes}
         />
 
         {mode === "create" ? <p className="text-xs text-muted-foreground">{t("attachmentsAfterSave")}</p> : null}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { plausibleDateSchema, projectKeySchema } from "@/lib/tickets/schemas";
 import { spaceKeySchema } from "@/lib/wiki/schemas";
+import { MAX_OCCURRENCES, RECURRENCE_FREQUENCIES } from "./recurrence";
 
 const scope = z.object({ workspaceId: z.uuid() });
 
@@ -33,6 +34,18 @@ const meetingFieldSchema = z.object({
 });
 const meetingScope = scope.extend({ meetingId: z.uuid() });
 
+/** How a new meeting repeats: it ends on a date or after a number of meetings, never neither. */
+const repeatSchema = z
+  .object({
+    frequency: z.enum(RECURRENCE_FREQUENCIES),
+    until: z.iso.date().optional(),
+    count: z.number().int().min(2).max(MAX_OCCURRENCES).optional(),
+  })
+  .refine((v) => Boolean(v.until) !== Boolean(v.count), { message: "Provide exactly one of until or count", path: ["until"] });
+
+/** Which occurrences of a repeating meeting a change applies to. */
+const seriesScopeSchema = z.enum(["this", "following"]).optional();
+
 /** One page of the meeting list (`cursor` comes from the previous page; the server owns "today"). */
 export const listMeetingsSchema = scope.extend({
   /** Optional project tag filter. */
@@ -57,6 +70,7 @@ export const createMeetingSchema = scope.extend({
   attendeeIds: z.array(z.uuid()).max(50).default([]),
   /** The meeting this one follows ("Create next"). */
   previousMeetingId: z.uuid().optional(),
+  repeat: repeatSchema.optional(),
   ...meetingFieldSchema.shape,
 });
 
@@ -73,6 +87,7 @@ export const updateMeetingSchema = meetingScope.extend({
    * refused with a conflict instead of silently overwriting someone else's edit.
    */
   expectedUpdatedAt: z.iso.datetime().optional(),
+  seriesScope: seriesScopeSchema,
 });
 
 export const addActionItemSchema = meetingScope.extend({
@@ -117,7 +132,7 @@ export const reorderActionItemSchema = meetingScope
   .refine((v) => Boolean(v.beforeId) !== Boolean(v.afterId), { message: "Provide exactly one of beforeId or afterId", path: ["beforeId"] });
 
 /** Soft-archive a meeting (idea I). */
-export const archiveMeetingSchema = meetingScope.extend({});
+export const archiveMeetingSchema = meetingScope.extend({ seriesScope: seriesScopeSchema });
 
 /** Restore an archived meeting (idea I). */
 export const restoreMeetingSchema = meetingScope.extend({});

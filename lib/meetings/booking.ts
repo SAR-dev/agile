@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetings } from "@/db/schema/meetings";
 import { places } from "@/db/schema/places";
@@ -6,6 +6,7 @@ import { isExclusionViolation } from "@/lib/db/unique";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { canArchiveMeeting, type MeetingRow, resolveMeetingDate } from "./access";
+import { addDays, zonedInstant } from "./recurrence";
 import type { UpdateMeetingInput } from "./schemas";
 
 /** Length of a timed meeting in a place when none is given (the database trigger applies the same). */
@@ -57,6 +58,48 @@ export async function assertPlaceFree(
     )
     .limit(1);
   if (clash) throw taken();
+}
+
+export type SeriesSlot = { date: string; startsAt: Date | null; durationMinutes: number | null };
+
+/**
+ * `assertPlaceFree` for a whole series: refuses with every clashing day listed. As there, the
+ * exclusion constraint is the guarantee; this gives the useful message.
+ */
+export async function assertSeriesFree(
+  workspaceId: string,
+  placeId: string,
+  slots: readonly SeriesSlot[],
+  timeZone: string,
+  /** Meetings being moved: their current bookings do not count. */
+  excludeIds: readonly string[] = [],
+): Promise<void> {
+  const ranges = slots.map((slot) => {
+    const from = slot.startsAt ?? zonedInstant(slot.date, 0, timeZone);
+    const to = slot.startsAt
+      ? new Date(from.getTime() + (slot.durationMinutes ?? DEFAULT_BOOKING_MINUTES) * 60_000)
+      : zonedInstant(addDays(slot.date, 1), 0, timeZone);
+    return { date: slot.date, from, to };
+  });
+  if (ranges.length === 0) return;
+  const first = new Date(Math.min(...ranges.map((r) => r.from.getTime()))).toISOString();
+  const last = new Date(Math.max(...ranges.map((r) => r.to.getTime()))).toISOString();
+  const held = await db
+    .select({ from: meetings.bookedFrom, to: meetings.bookedTo })
+    .from(meetings)
+    .where(
+      and(
+        eq(meetings.workspaceId, workspaceId),
+        eq(meetings.placeId, placeId),
+        isNull(meetings.archivedAt),
+        excludeIds.length > 0 ? notInArray(meetings.id, [...excludeIds]) : undefined,
+        sql`tstzrange(${meetings.bookedFrom}, ${meetings.bookedTo}) && tstzrange(${first}::timestamptz, ${last}::timestamptz)`,
+      ),
+    );
+  const clashes = ranges.filter((r) => held.some((h) => h.from && h.to && h.from < r.to && r.from < h.to)).map((r) => r.date);
+  if (clashes.length > 0) {
+    throw new ValidationError({ key: "meetings.seriesClash", values: { dates: clashes.join(", ") } }, { placeId: "taken" });
+  }
 }
 
 const minuteOf = (instant: string | Date | null) => (instant ? Math.floor(new Date(instant).getTime() / 60_000) : null);
