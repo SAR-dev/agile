@@ -1,10 +1,24 @@
+import { Client } from "pg";
 import { expect, test } from "playwright/test";
+import { TEST_DATABASE_URL } from "./db-guard";
 import { gotoReady, signIn } from "./helpers";
+
+/** Leave persists across runs, so clear the seeded owner's existing rows first. */
+async function clearOwnerLeave(): Promise<void> {
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("DELETE FROM member_leave WHERE user_id = (SELECT id FROM users WHERE email = 'owner@example.test')");
+  } finally {
+    await client.end();
+  }
+}
 
 test("meetings: a weekly repeating series and the viewer's leave survive reload", async ({ context, page, baseURL }) => {
   test.setTimeout(180_000);
   const stamp = Date.now();
   const title = `Weekly series ${stamp}`;
+  await clearOwnerLeave();
   await signIn(context, baseURL ?? "http://localhost:4000");
 
   await gotoReady(page, "/w/demo/meetings/new");

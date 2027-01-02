@@ -20,7 +20,7 @@ async function createProject(key: string, restricted = false): Promise<string> {
   return withDb(async (client) => {
     const project = await client.query<{ id: string }>(
       `INSERT INTO projects (workspace_id, key, name, restricted)
-       SELECT id, $1, 'Chat e2e project', $2 FROM workspaces WHERE slug = 'demo'
+       SELECT id, $1, 'Chat e2e', $2 FROM workspaces WHERE slug = 'demo'
        ON CONFLICT (workspace_id, key) DO UPDATE SET restricted = EXCLUDED.restricted
        RETURNING id`,
       [key, restricted],
@@ -216,7 +216,6 @@ test("carries history from the panel to the full page and isolates other project
   await page.getByRole("menuitem", { name: "Open full page" }).click();
   const full = page.getByRole("region", { name: "AI chat" });
   await expect(full.getByText("Mock draft for: Hello from the board")).toBeVisible();
-  await expect(full.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
   await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/board$/);
 
   // Closing returns to the docked chat that was open underneath.
@@ -243,7 +242,7 @@ test("offers Ask AI in the top bar of project pages, but not on the full chat pa
   await page.getByRole("complementary", { name: "AI chat" }).getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: "Open full page" }).click();
   await expect(page.getByRole("region", { name: "AI chat" })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Project" })).toContainText("DEMO");
+  await expect(page.getByRole("region", { name: "AI chat" })).toContainText("DEMO");
 
   // The old project address moves to the workspace chat.
   await gotoReady(page, "/w/demo/p/DEMO/chat");

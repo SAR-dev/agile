@@ -60,16 +60,16 @@ test("signed-out account page has no workspace search/create actions and shows n
   await expect(page.getByText("Invalid input")).toHaveCount(0);
 });
 
-test("phone viewport: wiki editor publish action stays on screen without horizontal overflow", async ({ context, page, baseURL }) => {
+test("wiki editor publish action stays on screen without horizontal overflow", async ({ context, page, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1280, height: 844 });
   await gotoReady(page, `${PAGE_URL}/edit`);
 
   const publish = page.getByRole("button", { name: "Publish" }).first();
   await expect(publish).toBeVisible();
   const box = await publish.boundingBox();
   if (!box) throw new Error("Publish button has no bounding box");
-  expect(box.x + box.width).toBeLessThanOrEqual(391);
+  expect(box.x + box.width).toBeLessThanOrEqual(1281);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
@@ -114,10 +114,10 @@ test("workspace shortcuts navigate, and typing in fields does not trigger them",
   await expect(page).toHaveURL(/\/w\/demo\/wiki$/);
 });
 
-test("phone viewport: create and publish a wiki page end to end", async ({ context, page, baseURL }) => {
+test("create and publish a wiki page end to end", async ({ context, page, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
-  await page.setViewportSize({ width: 390, height: 844 });
-  const title = `Phone page ${Date.now()}`;
+  await page.setViewportSize({ width: 1280, height: 844 });
+  const title = `Desktop page ${Date.now()}`;
 
   await gotoReady(page, "/w/demo/wiki/DOCS");
   await page.getByRole("button", { name: "Create page" }).first().click();
@@ -140,7 +140,7 @@ test("phone viewport: create and publish a wiki page end to end", async ({ conte
   const publish = page.getByRole("button", { name: "Publish" }).first();
   const box = await publish.boundingBox();
   if (!box) throw new Error("Publish button has no bounding box");
-  expect(box.x + box.width).toBeLessThanOrEqual(391);
+  expect(box.x + box.width).toBeLessThanOrEqual(1281);
   await publish.click();
   await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
   await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });

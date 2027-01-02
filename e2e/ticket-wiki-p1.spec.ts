@@ -116,8 +116,8 @@ test("E14: the side sheet and full page render the same ticket data", async ({ p
   const key = await createTicketWithKeyboard(page, `Parity ${Date.now()}`);
   await page.goto(`/w/demo/p/DEMO/board?selected=${key}`);
   const sheet = page.locator('[data-slot="ticket-sheet"]');
-  await expect(sheet.getByRole("heading", { name: key })).toBeVisible();
-  const sheetSummary = (await sheet.locator("h1").textContent())?.trim() ?? key;
+  await expect(sheet.getByRole("link", { name: key, exact: true })).toBeVisible();
+  const sheetSummary = (await sheet.locator("h2").first().textContent())?.trim() ?? key;
   await expect(sheet.getByText(`Parity`, { exact: false }).first()).toBeVisible();
 
   await page.goto(`/w/demo/tickets/${key}`);

@@ -18,7 +18,7 @@ test("clicking a board card opens the sheet at once; Back closes and Forward reo
 
   await card.click();
   await expect(sheet(page)).toBeVisible();
-  await expect(sheet(page).locator("h1")).not.toBeEmpty();
+  await expect(sheet(page).locator("h2").first()).not.toBeEmpty();
   expect(page.url()).toContain(`selected=${key}`);
 
   await page.goBack();
@@ -26,7 +26,7 @@ test("clicking a board card opens the sheet at once; Back closes and Forward reo
 
   await page.goForward();
   await expect(sheet(page)).toBeVisible({ timeout: 5000 });
-  await expect(sheet(page).locator("h1")).not.toBeEmpty();
+  await expect(sheet(page).locator("h2").first()).not.toBeEmpty();
 
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toBeHidden({ timeout: 5000 });

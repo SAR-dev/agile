@@ -58,7 +58,9 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   const finished = page.getByRole("row").filter({ hasText: name });
   await expect(finished).toContainText("Done");
-  await expect(finished.getByRole("link", { name: "Report" })).toBeVisible();
+  await finished.getByRole("button", { name: `Actions for ${name}` }).click();
+  await expect(page.getByRole("menuitem", { name: "Report" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.goto("/w/demo/p/DEMO/backlog");
   await page.waitForLoadState("networkidle");
@@ -126,7 +128,12 @@ test("completing a sprint moves unfinished tickets to the chosen next sprint and
   // ticket still appears under Not completed even though it moved to Next.
   await page.goto("/w/demo/p/DEMO/sprints");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("row").filter({ hasText: current }).getByRole("link", { name: "Report" }).click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: current })
+    .getByRole("button", { name: `Actions for ${current}` })
+    .click();
+  await page.getByRole("menuitem", { name: "Report" }).click();
   await page.waitForURL(/\/sprints\//);
   await expect(page.getByText("of 2 in sprint")).toBeVisible();
   await expect(page.getByText(`Finishes ${stamp}`).first()).toBeVisible();
