@@ -29,7 +29,20 @@ Purpose: bring the new places / people / recurrence code under the same authoriz
 - Existing integration suites already cover DB-enforced booking clashes and recurrence expansion (`tests/meetings/places.test.ts`, `tests/meetings/recurrence.test.ts`, `tests/meetings/series-recurrence.test.ts`); no new tests duplicate that work.
 - Remaining gaps to watch (do not add tests just to chase a percent): UI-only components for leave editing and meeting repeat fields, `lib/meetings/series-write.ts` error branches, and the long tail of thin `app/actions/` delegating wrappers whose logic lives in already-covered `lib/` services.
 
-**Done when:** the new tests pass and a green `--coverage` run records the current percentages; adjust the CI floors in `vitest.config.mts` to ~2 points below those values only if they have risen.
+**Done when:** the new tests pass and a green `--coverage` run records the current percentages; adjust the CI floors in `vitest.config.mts` to ~2 points below those values only if they have risen. ✅
+
+### Measured 2027-01-02 (green full run: 547 files / 3,926 tests)
+
+| Area | Lines | Statements | Functions | Branches | 2027-01-01 lines |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `lib/` | **93.42%** (15,341/16,422) | 89.67% | 92.54% | 80.12% | 92.94% |
+| `components/` | **78.46%** (11,136/14,194) | 75.39% | 70.65% | 68.02% | 78.99% |
+| `app/actions/` | **60.69%** (1,238/2,040) | 60.71% | 63.05% | 53.28% | 47.13% |
+| `app/api/` | **81.78%** (866/1,059) | 75.14% | 73.05% | 67.87% | 72.94% |
+| **Total (included files)** | **84.77%** (28,581/33,715) | 81.72% | 78.87% | 74.23% | — |
+
+The biggest gain is `app/actions/` (+13.56 lines) from the new authorization tests for places, people, comments, wiki comments, preferences, notifications and project navigation; `app/api/` gained +8.84 lines. `components/` dipped 0.53 points as new places/recurrence/leave components landed, but stays above its 76% floor. The CI ratchets in `vitest.config.mts` were raised for `app/actions/` and `app/api/`; `lib/` and `components/` floors stay where they are until those areas improve further.
+
 
 
 
@@ -102,6 +115,7 @@ These are proposed targets, to be adjusted after Phase 0. After each phase, set 
 | 2026-12-26 measured | 57.30% (measured) | 91.67% / 78.18% (measured) |
 | 2026-12-31 measured | 79.26% (measured; phases 1–4 done) | 93.09% / 80.01% (measured; phase 4 target met) |
 | 2027-01-01 measured | 78.99% (measured; floors raised to ~2 below) | 92.94% / 79.58% (measured); `app/actions/` 47.13% and `app/api/` 72.94% lines first measured (phase 5 done) |
+| 2027-01-02 measured | 78.46% (new places/recurrence/leave components) | 93.42% / 80.12%; `app/actions/` 60.69% and `app/api/` 81.78% lines (phase 6) |
 
 ## Working rules
 

@@ -42,19 +42,18 @@ export default defineConfig({
       include: ["lib/**/*.ts", "components/**/*.{ts,tsx}", "app/actions/**/*.ts", "app/api/**/route.ts"],
       exclude: ["lib/mock/**"],
       reporter: ["text-summary", "json-summary"],
-      // Ratchets calibrated 2027-01-01 (measured lib lines 92.94, statements
-      // 89.16, functions 91.74, branches 79.58; components lines 78.99,
-      // statements 75.88, functions 71.63, branches 68.54; app/actions lines
-      // 47.13, statements 47.36, functions 49.93, branches 43.31; app/api
-      // lines 72.94, statements 66.69, functions 62.87, branches 61.74), set
-      // about two points below measured. CI fails below these. app/ numbers
-      // are first measured values (coverage-plan Phase 5, 2027-01-01).
+      // Ratchets calibrated 2027-01-02 (measured lib lines 93.42, statements
+      // 89.67, functions 92.54, branches 80.12; components lines 78.46,
+      // statements 75.39, functions 70.65, branches 68.02; app/actions lines
+      // 60.69, statements 60.71, functions 63.05, branches 53.28; app/api
+      // lines 81.78, statements 75.14, functions 73.05, branches 67.87), set
+      // about two points below measured. CI fails below these.
       thresholds: {
         "lib/**/*.ts": { lines: 90, functions: 89, branches: 77, statements: 87 },
         "lib/permissions/**/*.ts": { lines: 96, branches: 88 },
         "components/**": { lines: 76, functions: 69, branches: 66, statements: 73 },
-        "app/actions/**/*.ts": { lines: 44, functions: 47, branches: 40, statements: 44 },
-        "app/api/**/route.ts": { lines: 70, functions: 60, branches: 59, statements: 64 },
+        "app/actions/**/*.ts": { lines: 58, functions: 60, branches: 51, statements: 58 },
+        "app/api/**/route.ts": { lines: 79, functions: 70, branches: 65, statements: 73 },
       },
     },
   },
