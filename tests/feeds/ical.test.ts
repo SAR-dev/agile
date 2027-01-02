@@ -33,6 +33,17 @@ describe("renderICalendar", () => {
     expect(out).toContain("SUMMARY:A\\, B\\; C\\\\D\\nnext\r\n");
   });
 
+  it("marks revisions so a changed event replaces the subscriber's copy", () => {
+    const createdAt = new Date("2026-12-01T09:00:00Z");
+    const event = { uid: "meeting-1@agile", summary: "S", startDate: "2026-12-11" };
+    const first = renderICalendar([{ ...event, revision: { createdAt, updatedAt: createdAt } }], STAMP);
+    const edited = renderICalendar([{ ...event, revision: { createdAt, updatedAt: new Date("2026-12-01T09:05:00Z") } }], STAMP);
+    expect(first).toContain("SEQUENCE:0\r\n");
+    expect(edited).toContain("SEQUENCE:300\r\n");
+    expect(edited).toContain("LAST-MODIFIED:20261201T090500Z\r\n");
+    expect(renderICalendar([event], STAMP)).not.toContain("SEQUENCE");
+  });
+
   it("honours an explicit exclusive end date", () => {
     const out = renderICalendar([{ uid: "u", summary: "S", startDate: "2026-12-11", endDate: "2026-12-25" }], STAMP);
     expect(out).toContain("DTEND;VALUE=DATE:20261225\r\n");

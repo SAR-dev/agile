@@ -1,6 +1,6 @@
 ---
 source: architecture/13-personal-feedback-admin.md
-source_hash: 249c0e19aaf207b8508945cdbf9526dde916a7c9e9773255bbdf34d9b9a12302
+source_hash: 90479fb191952621104d7e7eff7237776c78ad35517708e839845f12c4ce625c
 ---
 
 # 13 — 個人データ、フィードバック、システム管理
@@ -67,7 +67,7 @@ flowchart LR
 
 ## 個人用 `.ics` カレンダーフィード
 
-`lib/feeds/service.ts` は乱数トークンを発行し、`user_settings.feed_token_hash` / `feed_token_expires_at` に 90 日間の有効期限とともに `sha256Hex` のみ保存します。CRLF 改行と UTF-8 安全な 75 オクテット折り返しで RFC 5545 を描画します（`renderICalendar`）。`GET /api/feed/<token>`（または `.ics`）はハッシュ検索で有効なユーザーを特定し、`loadCtxForUser(userId)` を呼び出すため、イベントはトークン所有者の `can()` で絞り込まれます — 未完了の担当／報告チケットの期限（−7…+30 日）、計画中／進行中スプリントの開始・終了（−7…+60 日）、参加予定の会議。不明なトークンは 404 を返し、`Referrer-Policy: no-referrer` によりフィード URL がリファラーに残らないようにします。`scanDueAlerts()` は `ticket_due_alerts` を通じて重複のない日次 `due_soon` 通知を作成します。
+`lib/feeds/service.ts` は乱数トークンを発行し、`user_settings.feed_token_hash` / `feed_token_expires_at` に 90 日間の有効期限とともに `sha256Hex` のみ保存します。CRLF 改行と UTF-8 安全な 75 オクテット折り返しで RFC 5545 を描画します（`renderICalendar`）。`GET /api/feed/<token>`（または `.ics`）はハッシュ検索で有効なユーザーを特定し、`loadCtxForUser(userId)` を呼び出すため、イベントはトークン所有者の `can()` で絞り込まれます — 未完了の担当／報告チケットの期限、計画中／進行中スプリントの開始・終了、参加予定の会議で、いずれも 30 日前から 12 か月先までが対象です。繰り返し会議は各回が個別の `VEVENT` になり（`RRULE` は使いません）、`UID` は `meetings` の行に対応し、`SEQUENCE` と `LAST-MODIFIED` は `updated_at` から算出するため、日時を変更した会議は既存の予定が更新されます。中止（アーカイブ）した回は出力されないので、購読側の次回更新で削除されます。不明なトークンは 404 を返し、`Referrer-Policy: no-referrer` によりフィード URL がリファラーに残らないようにします。`scanDueAlerts()` は `ticket_due_alerts` を通じて重複のない日次 `due_soon` 通知を作成します。
 
 ## システム管理平面（`/admin`）
 

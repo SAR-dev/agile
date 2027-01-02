@@ -1,6 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { meetingActionItems, meetingRecurrences, meetings } from "@/db/schema/meetings";
+import { buildFeedEvents } from "@/lib/feeds/service";
 import { addActionItem, archiveMeeting, createMeeting, getMeeting, updateMeeting } from "@/lib/meetings/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { createPlace } from "@/lib/places/service";
@@ -244,5 +245,31 @@ describe("this and following", () => {
     const all = await rows();
     expect(all.map((row) => row.archivedAt !== null)).toEqual([false, false, true, true]);
     expect(all.map((row) => row.bookedFrom !== null)).toEqual([true, true, false, false]);
+  });
+});
+
+describe("calendar feed of a series", () => {
+  it("keeps each occurrence's entry when one is moved, and drops cancelled ones", async () => {
+    const s = await setup();
+    await series(s);
+    const feed = async () => (await buildFeedEvents(s.creatorCtx, "2027-03-01")).filter((event) => event.uid.startsWith("meeting-"));
+    const before = await feed();
+    expect(before).toHaveLength(4);
+
+    const moved = await nth(1);
+    const cancelled = await nth(2);
+    await updateMeeting(s.creatorCtx, s.workspace.id, { meetingId: moved.id, startsAt: "2027-03-09T15:00:00.000Z" }, { timeZone: ZONE });
+    await archiveMeeting(s.creatorCtx, s.workspace.id, { meetingId: cancelled.id });
+
+    const after = await feed();
+    expect(after.map((event) => event.uid).sort()).toEqual(
+      before
+        .map((event) => event.uid)
+        .filter((uid) => uid !== `meeting-${cancelled.id}@agile`)
+        .sort(),
+    );
+    const entry = after.find((event) => event.uid === `meeting-${moved.id}@agile`);
+    expect(entry?.startsAt).toBe("2027-03-09T15:00:00.000Z");
+    expect(entry?.revision?.updatedAt.getTime()).toBeGreaterThan(moved.updatedAt.getTime());
   });
 });

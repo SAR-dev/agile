@@ -1,6 +1,6 @@
 ---
 source: user-guide.md
-source_hash: 848dfc67307573b52dada9fc9e37a8d52e0dcb3fd5069813bbe866836e43281a
+source_hash: df1b51268081b1941b522a6111e1087ce8ad5c901eadf8fd7f15357c0477f2f4
 ---
 
 # ユーザーガイド
@@ -190,7 +190,7 @@ source_hash: 848dfc67307573b52dada9fc9e37a8d52e0dcb3fd5069813bbe866836e43281a
 
 1. **プロフィール** (/account/profile): 名前・アイコン・タイムゾーン・言語（日本語 / English）・テーマ（ライト / ダーク / システム）を変更します。
 2. **セキュリティ** (/account/security): 二要素認証の有効化、復旧コードの発行、セッション管理を行います。
-3. **通知** (/account/notifications): メール設定と個人カレンダーフィードの URL を確認します。
+3. **通知** (/account/notifications): メール設定と個人カレンダーフィードの URL を確認します。フィードは 30 日前から 12 か月先までを含みます。更新の頻度はカレンダーアプリ側で決まります。
 4. **ワークスペース** (/account/workspaces): 所属一覧の確認と切替、**フィードバック** (/feedback): 改善要望や不具合の投稿ができます。インストール操作で端末のホーム画面に追加できます。
 
 ![プロフィール・言語・テーマ・セキュリティの設定画面](../screenshots/11-account.png)

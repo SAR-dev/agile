@@ -185,7 +185,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 1. **Profile** (/account/profile): update your name, avatar, time zone, language (English / 日本語), and theme (Light / Dark / System).
 2. **Security** (/account/security): enable two-factor authentication, generate recovery codes, and manage active sessions.
-3. **Notifications** (/account/notifications): choose email preferences and copy your personal calendar feed URL.
+3. **Notifications** (/account/notifications): choose email preferences and copy your personal calendar feed URL. The feed covers 30 days back and 12 months ahead; your calendar app decides how often it refreshes.
 4. **Workspaces** (/account/workspaces): see and switch between workspaces; **Feedback** (/feedback) collects installation-wide ideas and bug reports. Use the install prompt to add Agile to your device's home screen.
 
 ![Account settings with profile, language, theme, and security options](screenshots/11-account.png)

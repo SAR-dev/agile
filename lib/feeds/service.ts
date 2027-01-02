@@ -9,6 +9,7 @@ import { tickets as I } from "@/db/schema/tickets";
 import { statuses as ST, workspaces as W } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
+import { stepDate } from "@/lib/meetings/recurrence";
 import { type Ctx, can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { now } from "@/lib/time";
@@ -22,6 +23,10 @@ import { addDaysISO, type CalendarEvent, renderICalendar } from "./ical";
  * through the token owner's own context, so restricted projects stay hidden
  * from everyone but their members.
  */
+
+/** How far the feed reaches around today, for every kind of entry. */
+const FEED_PAST_DAYS = 30;
+const FEED_AHEAD_MONTHS = 12;
 
 const appBase = () => env.APP_URL.replace(/\/$/, "");
 
@@ -68,6 +73,9 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
   const events: CalendarEvent[] = [];
   const workspaceIds = [...ctx.memberships.keys()];
   if (workspaceIds.length === 0) return events;
+  const from = addDaysISO(todayISO, -FEED_PAST_DAYS);
+  const to = stepDate(todayISO, "monthly", FEED_AHEAD_MONTHS);
+  const inWindow = (date: string) => date >= from && date <= to;
   const visible = (workspaceId: string, projectId: string) => can(ctx, "ticket:view", { workspaceId, projectId });
 
   const ticketRows = await db
@@ -92,8 +100,8 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
         isNull(I.deletedAt),
         ne(ST.category, "done"),
         or(eq(I.assigneeId, ctx.userId), eq(I.reporterId, ctx.userId)),
-        gte(I.dueDate, addDaysISO(todayISO, -7)),
-        lte(I.dueDate, addDaysISO(todayISO, 30)),
+        gte(I.dueDate, from),
+        lte(I.dueDate, to),
       ),
     );
   for (const row of ticketRows) {
@@ -126,24 +134,26 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
         inArray(P.workspaceId, workspaceIds),
         inArray(S.state, ["planned", "active"]),
         or(
-          and(gte(S.startDate, addDaysISO(todayISO, -7)), lte(S.startDate, addDaysISO(todayISO, 60))),
-          and(gte(S.endDate, addDaysISO(todayISO, -7)), lte(S.endDate, addDaysISO(todayISO, 60))),
+          and(gte(S.startDate, from), lte(S.startDate, to)),
+          and(gte(S.endDate, from), lte(S.endDate, to)),
         ),
       ),
     );
   for (const row of sprintRows) {
     if (!visible(row.workspaceId, row.projectId)) continue;
     const description = row.goal ?? undefined;
-    if (row.startDate && row.startDate >= addDaysISO(todayISO, -7) && row.startDate <= addDaysISO(todayISO, 60)) {
+    if (row.startDate && inWindow(row.startDate)) {
       events.push({ uid: `sprint-start-${row.id}@agile`, summary: `${row.name} starts`, description, startDate: row.startDate });
     }
-    if (row.endDate && row.endDate >= addDaysISO(todayISO, -7) && row.endDate <= addDaysISO(todayISO, 60)) {
+    if (row.endDate && inWindow(row.endDate)) {
       events.push({ uid: `sprint-end-${row.id}@agile`, summary: `${row.name} ends`, description, startDate: row.endDate });
     }
   }
 
   // Meetings the user attends (idea B): timed meetings carry instants, all-day ones dates.
   // Meetings are workspace-level: scope by the meeting's own workspace, not through its optional project tag.
+  // Each occurrence of a repeating meeting is its own row, listed as its own event rather than through an
+  // RRULE: its UID follows the row, so a moved one updates in place and a cancelled (archived) one drops out.
   const meetingRows = await db
     .select({
       id: meetingsTable.id,
@@ -154,6 +164,8 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
       durationMinutes: meetingsTable.durationMinutes,
       location: meetingsTable.location,
       placeName: places.name,
+      createdAt: meetingsTable.createdAt,
+      updatedAt: meetingsTable.updatedAt,
       workspaceSlug: W.slug,
     })
     .from(meetingsTable)
@@ -165,8 +177,8 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
         inArray(meetingsTable.workspaceId, workspaceIds),
         eq(meetingAttendees.userId, ctx.userId),
         isNull(meetingsTable.archivedAt),
-        gte(meetingsTable.meetingDate, addDaysISO(todayISO, -7)),
-        lte(meetingsTable.meetingDate, addDaysISO(todayISO, 30)),
+        gte(meetingsTable.meetingDate, from),
+        lte(meetingsTable.meetingDate, to),
       ),
     );
   for (const row of meetingRows) {
@@ -180,6 +192,7 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
       startDate: row.meetingDate,
       startsAt: row.startsAt?.toISOString() ?? null,
       endsAt,
+      revision: { createdAt: row.createdAt, updatedAt: row.updatedAt },
     });
   }
 
