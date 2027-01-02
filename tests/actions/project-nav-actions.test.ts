@@ -1,11 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  homeNavAction,
-  myWorkspacesAction,
-  projectNavAction,
-  setProjectSpaceAction,
-  starredNavAction,
-} from "@/app/actions/project-nav";
+import { homeNavAction, myWorkspacesAction, projectNavAction, setProjectSpaceAction, starredNavAction } from "@/app/actions/project-nav";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
 import { createSpace } from "@/lib/wiki/spaces";
