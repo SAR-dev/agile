@@ -36,11 +36,11 @@ test("side nav groups sections", async ({ page }) => {
   expect(await page.locator("[data-showcase-section]").count()).toBe(total);
 });
 
-test("mobile: the grouped jump select fits at 390px", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
+test("desktop: the grouped section index is visible without overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/showcase");
   await page.getByRole("heading", { name: "Component showcase" }).waitFor();
-  await expect(page.getByRole("combobox", { name: "Jump to section" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

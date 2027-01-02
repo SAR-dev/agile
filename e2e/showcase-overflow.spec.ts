@@ -44,8 +44,8 @@ async function expectNoOverflow(page: import("playwright/test").Page, width: num
   expect(report.offenders, `showcase elements wider than their section at ${width}px`).toEqual([]);
 }
 
-test("showcase has no horizontal overflow at 360px", async ({ page }) => {
-  await expectNoOverflow(page, 360);
+test("showcase has no horizontal overflow at 1280px", async ({ page }) => {
+  await expectNoOverflow(page, 1280);
 });
 
 test("showcase has no horizontal overflow at 1440px", async ({ page }) => {

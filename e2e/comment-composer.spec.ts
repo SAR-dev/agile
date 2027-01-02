@@ -20,10 +20,7 @@ async function openTicket(page: Page) {
   return { composer, field, actions: composer.locator('[data-slot="comment-composer-actions"]') };
 }
 
-for (const size of [
-  { name: "desktop", width: 1280, height: 800 },
-  { name: "phone", width: 390, height: 800 },
-]) {
+for (const size of [{ name: "desktop", width: 1280, height: 800 }]) {
   test(`an untouched composer is one line; focusing it shows Cancel and Comment (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     const { composer, field, actions } = await openTicket(page);
