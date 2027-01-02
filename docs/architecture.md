@@ -105,7 +105,7 @@ PostgreSQL 16 with `citext` (case-insensitive emails) and `pg_trgm` (trigram ind
 | Comments and attachments | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
 | Sprints | `sprints.ts` | `sprints`, `sprint_ticket_history` |
 | Wiki | `wiki.ts` | `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments`, `page_reactions`, `page_permissions`, `page_backlinks`, `page_labels`, `page_templates` |
-| Meetings | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
+| Meetings | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders`; `places` (in `places.ts`). The `meetings_set_booking` trigger writes a booked interval and the `meetings_place_no_overlap` exclusion constraint (`btree_gist`) refuses overlaps |
 | Notifications | `notifications.ts` | `notifications`, `notification_prefs` |
 | AI | `ai.ts`, `ai-chat.ts` | `workspace_ai_settings`, `ai_chats`, `ai_chat_messages`, `ai_chat_folders`, `ai_chat_files`, `ai_chat_references` |
 | Personal | `todos.ts`, `day-plan.ts`, `notes.ts` | `todos`, `work_plan_items`, `work_sessions`, `notes` |

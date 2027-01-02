@@ -122,6 +122,7 @@ describe("meetingFieldsPayload", () => {
       meetingDate: undefined,
       startsAt: new Date("2026-12-20T10:00").toISOString(),
       durationMinutes: 45,
+      placeId: null,
       location: null,
       videoUrl: "https://meet.example.com/abc",
       kind: "retro",

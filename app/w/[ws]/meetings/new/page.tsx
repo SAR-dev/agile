@@ -11,6 +11,7 @@ import { todayISO } from "@/lib/format/date";
 import { getMeeting } from "@/lib/meetings/service";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listPlaces } from "@/lib/places/service";
 import * as projectService from "@/lib/projects/service";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -31,11 +32,12 @@ export default async function NewMeetingPage({ params, searchParams }: Props) {
   if (!can(ctx, "meeting:edit", { workspaceId: workspace.id })) redirect(listHref);
 
   const [nav, t] = await Promise.all([getTranslations("nav"), getTranslations("meetings")]);
-  const [spaces, members, projects, timeZone] = await Promise.all([
+  const [spaces, members, projects, timeZone, places] = await Promise.all([
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
     projectService.listForWorkspace(ctx, workspace.id),
     getUserTimeZone(ctx.userId),
+    listPlaces(ctx, workspace.id),
   ]);
   const editableSpaces = spaces
     .filter((space) => space.access === "edit" || space.access === "admin")
@@ -76,6 +78,7 @@ export default async function NewMeetingPage({ params, searchParams }: Props) {
               today={todayISO(timeZone)}
               spaces={editableSpaces}
               members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
+              places={places}
               creatorId={ctx.userId}
               source={source ?? undefined}
             />

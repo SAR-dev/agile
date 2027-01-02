@@ -128,6 +128,7 @@ export function settingsNavFromPath(pathname: string): string {
     first === "webhooks" ||
     first === "automations" ||
     first === "storage" ||
+    first === "places" ||
     first === "ai"
   )
     return first;

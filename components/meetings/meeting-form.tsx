@@ -21,6 +21,7 @@ import type { MeetingDetailView, MeetingKind } from "@/lib/meetings/types";
 import type { AttendeeOption } from "./meeting-attendees-card";
 import { MeetingFormSections, MeetingWhenFields } from "./meeting-form-fields";
 import { useBeforeUnload } from "./meeting-hooks";
+import type { PlaceOption } from "./meeting-place-field";
 
 /** Everything the form edits, as the strings the inputs hold. */
 export type MeetingFormValues = {
@@ -33,6 +34,8 @@ export type MeetingFormValues = {
   duration: string;
   kind: MeetingKind;
   location: string;
+  /** A listed place id, or "" for none (then `location` is free text). */
+  placeId: string;
   videoUrl: string;
   /** Agenda space; only used when creating (the agenda page already exists on edit). */
   spaceKey: string;
@@ -63,6 +66,7 @@ export function emptyMeetingFormValues(spaceKey: string, today: string = todayIS
     duration: "",
     kind: "other",
     location: "",
+    placeId: "",
     videoUrl: "",
     spaceKey,
     projectKey,
@@ -79,6 +83,7 @@ export function meetingFormValues(meeting: MeetingDetailView): MeetingFormValues
     duration: meeting.durationMinutes ? String(meeting.durationMinutes) : "",
     kind: meeting.kind,
     location: meeting.location ?? "",
+    placeId: meeting.place?.id ?? "",
     videoUrl: meeting.videoUrl ?? "",
     spaceKey: "",
     projectKey: meeting.projectKey ?? "",
@@ -93,7 +98,8 @@ export function meetingFieldsPayload(values: MeetingFormValues) {
     meetingDate: values.date || undefined,
     startsAt: values.startsAt ? new Date(values.startsAt).toISOString() : null,
     durationMinutes: values.duration ? Number(values.duration) : null,
-    location: values.location.trim() || null,
+    location: values.placeId ? null : values.location.trim() || null,
+    placeId: values.placeId || null,
     videoUrl: values.videoUrl.trim() || null,
     kind: values.kind,
     attendeeIds: values.attendeeIds,
@@ -111,6 +117,7 @@ function isDirty(current: MeetingFormValues, initial: MeetingFormValues): boolea
     current.duration !== initial.duration ||
     current.kind !== initial.kind ||
     current.location !== initial.location ||
+    current.placeId !== initial.placeId ||
     current.videoUrl !== initial.videoUrl ||
     current.spaceKey !== initial.spaceKey ||
     current.projectKey !== initial.projectKey ||
@@ -129,6 +136,10 @@ type Props = {
   spaces?: { key: string; name: string }[];
   /** Projects the viewer can tag the meeting with (the current tag is added if it is missing). */
   projects?: { key: string; name: string }[];
+  /** Places that can be picked (the meeting's current one included). */
+  places?: PlaceOption[];
+  /** The meeting holds a place the viewer may not move: time and place are read-only. */
+  bookingLocked?: boolean;
   busy: boolean;
   submitLabel: string;
   onSubmit: (values: MeetingFormValues) => void | Promise<void>;
@@ -150,6 +161,8 @@ export function MeetingForm({
   members,
   spaces = [],
   projects = [],
+  places = [],
+  bookingLocked = false,
   busy,
   submitLabel,
   onSubmit,
@@ -210,18 +223,31 @@ export function MeetingForm({
               autoFocus={mode === "create"}
             />
           </div>
-          <MeetingWhenFields
-            values={values}
-            patch={patch}
-            id={id}
-            changeDate={changeDate}
-            changeStartsAt={changeStartsAt}
-            today={today}
-            tomorrow={tomorrow}
-          />
+          {bookingLocked ? <p className="text-xs text-muted-foreground">{t("bookingLocked")}</p> : null}
+          <fieldset disabled={bookingLocked} className="m-0 min-w-0 border-0 p-0">
+            <MeetingWhenFields
+              values={values}
+              patch={patch}
+              id={id}
+              changeDate={changeDate}
+              changeStartsAt={changeStartsAt}
+              today={today}
+              tomorrow={tomorrow}
+            />
+          </fieldset>
         </div>
 
-        <MeetingFormSections values={values} patch={patch} id={id} mode={mode} members={members} spaces={spaces} projects={projects} />
+        <MeetingFormSections
+          values={values}
+          patch={patch}
+          id={id}
+          mode={mode}
+          members={members}
+          spaces={spaces}
+          projects={projects}
+          places={places}
+          bookingLocked={bookingLocked}
+        />
 
         {mode === "create" ? <p className="text-xs text-muted-foreground">{t("attachmentsAfterSave")}</p> : null}
 

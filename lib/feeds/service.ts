@@ -2,6 +2,7 @@ import { and, eq, gt, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { userSettings, users } from "@/db/schema/identity";
 import { meetingAttendees, meetings as meetingsTable } from "@/db/schema/meetings";
+import { places } from "@/db/schema/places";
 import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { tickets as I } from "@/db/schema/tickets";
@@ -152,10 +153,12 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
       startsAt: meetingsTable.startsAt,
       durationMinutes: meetingsTable.durationMinutes,
       location: meetingsTable.location,
+      placeName: places.name,
       workspaceSlug: W.slug,
     })
     .from(meetingsTable)
     .innerJoin(W, eq(W.id, meetingsTable.workspaceId))
+    .leftJoin(places, eq(places.id, meetingsTable.placeId))
     .innerJoin(meetingAttendees, eq(meetingAttendees.meetingId, meetingsTable.id))
     .where(
       and(
@@ -172,7 +175,7 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
     events.push({
       uid: `meeting-${row.id}@agile`,
       summary: row.title,
-      description: row.location ?? undefined,
+      description: row.placeName ?? row.location ?? undefined,
       url: `${appBase()}/w/${row.workspaceSlug}/meetings/${row.id}`,
       startDate: row.meetingDate,
       startsAt: row.startsAt?.toISOString() ?? null,

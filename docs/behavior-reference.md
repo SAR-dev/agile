@@ -459,6 +459,22 @@ Any workspace member can view, create and edit meetings, including outcomes, att
 
 <!-- source: lib/meetings/access.ts, lib/meetings/write.ts, lib/permissions/can.ts -->
 
+### Why can't I book a place for a meeting?
+
+A place holds one meeting at a time, so a booking that overlaps another is refused; one may start the minute the previous one ends. A timed meeting in a place lasts 30 minutes unless you give a length. An all-day meeting holds the place for the whole day in its creator's time zone. An archived place takes no new or moved bookings. Restoring an archived meeting checks the place again. Choose another time or place, or ask the creator of the other booking or a workspace owner to move it.
+
+**Also called:** room clash, double booking, place already booked.
+
+<!-- source: lib/meetings/booking.ts, db/migrations/0071_place_booking_rules.sql -->
+
+### Why can't I move a meeting that has a place?
+
+Only the meeting's creator or a workspace owner can change the date, time, duration or place of a meeting that holds a listed place, or archive it. Other members can still edit the rest. Only workspace owners can add, edit, archive or restore places.
+
+**Also called:** time is greyed out, can't reschedule, manage rooms.
+
+<!-- source: lib/meetings/booking.ts, lib/places/service.ts -->
+
 ### Why can't I find a ticket, page or file I know exists?
 
 Search and file downloads follow the underlying access: tickets in restricted or archived projects, pages and spaces you cannot open, and archived pages do not appear. Attachments are checked against their ticket, page or meeting, so a file link alone grants nothing. Meetings are the exception: any workspace member can find meetings, even when tagged with a restricted project.

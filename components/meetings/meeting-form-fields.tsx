@@ -12,6 +12,7 @@ import { MEETING_KINDS, type MeetingKind } from "@/lib/meetings/types";
 import { type AttendeeOption, MeetingAttendeesCard } from "./meeting-attendees-card";
 import type { MeetingFormValues } from "./meeting-form";
 import { MeetingFormSection } from "./meeting-form-section";
+import { MeetingPlaceField, type PlaceOption } from "./meeting-place-field";
 
 const DURATION_PRESETS = [15, 30, 45, 60] as const;
 const DEFAULT_DURATION = "30";
@@ -121,17 +122,22 @@ export function MeetingFormSections({
   members,
   spaces,
   projects,
+  places,
+  bookingLocked,
 }: FieldProps & {
   mode: "create" | "edit";
   members: AttendeeOption[];
   spaces: { key: string; name: string }[];
   projects: { key: string; name: string }[];
+  places: PlaceOption[];
+  bookingLocked: boolean;
 }) {
   const t = useTranslations("meetings");
   const provider = meetingProvider(values.videoUrl);
   const editing = mode === "edit";
   const join = (parts: (string | false | undefined)[]) => parts.filter(Boolean).join(", ") || t("notSet");
   const space = spaces.find((item) => item.key === values.spaceKey);
+  const placeName = places.find((item) => item.id === values.placeId)?.name;
 
   return (
     <>
@@ -140,7 +146,7 @@ export function MeetingFormSections({
         summary={join([values.duration !== "" && t("durationPreset", { minutes: Number(values.duration) })])}
         defaultOpen={editing && values.duration !== ""}
       >
-        <div className="grid content-start gap-1.5 @lg:col-span-2">
+        <fieldset disabled={bookingLocked} className="m-0 grid min-w-0 content-start gap-1.5 border-0 p-0 @lg:col-span-2">
           <Label htmlFor={id("duration")}>{t("durationMinutes")}</Label>
           <Input
             id={id("duration")}
@@ -164,7 +170,7 @@ export function MeetingFormSections({
               </Button>
             ))}
           </div>
-        </div>
+        </fieldset>
       </MeetingFormSection>
 
       <MeetingFormSection
@@ -182,13 +188,10 @@ export function MeetingFormSections({
 
       <MeetingFormSection
         title={t("sectionWhere")}
-        summary={join([values.location, provider ? t(PROVIDER_LABEL_KEYS[provider]) : values.videoUrl])}
-        defaultOpen={values.location !== "" || values.videoUrl !== ""}
+        summary={join([placeName ?? values.location, provider ? t(PROVIDER_LABEL_KEYS[provider]) : values.videoUrl])}
+        defaultOpen={values.location !== "" || values.placeId !== "" || values.videoUrl !== ""}
       >
-        <div className="grid content-start gap-1.5">
-          <Label htmlFor={id("location")}>{t("location")}</Label>
-          <Input id={id("location")} value={values.location} onChange={(e) => patch({ location: e.target.value })} maxLength={200} />
-        </div>
+        <MeetingPlaceField values={values} patch={patch} id={id} places={places} locked={bookingLocked} selectClassName={SELECT_CLASS} />
         <div className="grid content-start gap-1.5">
           <Label htmlFor={id("video")}>{t("videoUrl")}</Label>
           <Input

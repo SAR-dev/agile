@@ -17,6 +17,7 @@ import {
 import { listMeetingsInRange } from "@/lib/meetings/service";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listPlaces } from "@/lib/places/service";
 import * as projectService from "@/lib/projects/service";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -38,22 +39,26 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const [t, nav, locale, projects, spaces, timeZone] = await Promise.all([
+  const [t, nav, locale, projects, spaces, timeZone, places] = await Promise.all([
     getTranslations("meetings"),
     getTranslations("nav"),
     getLocale(),
     projectService.listForWorkspace(ctx, workspace.id),
     listSpaces(ctx, workspace.id),
     getUserTimeZone(ctx.userId),
+    listPlaces(ctx, workspace.id, { includeArchived: true }),
   ]);
   const today = todayISO(timeZone);
   const state = parseMeetingsCalendarParams(query, today);
   // Only a project the viewer can see is a valid filter; anything else falls back to all meetings.
   const projectKey = projects.find((project) => project.key === state.project)?.key;
 
+  const placeId = places.find((place) => place.id === state.place)?.id;
+
   const window = meetingsCalendarWindow(state.month, state.view, state.date);
   const rows = await listMeetingsInRange(ctx, workspace.id, window.from, window.to, {
     projectKey,
+    placeId,
     query: state.query || undefined,
     kind: state.kind,
     includeArchived: state.includeArchived,
@@ -74,7 +79,7 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
           <MeetingsViewSwitch
             ws={workspace.slug}
             active="calendar"
-            filters={{ q: state.query, kind: state.kind, project: projectKey, archived: state.includeArchived }}
+            filters={{ q: state.query, kind: state.kind, project: projectKey, place: placeId, archived: state.includeArchived }}
           />
         }
       />
@@ -93,6 +98,8 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
               timeZone={timeZone}
               projects={projects.map((project) => ({ key: project.key, name: project.name }))}
               projectKey={projectKey}
+              places={places.map((place) => ({ id: place.id, name: place.name }))}
+              placeId={placeId}
               search={state.query}
               kind={state.kind}
               showArchived={state.includeArchived}

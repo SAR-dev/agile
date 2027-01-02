@@ -8,6 +8,7 @@ import { createMeetingAction } from "@/app/actions/meetings";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { followUpFormValues } from "./follow-up";
 import { emptyMeetingFormValues, MeetingForm, type MeetingFormValues, meetingFieldsPayload } from "./meeting-form";
+import type { PlaceOption } from "./meeting-place-field";
 
 type Props = {
   ws: string;
@@ -21,6 +22,8 @@ type Props = {
   /** Spaces the viewer can create pages in (for the agenda page); never empty on this page. */
   spaces: { key: string; name: string }[];
   members: { id: string; name: string }[];
+  /** Places open for booking. */
+  places?: PlaceOption[];
   /** The signed-in creator, preselected as an attendee. */
   creatorId: string;
   /** "Create next": the meeting whose details prefill the form. */
@@ -28,7 +31,18 @@ type Props = {
 };
 
 /** The new-meeting page body: the shared form, then on to the saved meeting (agenda page auto-created in the chosen space; project tag optional). */
-export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projects, today, spaces, members, creatorId, source }: Props) {
+export function MeetingCreateClient({
+  ws,
+  workspaceId,
+  defaultProjectKey,
+  projects,
+  today,
+  spaces,
+  members,
+  places = [],
+  creatorId,
+  source,
+}: Props) {
   const t = useTranslations("meetings");
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
@@ -48,9 +62,9 @@ export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projec
   const initial = React.useMemo(
     () =>
       source
-        ? followUpFormValues(source, { spaceKey, today, members, projects })
+        ? followUpFormValues(source, { spaceKey, today, members, projects, places })
         : emptyMeetingFormValues(spaceKey, today, defaultProjectKey, creatorId),
-    [source, spaceKey, today, members, projects, defaultProjectKey, creatorId],
+    [source, spaceKey, today, members, projects, places, defaultProjectKey, creatorId],
   );
 
   const submit = async (values: MeetingFormValues) => {
@@ -61,6 +75,7 @@ export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projec
         workspaceId,
         spaceKey: values.spaceKey,
         ...meetingFieldsPayload(values),
+        placeId: values.placeId || undefined,
         previousMeetingId: source?.id,
       });
       if (!result.ok) {
@@ -90,6 +105,7 @@ export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projec
       members={members}
       spaces={spaces}
       projects={projects}
+      places={places}
       busy={busy}
       submitLabel={t("create")}
       onSubmit={submit}

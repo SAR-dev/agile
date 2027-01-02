@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, check, date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, check, date, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
+import { places } from "./places";
 import { projects } from "./projects";
 import { rankText } from "./rank";
 import { tickets } from "./tickets";
@@ -42,6 +43,13 @@ export const meetings = pgTable(
     durationMinutes: integer("duration_minutes"),
     location: text("location"),
     videoUrl: text("video_url"),
+    /** Booked place; `location` (free text) is null while this is set. */
+    placeId: uuid("place_id"),
+    /** The creator's zone: decides which hours an all-day booking covers. */
+    timeZone: text("time_zone"),
+    /** The booked interval, written only by the `meetings_set_booking` trigger; null = nothing is held. */
+    bookedFrom: timestamp("booked_from", { withTimezone: true }),
+    bookedTo: timestamp("booked_to", { withTimezone: true }),
     /** Meeting kind: standup | planning | retro | review | other (Zod-validated, no pg enum). */
     kind: text("kind").notNull().default("other"),
     outcomes: text("outcomes"),
@@ -57,6 +65,12 @@ export const meetings = pgTable(
     index("meetings_agenda_page_idx").on(t.agendaPageId),
     index("meetings_project_date_idx").on(t.projectId, t.meetingDate),
     index("meetings_workspace_date_idx").on(t.workspaceId, t.meetingDate),
+    // No ON DELETE action: places are archived, and a workspace cascade removes both sides together.
+    foreignKey({
+      name: "meetings_place_workspace_fk",
+      columns: [t.placeId, t.workspaceId],
+      foreignColumns: [places.id, places.workspaceId],
+    }),
     check("meetings_kind_check", sql`${t.kind} in ('standup', 'planning', 'retro', 'review', 'other')`),
   ],
 );

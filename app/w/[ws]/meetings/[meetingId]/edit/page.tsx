@@ -5,9 +5,11 @@ import { MeetingEditClient } from "@/components/meetings/meeting-edit-client";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { NotFoundError } from "@/lib/errors";
+import { canArchiveMeeting } from "@/lib/meetings/access";
 import { getMeeting } from "@/lib/meetings/service";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listPlaces } from "@/lib/places/service";
 import * as projectService from "@/lib/projects/service";
 import * as workspaceService from "@/lib/workspaces/service";
 
@@ -31,9 +33,10 @@ export default async function EditMeetingPage({ params }: Props) {
   const canEdit = can(ctx, "meeting:edit", { workspaceId: workspace.id });
   if (!canEdit || meeting.archivedAt) redirect(`/w/${workspace.slug}/meetings/${meeting.id}`);
 
-  const [members, projects] = await Promise.all([
+  const [members, projects, places] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listForWorkspace(ctx, workspace.id),
+    listPlaces(ctx, workspace.id, { includeArchived: true }),
   ]);
 
   return (
@@ -46,6 +49,9 @@ export default async function EditMeetingPage({ params }: Props) {
           workspaceId={workspace.id}
           projects={projects.map((project) => ({ key: project.key, name: project.name }))}
           meeting={meeting}
+          // An archived place stays selectable only for the meeting already in it.
+          places={places.filter((place) => !place.archived || place.id === meeting.place?.id)}
+          bookingLocked={meeting.place !== null && !canArchiveMeeting(ctx, workspace.id, { createdBy: meeting.createdBy.id })}
           members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
         />
         {/* Files save as they are added, independent of the form's Save, so the card sits outside the form. */}

@@ -15,7 +15,7 @@ export function nextWeeklyDate(from: string, today: string): string {
  */
 export function followUpFormValues(
   source: MeetingDetailView,
-  options: { spaceKey: string; today: string; members: { id: string }[]; projects: { key: string }[] },
+  options: { spaceKey: string; today: string; members: { id: string }[]; projects: { key: string }[]; places?: { id: string }[] },
 ): MeetingFormValues {
   const values = meetingFormValues(source);
   // A timed meeting repeats at the same wall-clock time on this computer.
@@ -25,6 +25,8 @@ export function followUpFormValues(
     date,
     startsAt: values.startsAt ? `${date}${values.startsAt.slice(10)}` : "",
     spaceKey: options.spaceKey,
+    // An archived place is not offered again.
+    placeId: options.places?.some((place) => place.id === values.placeId) ? values.placeId : "",
     projectKey: options.projects.some((project) => project.key === values.projectKey) ? values.projectKey : "",
     attendeeIds: values.attendeeIds.filter((id) => options.members.some((member) => member.id === id)),
   };

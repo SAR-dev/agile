@@ -26,6 +26,8 @@ const meetingFieldSchema = z.object({
   startsAt: z.iso.datetime().nullable().optional(),
   durationMinutes: z.number().int().min(5).max(480).nullable().optional(),
   location: z.string().trim().max(200).nullable().optional(),
+  /** A place from the workspace's list; it replaces the free-text `location`. */
+  placeId: z.uuid().nullable().optional(),
   videoUrl: videoUrlSchema.optional(),
   kind: meetingKindSchema.optional(),
 });
@@ -41,6 +43,7 @@ export const listMeetingsSchema = scope.extend({
   /** Title search and kind filter run in the database, so paging stays consistent. */
   query: z.string().trim().max(200).optional(),
   kind: meetingKindSchema.optional(),
+  placeId: z.uuid().optional(),
 });
 
 export const createMeetingSchema = scope.extend({

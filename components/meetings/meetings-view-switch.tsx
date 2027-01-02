@@ -5,12 +5,21 @@ import { useTranslations } from "next-intl";
 import { type MeetingsFilterState, meetingsCalendarHref, meetingsListHref } from "@/lib/meetings/calendar-model";
 import { cn } from "@/lib/utils";
 
-/** `List | Calendar` switch for the meetings page header; the search, kind, project and archived filters travel with the switch. */
-export function MeetingsViewSwitch({ ws, active, filters }: { ws: string; active: "list" | "calendar"; filters: MeetingsFilterState }) {
+/** `List | Calendar | Places` switch for the meetings page header; the search, kind, project and archived filters travel with the switch. */
+export function MeetingsViewSwitch({
+  ws,
+  active,
+  filters,
+}: {
+  ws: string;
+  active: "list" | "calendar" | "places";
+  filters: MeetingsFilterState;
+}) {
   const t = useTranslations("meetings");
   const items = [
     { key: "list", label: t("viewList"), href: meetingsListHref(ws, filters) },
     { key: "calendar", label: t("viewCalendar"), href: meetingsCalendarHref(ws, filters) },
+    { key: "places", label: t("viewPlaces"), href: `/w/${ws}/meetings/places` },
   ] as const;
   return (
     <nav aria-label={t("viewSwitchLabel")} className="flex gap-1" data-slot="meetings-view-switch">

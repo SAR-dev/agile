@@ -72,6 +72,13 @@ This page records the reasoning behind choices that are not obvious from the cod
 - **Plain text only.** URLs are linked at render time as React nodes with no previews. Feedback photos use a dedicated `feedback_photos` table and image policy because attachments require a workspace.
 - **No mock fixtures.** The mock API is workspace-scoped and read-only; the board is neither.
 
+## Meeting places
+
+- **The database refuses double bookings.** A trigger derives `booked_from`/`booked_to` and an exclusion constraint rejects overlaps, so concurrent requests cannot both win. The application's earlier check only avoids creating an agenda page for a refused booking.
+- **The creator's zone is stored on the meeting.** It fixes which hours an all-day booking covers, even if the creator later changes zone. Meetings from before this have it filled in when first booked.
+- **Places are archived, not deleted**, and an archived place keeps its existing bookings.
+- **No mock fixtures for places.** The mock `Meeting` carries `place`, but the day view and management pages have no read API.
+
 ## Non-goals
 
 - Public sign-up, offline editing of workspace data, real-time co-editing and native mobile apps.

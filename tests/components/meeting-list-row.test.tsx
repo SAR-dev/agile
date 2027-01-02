@@ -25,6 +25,7 @@ const meeting: MeetingListItemView = {
   startsAt: "2026-12-19T15:00:00.000Z",
   durationMinutes: 60,
   location: null,
+  place: null,
   videoUrl: "https://meet.google.com/abc",
   kind: "planning",
   archivedAt: null,

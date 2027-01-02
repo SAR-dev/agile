@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: 10b696c74c85e3c61b89e93eb3a8fe3d8d0ce72f6b16c479911ce02ba6cc4180
+source_hash: fba2000011989702de321290cb1664bfd218639a4701e732844d4fb9d209d0cb
 ---
 
 # アーキテクチャ
@@ -111,7 +111,7 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 | コメントと添付ファイル | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
 | スプリント | `sprints.ts` | `sprints`, `sprint_ticket_history` |
 | Wiki | `wiki.ts` | `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments`, `page_reactions`, `page_permissions`, `page_backlinks`, `page_labels`, `page_templates` |
-| 会議 | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
+| 会議 | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders`、`places`（`places.ts`）。`meetings_set_booking` トリガーが予約区間を書き込み、排他制約 `meetings_place_no_overlap`（`btree_gist`）が重複を拒否します |
 | 通知 | `notifications.ts` | `notifications`, `notification_prefs` |
 | AI | `ai.ts`, `ai-chat.ts` | `workspace_ai_settings`, `ai_chats`, `ai_chat_messages`, `ai_chat_folders`, `ai_chat_files`, `ai_chat_references` |
 | 個人用 | `day-plan.ts`, `notes.ts` | `work_plan_items`, `work_sessions`, `notes` |

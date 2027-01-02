@@ -11,6 +11,7 @@ import { MeetingsFilters } from "./meetings-filters";
 type Props = {
   /** Projects the viewer can see: the project filter's options. */
   projects: { key: string; name: string }[];
+  places?: { id: string; name: string }[];
   filters: MeetingsFilterState;
   onChange: (next: MeetingsFilterState) => void;
   newHref: string;
@@ -20,7 +21,7 @@ type Props = {
 };
 
 /** Search plus the shared filters (kind, project, archived) for the meetings calendar. */
-export function MeetingsCalendarFilters({ projects, filters, onChange, newHref, canCreate, hasEditableSpace }: Props) {
+export function MeetingsCalendarFilters({ projects, places, filters, onChange, newHref, canCreate, hasEditableSpace }: Props) {
   const t = useTranslations("meetings");
   const [query, setQuery] = React.useState(filters.q ?? "");
   // Back/forward and "Clear filters" change the URL under the input.
@@ -46,7 +47,7 @@ export function MeetingsCalendarFilters({ projects, filters, onChange, newHref, 
           onChange={(event) => setQuery(event.target.value)}
         />
       </form>
-      <MeetingsFilters filters={filters} projects={projects} onChange={(next) => onChange(withQuery(next))} />
+      <MeetingsFilters filters={filters} projects={projects} places={places} onChange={(next) => onChange(withQuery(next))} />
       <span className="flex-1" />
       {canCreate && !hasEditableSpace ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
       {canCreate ? (

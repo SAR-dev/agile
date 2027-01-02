@@ -19,6 +19,7 @@ import {
   validateAttendees,
 } from "./access";
 import { agendaMissing, agendaSkeleton, loadAgendaRows } from "./agenda";
+import { assertPlaceBookable, assertPlaceFree, mapBookingError } from "./booking";
 import { carryOverActionItems } from "./carry-over";
 import { notifyMeetingUsers } from "./notify";
 import { getMeeting } from "./read";
@@ -48,6 +49,17 @@ export async function createMeeting(
     assertNotArchived(source);
     if (await nextLink(workspaceId, source.id)) throw new ConflictError({ key: "meetings.nextExists" });
   }
+  // Checked before the agenda page is created, so a refused booking leaves nothing behind.
+  if (input.placeId) {
+    await assertPlaceBookable(workspaceId, input.placeId);
+    await assertPlaceFree(workspaceId, {
+      placeId: input.placeId,
+      startsAt: input.startsAt ?? null,
+      durationMinutes: input.durationMinutes ?? null,
+      meetingDate,
+      timeZone,
+    });
+  }
   const page = await createPage(ctx, workspaceId, input.spaceKey, { title, parentId: null });
   let row: MeetingRow;
   try {
@@ -73,7 +85,9 @@ export async function createMeeting(
           meetingDate,
           startsAt: input.startsAt ? new Date(input.startsAt) : null,
           durationMinutes: input.durationMinutes ?? null,
-          location: input.location?.trim() ? input.location.trim() : null,
+          location: !input.placeId && input.location?.trim() ? input.location.trim() : null,
+          placeId: input.placeId ?? null,
+          timeZone,
           videoUrl: input.videoUrl ?? null,
           kind: input.kind ?? "other",
           createdBy: ctx.userId,
@@ -91,7 +105,7 @@ export async function createMeeting(
     await archivePage(ctx, workspaceId, input.spaceKey, page.id).catch(() => undefined);
     // Two people creating the follow-up at once: the unique column lets only one through.
     if (source && isUniqueViolation(error)) throw new ConflictError({ key: "meetings.nextExists" });
-    throw error;
+    mapBookingError(error);
   }
   // Post-commit side effects: webhook + attendee invites. Failures here must
   // never un-create the meeting, so they are logged, not thrown.

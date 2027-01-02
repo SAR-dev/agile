@@ -31,6 +31,7 @@ export type ReadOnlyReasonKey =
   | "readOnlyReasonTokens"
   | "readOnlyReasonStorage"
   | "readOnlyReasonTypes"
+  | "readOnlyReasonPlaces"
   | "readOnlyReasonWorkflows"
   | "readOnlyReasonStatuses"
   | "readOnlyReasonWebhooks"

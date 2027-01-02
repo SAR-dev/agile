@@ -8,6 +8,10 @@
     {
       "name": "pg_trgm",
       "file": "0000_extensions.sql"
+    },
+    {
+      "name": "btree_gist",
+      "file": "0071_place_booking_rules.sql"
     }
   ],
   "generated_columns": [
@@ -191,12 +195,26 @@
     {
       "name": "projects_legacy_workflows",
       "file": "0067_workflow_defaults.sql"
+    },
+    {
+      "name": "meetings_set_booking",
+      "file": "0071_place_booking_rules.sql"
+    },
+    {
+      "name": "places_set_updated_at",
+      "file": "0071_place_booking_rules.sql"
     }
   ],
   "expression_indexes": [
     {
       "name": "ticket_links_symmetric_pair_uq",
       "file": "0002_custom_objects.sql"
+    }
+  ],
+  "exclusion_constraints": [
+    {
+      "name": "meetings_place_no_overlap",
+      "file": "0071_place_booking_rules.sql"
     }
   ]
 }

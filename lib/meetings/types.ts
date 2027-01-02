@@ -1,4 +1,5 @@
 import type { AttachmentView } from "@/lib/attachments/types";
+import type { MeetingPlaceView } from "@/lib/places/types";
 
 export type MeetingAttendeeView = { id: string; name: string; avatarUrl?: string | null };
 
@@ -46,7 +47,9 @@ export type MeetingListItemView = {
   /** Timed start (ISO instant) or null for an all-day meeting (idea F). */
   startsAt: string | null;
   durationMinutes: number | null;
+  /** Free-text location; null when the meeting is in a listed place. */
   location: string | null;
+  place: MeetingPlaceView | null;
   videoUrl: string | null;
   kind: MeetingKind;
   archivedAt: string | null;

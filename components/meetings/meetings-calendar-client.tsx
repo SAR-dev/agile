@@ -35,7 +35,9 @@ type Props = {
   /** The viewer's saved time zone, used for the "now" line. */
   timeZone?: string;
   projects: { key: string; name: string }[];
+  places?: { id: string; name: string }[];
   /** Server-applied filters, kept in the URL. */
+  placeId?: string;
   projectKey?: string;
   search?: string;
   kind?: MeetingKind;
@@ -58,6 +60,8 @@ export function MeetingsCalendarClient({
   weekDays,
   timeZone,
   projects,
+  places,
+  placeId,
   projectKey,
   search,
   kind,
@@ -71,7 +75,7 @@ export function MeetingsCalendarClient({
   const router = useRouter();
   const [navigating, startNavigating] = React.useTransition();
   const monthDate = React.useMemo(() => parseMonthParam(month) ?? monthOfISODate(today), [month, today]);
-  const filters: MeetingsFilterState = { q: search, kind, project: projectKey, archived: showArchived };
+  const filters: MeetingsFilterState = { q: search, kind, project: projectKey, place: placeId, archived: showArchived };
 
   const go = (patch: { month?: string; date?: string; view?: MeetingsCalendarView; filters?: MeetingsFilterState }) =>
     startNavigating(() =>
@@ -150,6 +154,7 @@ export function MeetingsCalendarClient({
 
       <MeetingsCalendarFilters
         projects={projects}
+        places={places}
         filters={filters}
         onChange={(next) => go({ filters: next })}
         newHref={newHref}

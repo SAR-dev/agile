@@ -5,6 +5,7 @@ import { projects as P } from "@/db/schema/projects";
 import { countMeetingAttachments } from "@/lib/attachments/list";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
+import { loadPlaces } from "@/lib/places/service";
 import { loadAgendaRows, resolveAgendas } from "./agenda";
 import { carriedItemIds } from "./carry-over";
 import { likePattern } from "./like";
@@ -37,6 +38,8 @@ export async function listMeetings(
     /** Title search (case-insensitive substring). */
     query?: string;
     kind?: MeetingKind;
+    /** Only meetings in this place. */
+    placeId?: string;
   },
 ): Promise<MeetingListPage> {
   assertCan(ctx, "meeting:view", { workspaceId });
@@ -70,6 +73,7 @@ export async function listMeetings(
         keyset,
         opts.query ? ilike(meetings.title, likePattern(opts.query)) : undefined,
         opts.kind ? eq(meetings.kind, opts.kind) : undefined,
+        opts.placeId ? eq(meetings.placeId, opts.placeId) : undefined,
       ),
     )
     .orderBy(
@@ -124,6 +128,10 @@ export async function listMeetings(
     rows.map((r) => r.agendaPageId),
     false,
   );
+  const placeMap = await loadPlaces(
+    workspaceId,
+    rows.map((r) => r.placeId),
+  );
   return {
     items: rows.map((row) => {
       const resolved = agendas.get(row.agendaPageId) ?? { state: "missing" as const, agenda: null };
@@ -135,6 +143,7 @@ export async function listMeetings(
         counts.get(row.id) ?? { total: 0, open: 0 },
         attachmentCounts.get(row.id) ?? 0,
         tags.get(row.id) ?? { projectKey: null, projectName: null },
+        placeMap.get(row.placeId ?? "") ?? null,
       );
     }),
     nextCursor,

@@ -20,11 +20,13 @@ import { MEETING_KINDS, type MeetingKind } from "./types";
 export const MEETINGS_CALENDAR_VIEWS = ["month", "week"] as const;
 export type MeetingsCalendarView = (typeof MEETINGS_CALENDAR_VIEWS)[number];
 
-/** The filters the list and the calendar share, kept in the URL as `q`, `kind`, `project` and `archived=1`. */
+/** The filters the list and the calendar share, kept in the URL as `q`, `kind`, `project`, `place` and `archived=1`. */
 export type MeetingsFilterState = {
   q?: string;
   kind?: MeetingKind;
   project?: string;
+  /** Place id. */
+  place?: string;
   archived?: boolean;
 };
 
@@ -41,6 +43,8 @@ export type MeetingsCalendarParams = {
   kind?: MeetingKind;
   /** The raw `project` value; the caller checks it against the projects the viewer can see. */
   project?: string;
+  /** The raw `place` value; the caller checks it against the workspace's places. */
+  place?: string;
   includeArchived: boolean;
 };
 
@@ -62,6 +66,7 @@ export function parseMeetingsCalendarParams(raw: RawParams, todayIso: string): M
     query: first(raw.q)?.trim() ?? "",
     kind: MEETING_KINDS.find((kind) => kind === first(raw.kind)),
     project: first(raw.project) || undefined,
+    place: first(raw.place) || undefined,
     includeArchived: first(raw.archived) === "1",
   };
 }
@@ -217,6 +222,7 @@ function filterParams(filters: MeetingsFilterState): [string, string][] {
   if (q) out.push(["q", q]);
   if (filters.kind) out.push(["kind", filters.kind]);
   if (filters.project) out.push(["project", filters.project]);
+  if (filters.place) out.push(["place", filters.place]);
   if (filters.archived) out.push(["archived", "1"]);
   return out;
 }

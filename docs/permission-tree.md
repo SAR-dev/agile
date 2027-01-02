@@ -111,7 +111,7 @@ flowchart TD
 | Action | Owner | Member | Evidence (`can.ts`) |
 |---|---|---|---|
 | `workspace:view`, `project:view`, `ticket:view`, `ticket:create`, `ticket:edit`, `ticket:move`, `ticket:comment`, `comment:create`, `comment:edit`, `sprint:create`, `sprint:manage`, `sprint:start`, `sprint:complete`, `attachment:upload`, `attachment:download`, `meeting:view`, `meeting:edit`, `ai:use` | yes | yes | `MEMBER_ALLOWED:108-130` |
-| `workspace:manage`, `member:invite`, `member:remove`, `member:role`, `project:create`, `project:update`, `project:archive`, `space:create` | yes | no | `OWNER_ONLY:97-106` |
+| `workspace:manage`, `member:invite`, `member:remove`, `member:role`, `project:create`, `project:update`, `project:archive`, `space:create`, `place:manage` | yes | no | `OWNER_ONLY:97-106` |
 | `ticket:overrideBlocked` (confirm Done past blockers) | yes (or project lead) | no | `:245-247,264-265` |
 | `automation:manage` | yes (all rules) | project `lead` only, for that project's rules | `:250-251,266` |
 | `ticket:delete`, `comment:delete`, `attachment:delete` | yes (any) | own only (or project lead on project-scoped resources) | `:248-250,266-269` |

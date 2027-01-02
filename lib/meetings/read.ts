@@ -11,6 +11,8 @@ import { loadMeetingAttachments } from "@/lib/attachments/list";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan, effectiveProjectRole } from "@/lib/permissions/can";
+import { loadPlaces } from "@/lib/places/service";
+import type { MeetingPlaceView } from "@/lib/places/types";
 import { avatarUrlFor } from "@/lib/profile/avatar";
 import { type MeetingProjectTag, type MeetingRow, meetingById } from "./access";
 import type { AgendaState } from "./agenda";
@@ -48,6 +50,7 @@ export function toListItem(
   counts: { total: number; open: number },
   attachmentCount: number,
   project: MeetingProjectTag,
+  place: MeetingPlaceView | null,
 ): MeetingListItemView {
   return {
     id: row.id,
@@ -58,6 +61,7 @@ export function toListItem(
     startsAt: row.startsAt?.toISOString() ?? null,
     durationMinutes: row.durationMinutes,
     location: row.location,
+    place: place ? { id: place.id, name: place.name, archived: place.archived } : null,
     videoUrl: row.videoUrl,
     kind: (row.kind ?? "other") as MeetingKind,
     archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -159,6 +163,7 @@ export async function getMeeting(
       { total: counted.length, open: counted.filter((i) => !i.ticketId && !i.completedAt).length },
       attachments.length,
       { projectKey, projectName },
+      (await loadPlaces(workspaceId, [meeting.placeId])).get(meeting.placeId ?? "") ?? null,
     ),
     outcomes: meeting.outcomes,
     series: await loadSeriesLinks(workspaceId, meeting),
@@ -211,6 +216,8 @@ export async function listMeetingsInRange(
     query?: string;
     kind?: MeetingKind;
     includeArchived?: boolean;
+    /** Only meetings in this place. */
+    placeId?: string;
   } = {},
 ): Promise<MeetingRow[]> {
   assertCan(ctx, "meeting:view", { workspaceId });
@@ -229,6 +236,7 @@ export async function listMeetingsInRange(
         sql`${meetings.meetingDate} <= ${toIso}::date`,
         opts.query ? ilike(meetings.title, likePattern(opts.query)) : undefined,
         opts.kind ? eq(meetings.kind, opts.kind) : undefined,
+        opts.placeId ? eq(meetings.placeId, opts.placeId) : undefined,
       ),
     )
     .orderBy(

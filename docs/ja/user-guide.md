@@ -1,6 +1,6 @@
 ---
 source: user-guide.md
-source_hash: 13b86e4ea4fe6a6c9c624947d59d9a1619a6bbce8a29b7730a08d343716f1e5f
+source_hash: 03de584ca280d2f0303502da24502d85a44075715fca6873ff2242e7d9aff9bf
 ---
 
 # ユーザーガイド
@@ -161,6 +161,7 @@ source_hash: 13b86e4ea4fe6a6c9c624947d59d9a1619a6bbce8a29b7730a08d343716f1e5f
 **対象:** ワークスペースメンバー
 
 1. **会議** (/w/demo/meetings) に予定と過去の会議が並び、カレンダー表示は /w/demo/meetings/calendar です。
+- 会議の作成時に**場所**を選ぶと予約になります（一度だけの場所は自由入力できます）。**場所** (/w/demo/meetings/places) では1日分を場所ごとの列で確認でき、指定した時間に空いている場所を検索できます。場所の一覧はオーナーが**設定 → 場所**で管理します。
 2. /w/demo/meetings/new で日付・種類・議事録ページ・参加者を指定して作成します。
 3. 詳細 (/w/demo/meetings/<id>) で結果の記録やアクションアイテムのチケット化ができ、/w/demo/meetings/<id>/edit で編集できます。
 

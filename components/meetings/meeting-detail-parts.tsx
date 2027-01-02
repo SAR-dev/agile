@@ -54,6 +54,7 @@ export type MeetingDetailsData = Pick<
   | "durationMinutes"
   | "kind"
   | "location"
+  | "place"
   | "videoUrl"
   | "archivedAt"
   | "projectKey"
@@ -110,7 +111,7 @@ export function MeetingDetailHeader({
       [
         meeting.title,
         `${formatDate(meeting.meetingDate, locale, "UTC")}${time ? ` ${time}` : ""}`,
-        meeting.location ?? "",
+        meeting.place?.name ?? meeting.location ?? "",
         meeting.videoUrl ?? "",
       ]
         .filter(Boolean)
@@ -177,6 +178,7 @@ export function MeetingDetailsAside({ meeting, timeZone, ws }: { meeting: Meetin
   const t = useTranslations("meetings");
   const locale = useLocale();
   const copy = useCopy();
+  const where = meeting.place?.name ?? meeting.location;
   return (
     <aside className="flex flex-col gap-3" data-slot="meeting-detail-aside">
       <section aria-label={t("attendees")} className={CARD}>
@@ -214,12 +216,12 @@ export function MeetingDetailsAside({ meeting, timeZone, ws }: { meeting: Meetin
               </dd>
             </div>
           ) : null}
-          {meeting.location ? (
+          {where ? (
             <div className="flex items-start gap-2">
               <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <div className="min-w-0">
-                <dt className="text-[11px] text-muted-foreground uppercase">{t("location")}</dt>
-                <dd className="[overflow-wrap:anywhere]">{meeting.location}</dd>
+                <dt className="text-[11px] text-muted-foreground uppercase">{t(meeting.place ? "place" : "location")}</dt>
+                <dd className="[overflow-wrap:anywhere]">{where}</dd>
               </div>
             </div>
           ) : null}

@@ -78,7 +78,8 @@
     "readOnlyReasonAi": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、AIサーバーの接続設定は変更できません。",
     "readOnlyReasonComments": "このプロジェクトは閲覧専用の権限のため、コメントは読めますが投稿・返信・編集はできません。",
     "readOnlyReasonAutomationLead": "自動化ルールを作成・編集できるのはプロジェクトリードとワークスペースオーナーだけです。プロジェクトリードのあなたは、自分がリードするプロジェクトに限定してルールを管理できます。ワークスペース全体のルールはオーナー専用です。",
-    "readOnlyReasonWorkflows": "ワークフローを変更できるのはワークスペースオーナーだけです。"
+    "readOnlyReasonWorkflows": "ワークフローを変更できるのはワークスペースオーナーだけです。",
+    "readOnlyReasonPlaces": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーのため、場所の追加・編集・アーカイブはできません。"
   },
   "nav": {
     "aiChat": "AIチャット",
@@ -202,7 +203,8 @@
     "noProjects": "プロジェクトはまだありません",
     "noStarredProjects": "スター付きのプロジェクトはありません",
     "notes": "メモ",
-    "workflows": "ワークフロー"
+    "workflows": "ワークフロー",
+    "places": "場所"
   },
   "shell": {
     "newTicket": "新しいチケット",
@@ -777,7 +779,9 @@
       "reorderTarget": "アクションアイテムは、ちょうど1つの別のアイテムの隣に移動してください。",
       "dateNeedsStart": "この会議には開始時刻が設定されています。日程を変更するには新しい開始時刻も指定してください。",
       "audienceNotConfirmed": "議題ページにチケットのタイトルを表示することを確認してください。",
-      "agendaHasDraft": "議題ページに未公開の下書きがあります。先に公開するか破棄してください。"
+      "agendaHasDraft": "議題ページに未公開の下書きがあります。先に公開するか破棄してください。",
+      "placeTaken": "この場所は、その時間帯の一部がすでに予約されています。",
+      "bookingForbidden": "この予約の日時や場所を変更できるのは、作成者かワークスペースのオーナーだけです。"
     },
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
@@ -808,6 +812,12 @@
       "invalidContent": "メモにサポートされていない内容が含まれています。",
       "tooLong": "メモが長すぎます。",
       "changed": "このメモは別の場所で更新されました。再読み込みしてください。"
+    },
+    "places": {
+      "nameTaken": "同じ名前の場所がすでにあります。",
+      "notFound": "場所が見つかりません。",
+      "archived": "この場所はアーカイブされているため予約できません。",
+      "saveFailed": "場所を保存できませんでした。"
     }
   },
   "filters": {
@@ -3418,7 +3428,22 @@
     "suggestionsWarnTitle": "チケットのタイトルを議題に追加しますか？",
     "suggestionsWarnBody": "このプロジェクトは閲覧制限されています。プロジェクトを閲覧できなくても議題ページを読める人には、チケットのキーとタイトルが表示されます。",
     "suggestionsWarnConfirm": "追加する",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "place": "場所",
+    "noPlace": "一覧の場所を使わない",
+    "placeWithCapacity": "{name}（{capacity}席）",
+    "bookingLocked": "この予約の日時や場所を変更できるのは、作成者かワークスペースのオーナーだけです。その他の項目は編集できます。",
+    "allPlaces": "すべての場所",
+    "chipPlace": "場所: {name}",
+    "viewPlaces": "場所",
+    "freePlaces": "空いている場所",
+    "noFreePlaces": "その時間に空いている場所はありません。",
+    "findFreePlaces": "空きを探す",
+    "previousDay": "前の日",
+    "nextDay": "次の日",
+    "noPlaces": "場所がまだありません",
+    "managePlaces": "場所を管理",
+    "archivedPlace": "{name}（アーカイブ済み）"
   },
   "roadmap": {
     "title": "ロードマップ",
@@ -6488,5 +6513,22 @@
     "assigned": "ワークフローを更新しました",
     "transitionsTitle": "遷移",
     "dashedHint": "破線の移動先は、そのステータスが「どのステータスからも許可」のため移動できます。"
+  },
+  "places": {
+    "hint": "会議で予約できる会議室などの場所",
+    "name": "名前",
+    "capacity": "定員",
+    "note": "メモ",
+    "add": "場所を追加",
+    "save": "保存",
+    "archive": "アーカイブ",
+    "restore": "復元",
+    "archived": "アーカイブ済み",
+    "added": "場所を追加しました",
+    "saved": "場所を保存しました",
+    "archivedToast": "場所をアーカイブしました",
+    "restoredToast": "場所を復元しました",
+    "empty": "場所はまだありません。",
+    "seats": "{count}席"
   }
 }

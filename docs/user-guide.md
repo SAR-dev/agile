@@ -158,6 +158,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 1. **Meetings** (/w/demo/meetings) lists upcoming and past meetings; the calendar view is at /w/demo/meetings/calendar.
 2. Create a meeting (/w/demo/meetings/new) with a date, kind, agenda page, and attendees.
 3. Open a meeting (/w/demo/meetings/<id>) to edit outcomes or convert action items into tickets, and use /w/demo/meetings/<id>/edit to change details.
+4. Pick a **Place** when creating a meeting to book it, or type a one-off location. **Places** (/w/demo/meetings/places) shows one day with a column per place and finds places free at a given time. Owners manage the list in **Settings → Places**.
 
 ![Meetings list with date, kind, and linked project](screenshots/09-meetings.png)
 

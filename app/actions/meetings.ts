@@ -53,6 +53,7 @@ export async function listMeetingsAction(input: unknown): Promise<ActionResult<M
       includeArchived: data.includeArchived,
       query: data.query,
       kind: data.kind,
+      placeId: data.placeId,
     });
   });
 }

@@ -64,6 +64,7 @@ const meeting: MeetingDetailView = {
   startsAt: null,
   durationMinutes: null,
   location: null,
+  place: null,
   videoUrl: null,
   kind: "other",
   archivedAt: null,

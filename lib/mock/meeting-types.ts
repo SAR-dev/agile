@@ -10,6 +10,7 @@ export interface Meeting {
   startsAt: string | null;
   durationMinutes: number | null;
   location: string | null;
+  place: { id: string; name: string; archived: boolean } | null;
   videoUrl: string | null;
   kind: "standup" | "planning" | "retro" | "review" | "other";
   archivedAt: string | null;

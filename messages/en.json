@@ -78,7 +78,8 @@
     "readOnlyReasonAi": "Only owners can change workspace settings. You are a workspace member, so you cannot change the AI server connection.",
     "readOnlyReasonComments": "You have view-only access to this project, so you can read comments but cannot post, reply or edit them.",
     "readOnlyReasonAutomationLead": "Only project leads and workspace owners can create or edit automation rules. You are a project lead, so you can manage rules scoped to the projects you lead; workspace-wide rules remain owner-only.",
-    "readOnlyReasonWorkflows": "Only workspace owners can change workflows."
+    "readOnlyReasonWorkflows": "Only workspace owners can change workflows.",
+    "readOnlyReasonPlaces": "Only owners can change workspace settings. You are a workspace member, so you cannot add, edit or archive places."
   },
   "nav": {
     "aiChat": "AI chat",
@@ -202,7 +203,8 @@
     "noProjects": "No projects yet",
     "noStarredProjects": "No starred projects",
     "notes": "Notes",
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "places": "Places"
   },
   "shell": {
     "newTicket": "New ticket",
@@ -777,7 +779,9 @@
       "reorderTarget": "Drop the action item next to exactly one other item.",
       "dateNeedsStart": "This meeting has a start time. Send the new start time to reschedule it.",
       "audienceNotConfirmed": "Confirm that ticket titles may be shown on the agenda page.",
-      "agendaHasDraft": "You have an unpublished draft of the agenda page. Publish or discard it first."
+      "agendaHasDraft": "You have an unpublished draft of the agenda page. Publish or discard it first.",
+      "placeTaken": "This place is already booked for part of that time.",
+      "bookingForbidden": "Only the creator or a workspace owner can change the time or place of this booking."
     },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
@@ -808,6 +812,12 @@
       "invalidContent": "The note contains unsupported content.",
       "tooLong": "The note is too long.",
       "changed": "This note changed elsewhere. Reload to see the latest version."
+    },
+    "places": {
+      "nameTaken": "A place with this name already exists.",
+      "notFound": "Place not found.",
+      "archived": "This place is archived and cannot be booked.",
+      "saveFailed": "The place could not be saved."
     }
   },
   "filters": {
@@ -3418,7 +3428,22 @@
     "suggestionsWarnTitle": "Add ticket titles to the agenda?",
     "suggestionsWarnBody": "This project is restricted. People who can read the agenda page but not the project will see the ticket keys and titles.",
     "suggestionsWarnConfirm": "Add anyway",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "place": "Place",
+    "noPlace": "No listed place",
+    "placeWithCapacity": "{name} ({capacity} seats)",
+    "bookingLocked": "Only the creator or a workspace owner can change the time or place of this booking. You can still edit everything else.",
+    "allPlaces": "All places",
+    "chipPlace": "Place: {name}",
+    "viewPlaces": "Places",
+    "freePlaces": "Free places",
+    "noFreePlaces": "No place is free for that time.",
+    "findFreePlaces": "Find free places",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "noPlaces": "No places yet",
+    "managePlaces": "Manage places",
+    "archivedPlace": "{name} (archived)"
   },
   "roadmap": {
     "title": "Roadmap",
@@ -6488,5 +6513,22 @@
     "assigned": "Workflow updated",
     "transitionsTitle": "Transitions",
     "dashedHint": "A dashed chip is allowed because that status allows moves from any status."
+  },
+  "places": {
+    "hint": "Rooms and other places that meetings can book",
+    "name": "Name",
+    "capacity": "Seats",
+    "note": "Note",
+    "add": "Add place",
+    "save": "Save",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archived": "Archived",
+    "added": "Place added",
+    "saved": "Place saved",
+    "archivedToast": "Place archived",
+    "restoredToast": "Place restored",
+    "empty": "No places yet.",
+    "seats": "{count} seats"
   }
 }
